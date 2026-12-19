@@ -1201,6 +1201,28 @@ tkRefresh();
  $('#lbLw').addEventListener('click',()=>lbGo(2));
  $('#lbBack').addEventListener('click',()=>lbGo(1));
  $('#lbOpen').addEventListener('click',()=>{board='ads';lbGo(1);w.hidden=false;w.offsetHeight;w.classList.add('on');lbTick();if(!timer)timer=setInterval(lbTick,1000)})}
+/* ---------- All sheets: swipe down to close + Telegram Back button ----------
+   Swipe: while a sheet is scrolled to its top, a downward drag moves it with the finger; past 90px or a quick flick it closes,
+   otherwise it springs back. Inputs are left alone so text selection still works.
+   Back button: shown while any sheet is open; it steps back (step 2 → 1) where a sheet has steps, otherwise closes it.
+   Telegram's own swipe-down-to-minimize is turned off while a sheet is open so the two gestures don't fight. */
+{const sheets=[...document.querySelectorAll('.ws')];
+ const closeOrBack=w=>{const back=w.dataset.step==='2'&&w.querySelector('.ws-back');(back||w.querySelector('[data-ws-close]')).click()};
+ sheets.forEach(w=>{const sh=w.querySelector('.ws-sheet'),dim=w.querySelector('.ws-dim');let y0=0,t0=0,dy=0,drag=null;
+   const release=close=>{sh.style.transition=sh.style.transform=dim.style.transition=dim.style.opacity='';if(close)w.querySelector('[data-ws-close]').click()};
+   sh.addEventListener('touchstart',e=>{drag=e.touches.length===1&&!e.target.closest('input,textarea')?null:false;y0=e.touches[0].clientY;dy=0},{passive:true});
+   sh.addEventListener('touchmove',e=>{if(drag===false)return;const d=e.touches[0].clientY-y0;
+     if(drag===null){if(Math.abs(d)<6)return;drag=d>0&&sh.scrollTop<=0;if(!drag)return;y0+=d;t0=e.timeStamp}
+     dy=Math.max(0,e.touches[0].clientY-y0);if(e.cancelable)e.preventDefault();
+     sh.style.transition=dim.style.transition='none';sh.style.transform=`translateY(${dy}px)`;dim.style.opacity=String(Math.max(0,1-dy/sh.offsetHeight))},{passive:false});
+   const end=e=>{if(!drag){drag=null;return}drag=null;const v=dy/Math.max(1,e.timeStamp-t0);release(dy>90||(v>.6&&dy>30))};
+   sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',()=>{if(drag){drag=null;release(false)}})});
+ const v=x=>!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast(x));
+ const sync=()=>{const open=sheets.some(w=>w.classList.contains('on'));
+   if(v('6.1'))open?tg.BackButton.show():tg.BackButton.hide();
+   if(v('7.7'))open?tg.disableVerticalSwipes():tg.enableVerticalSwipes()};
+ const mo=new MutationObserver(sync);sheets.forEach(w=>mo.observe(w,{attributes:true,attributeFilter:['class']}));
+ if(v('6.1'))tg.BackButton.onClick(()=>{const w=sheets.find(x=>x.classList.contains('on'));if(w)closeOrBack(w)})}
 
 /* ---------- Canvas 2D art (planet + moon), drawn at 3x+ for crisp edges ---------- */
 /* hi-res Canvas 2D art: drawSaturn(canvas), drawMoon(canvas). Canvas CSS size is read from width/height attrs. */
