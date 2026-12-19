@@ -1156,7 +1156,7 @@ tkRefresh();
  const rank=i=>i<3?`<span class="lb-md m${i+1}">${i+1}</span>`:`<span class="lb-rk">${i+1}</span>`;
  const row=(r,i,right)=>`<div class="lb-row">${rank(i)}${av(r.n)}<div class="lb-nm"><b>${esc(r.n)}</b>${sc(r)}</div>${right}</div>`;
  const pc=(r,i)=>r?`<div class="lb-pc p${i+1}">${i===0?CROWN:''}${av(r.n)}<b>${esc(r.n)}</b>${sc(r)}${pz(i)}<div class="lb-base"><span>${i+1}</span></div></div>`:'<div></div>';
- function render(){
+ const lbRender=()=>{
    sh.dataset.b=board;seg.forEach(b=>{const on=b.dataset.k===board;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
    const total=fmt(PRIZE.reduce((a,b)=>a+b,0)*2);
    $('#lbLwSub').textContent=`Week ${DATA.last.week} · ${total} Gold paid`;
@@ -1166,17 +1166,17 @@ tkRefresh();
    const L=DATA.now[board].slice(0,20);
    bd.innerHTML='<p class="lb-note"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>Progress Updates Every Day At 00:00 UTC</p>'+
      `<div class="lb-pod">${pc(L[1],1)}${pc(L[0],0)}${pc(L[2],2)}</div>`+
-     `<div class="lb-list">${L.slice(3).map((r,j)=>{const i=j+3;return (i===10?'<div class="lb-cut">No reward below top 10</div>':'')+row(r,i,i<10?pz(i):'')}).join('')}</div>`}
- function go(n){step=n;w.dataset.step=n;w.querySelector('.lb-p1').hidden=n!==1;w.querySelector('.lb-p2').hidden=n!==2;render();sh.scrollTop=0;
+     `<div class="lb-list">${L.slice(3).map((r,j)=>{const i=j+3;return (i===10?'<div class="lb-cut">No reward below top 10</div>':'')+row(r,i,i<10?pz(i):'')}).join('')}</div>`};
+ const lbGo=n=>{step=n;w.dataset.step=n;w.querySelector('.lb-p1').hidden=n!==1;w.querySelector('.lb-p2').hidden=n!==2;lbRender();sh.scrollTop=0;
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&w.classList.contains('on'))sh.animate([{transform:`translateX(${n===2?40:-40}px)`,opacity:0},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'})}
  /* countdown to Monday 00:00 UTC; stops once the sheet is closed */
- function tick(){if(!w.classList.contains('on')&&w.hidden){clearInterval(timer);timer=0;return}
+ const lbTick=()=>{if(!w.classList.contains('on')&&w.hidden){clearInterval(timer);timer=0;return}
    const d=new Date(),day=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()),left=Math.max(0,day+(7-(d.getUTCDay()+6)%7)*864e5-d.getTime());
    [left/864e5,left/36e5%24,left/6e4%60,left/1e3%60].forEach((v,i)=>tm[i].textContent=String(Math.floor(v)).padStart(2,'0'))}
- seg.forEach(b=>b.addEventListener('click',()=>{board=b.dataset.k;render()}));
- $('#lbLw').addEventListener('click',()=>go(2));
- $('#lbBack').addEventListener('click',()=>go(1));
- $('#lbOpen').addEventListener('click',()=>{board='ads';go(1);w.hidden=false;w.offsetHeight;w.classList.add('on');tick();if(!timer)timer=setInterval(tick,1000)})}
+ seg.forEach(b=>b.addEventListener('click',()=>{board=b.dataset.k;lbRender()}));
+ $('#lbLw').addEventListener('click',()=>lbGo(2));
+ $('#lbBack').addEventListener('click',()=>lbGo(1));
+ $('#lbOpen').addEventListener('click',()=>{board='ads';lbGo(1);w.hidden=false;w.offsetHeight;w.classList.add('on');lbTick();if(!timer)timer=setInterval(lbTick,1000)})}
 
 /* ---------- Canvas 2D art (planet + moon), drawn at 3x+ for crisp edges ---------- */
 /* hi-res Canvas 2D art: drawSaturn(canvas), drawMoon(canvas). Canvas CSS size is read from width/height attrs. */
