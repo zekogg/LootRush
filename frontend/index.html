@@ -509,6 +509,14 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .ws-pg span{color:var(--hint);font:700 11.5px var(--font)}
 .ws-pg em{font-style:normal;padding:2px 7px;border-radius:8px;background:rgba(255,207,74,.12);border:1px solid rgba(255,207,74,.35);color:#ffcf4a;font:700 10px var(--font);white-space:nowrap}
 .ws-go{flex:none;height:34px;padding:0 14px;border-radius:12px;color:#fff;font:700 13px var(--font);background:linear-gradient(180deg,#5cb2f9,#2f88e6);box-shadow:0 3px 0 #1c5fa8,inset 0 1px 0 rgba(255,255,255,.4);transition:transform .1s,box-shadow .1s}.ws-go:active{transform:translateY(2px);box-shadow:0 1px 0 #1c5fa8}
+/* History / Payout proof: one-line sticky header (small icon beside the title), sheet stops at 65% of the screen and scrolls inside */
+.ws-hs .ws-sheet,.ws-pp .ws-sheet{max-height:min(65%,calc(100% - 24px - var(--kb,0px)))}
+.ws-hd{position:sticky;top:-8px;z-index:5;height:52px;margin:-8px -16px 0;padding:8px 16px 0;background:#17202b;transition:box-shadow .2s}
+.ws-hd.sc{box-shadow:0 1px 0 rgba(255,255,255,.06),0 10px 14px -10px rgba(0,0,0,.75)}
+.ws-ht{display:flex;align-items:center;justify-content:center;gap:8px;height:30px}
+.ws-hi{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}.ws-hi svg{width:14px;height:14px;stroke-width:2.4}
+.ws-ht b{font:800 16px var(--font)}
+.ws-hd+.hs-day,.ws-hd+.pp-hd{margin-top:8px}
 /* Convert sheet (Gold → USDT) */
 .hs-day{color:var(--hint);font:700 11px var(--font);letter-spacing:.06em;margin:4px 4px 7px;text-transform:uppercase}
 .hs-list{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
@@ -534,73 +542,85 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .lb-open svg{width:30px;height:30px;filter:drop-shadow(0 0 6px rgba(255,190,40,.5)) drop-shadow(0 3px 4px rgba(0,0,0,.4));animation:lb-bob 3s ease-in-out infinite}
 .lb-open:active{transform:translateY(-50%) scale(.9)}
 @keyframes lb-bob{50%{transform:translateY(-3px)}}
-.lbw .ws-sheet{height:calc(100% - 24px - var(--kb,0px))}
+/* the sheet covers 80% of the screen on every phone; this week's board scrolls inside it.
+   Last week's page is a flex column: its 10 rows share the space left under the switch, so they fill the sheet with no gap;
+   rows stop shrinking at 36px (their content height), and only very short screens scroll a little. */
+.lbw .ws-sheet{height:80%}
+.lbw[data-step="2"] .ws-sheet{display:flex;flex-direction:column}
+.lbw[data-step="2"] #lbBoard,.lbw[data-step="2"] .lb-list{flex:1 0 auto;display:flex;flex-direction:column}
+.lbw[data-step="2"] .lb-row{flex:1 1 0;min-height:36px;padding-top:0;padding-bottom:0}
 .lbw svg.lb-s{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .lbw [data-b="ads"]{--k1:#b392ff;--k2:#7a4ff0;--k3:#5230c0;--k:#a98bff}
 .lbw [data-b="friends"]{--k1:#6fd0ff;--k2:#2a9ee0;--k3:#1b6fa8;--k:#5ec4f3}
-.lb-ttl{--c:#ff9a3c;display:flex;align-items:center;justify-content:center;height:32px;color:#fff;font:400 14px/1 Monoton,var(--font);letter-spacing:.03em;text-shadow:0 0 3px var(--c),0 0 8px var(--c),0 0 18px var(--c)}
-.lb-wk{margin:0 0 2px;text-align:center;color:var(--hint);font:600 12px var(--font)}
+.lb-ttl{--c:#ff9a3c;display:flex;align-items:center;justify-content:center;height:30px;color:#fff;font:400 13px/1 Monoton,var(--font);letter-spacing:.03em;text-shadow:0 0 3px var(--c),0 0 8px var(--c),0 0 18px var(--c)}
+/* sticky header (grab, title, back/close) and sticky Ads/Friends switch; each gets a soft shadow while content scrolls under it */
+/* sticky offsets count from inside the sheet's 8px top padding */
+.lb-hd{position:sticky;top:-8px;z-index:5;height:52px;margin:-8px -16px 0;padding:8px 16px 0;background:#17202b;transition:box-shadow .2s}
+.lb-segw{position:sticky;top:44px;z-index:4;margin:0 -16px;padding:9px 16px 6px;background:#17202b;transition:box-shadow .2s}
+.lb-hd.sc,.lb-segw.stk{box-shadow:0 1px 0 rgba(255,255,255,.06),0 10px 14px -10px rgba(0,0,0,.75)}
+.lb-wk{margin:0 0 2px;text-align:center;color:var(--hint);font:600 11px var(--font)}
 /* small prize-pool card: amount + countdown to the weekly rewards */
-.lb-pool{position:relative;overflow:hidden;isolation:isolate;margin-top:8px;border-radius:20px;padding:11px 13px 12px;
+.lb-pool{position:relative;overflow:hidden;isolation:isolate;margin-top:6px;border-radius:17px;padding:9px 11px 9px;
   background:radial-gradient(90% 110% at 100% 0,rgba(255,79,162,.24),transparent 60%),radial-gradient(110% 100% at 0 100%,rgba(106,53,255,.38),transparent 62%),linear-gradient(160deg,#2a2160,#181838 60%,#151a33);border:1px solid rgba(157,123,255,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 24px rgba(0,0,0,.25)}
 .lb-dots{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.2px);background-size:12px 12px;-webkit-mask:linear-gradient(90deg,transparent,#000);mask:linear-gradient(90deg,transparent,#000)}
-.lb-lab{display:flex;align-items:center;gap:5px;color:#c9b6ff;font:800 10px var(--font);letter-spacing:.12em}
-.lb-lab svg{width:12px;height:12px}
-.lb-amt{display:flex;align-items:center;gap:7px;margin-top:7px;font:800 27px/1 var(--font);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.lb-amt .goldCoin{width:27px;height:27px}.lb-amt .goldCoin svg{width:16px;height:16px}
-.lb-amt small{margin-top:6px;color:#b8aee0;font:700 13px var(--font);letter-spacing:0}
-.lb-cup{position:absolute;right:8px;top:7px;width:74px;height:74px;filter:drop-shadow(0 6px 14px rgba(255,170,40,.45));pointer-events:none}
-.lb-tm{display:flex;align-items:center;gap:4px;margin-top:10px}
-.lb-tm>span{color:#b8aee0;font:700 11.5px var(--font);margin-right:5px}
-.lb-tb{width:38px;height:35px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,8,30,.45);border:1px solid rgba(157,123,255,.22)}
-.lb-tb b{font:800 14px/1.1 var(--font);font-variant-numeric:tabular-nums}
-.lb-tb i{font-style:normal;color:#9d92c8;font:700 8px var(--font);letter-spacing:.06em}
-.lb-tm em{font-style:normal;color:#6b5fa0;font:800 12px var(--font)}
-.lb-note{display:flex;align-items:center;justify-content:center;gap:5px;margin:12px 0 0;color:var(--hint);font:600 11px var(--font)}
-.lb-note svg{width:13px;height:13px;flex:none}
+.lb-lab{display:flex;align-items:center;gap:5px;color:#c9b6ff;font:800 9px var(--font);letter-spacing:.12em}
+.lb-lab svg{width:11px;height:11px}
+.lb-amt{display:flex;align-items:center;gap:6px;margin-top:5px;font:800 22px/1 var(--font);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.lb-amt .goldCoin{width:22px;height:22px}.lb-amt .goldCoin svg{width:13px;height:13px}
+.lb-amt small{margin-top:5px;color:#b8aee0;font:700 11.5px var(--font);letter-spacing:0}
+.lb-cup{position:absolute;right:8px;top:6px;width:60px;height:60px;filter:drop-shadow(0 6px 14px rgba(255,170,40,.45));pointer-events:none}
+.lb-tm{display:flex;align-items:center;gap:3px;margin-top:7px}
+.lb-tm>span{color:#b8aee0;font:700 10.5px var(--font);margin-right:4px}
+.lb-tb{width:32px;height:29px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,8,30,.45);border:1px solid rgba(157,123,255,.22)}
+.lb-tb b{font:800 12px/1.1 var(--font);font-variant-numeric:tabular-nums}
+.lb-tb i{font-style:normal;color:#9d92c8;font:700 7px var(--font);letter-spacing:.06em}
+.lb-tm em{font-style:normal;color:#6b5fa0;font:800 10.5px var(--font)}
+.lb-note{display:flex;align-items:center;justify-content:center;gap:5px;margin:3px 0 0;color:var(--hint);font:600 10.5px var(--font)}
+.lb-note svg{width:12px;height:12px;flex:none}
 /* last week's winners: opens step 2 */
-.lb-lw{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:9px 12px 9px 9px;border-radius:16px;text-align:left;background:#1f2935;border:1px solid rgba(255,255,255,.06);transition:transform .1s}
+.lb-lw{display:flex;align-items:center;gap:9px;width:100%;margin-top:8px;padding:7px 11px 7px 7px;border-radius:14px;text-align:left;background:#1f2935;border:1px solid rgba(255,255,255,.06);transition:transform .1s}
 .lb-lw:active{transform:scale(.98)}
-.lb-ti{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;background:linear-gradient(180deg,#3fb8f5,#229ed9);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);color:#fff}
-.lb-ti svg{width:18px;height:18px}
-.lb-lt{flex:1;min-width:0}.lb-lt b{display:block;font:700 14px var(--font)}.lb-lt span{display:block;margin-top:1px;color:var(--hint);font:600 11.5px var(--font)}
-.lb-lw>svg{width:16px;height:16px;color:#5d6a7c;flex:none}
+.lb-ti{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:none;background:linear-gradient(180deg,#3fb8f5,#229ed9);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);color:#fff}
+.lb-ti svg{width:15px;height:15px}
+.lb-lt{flex:1;min-width:0}.lb-lt b{display:block;font:700 12.5px var(--font)}.lb-lt span{display:block;margin-top:1px;color:var(--hint);font:600 10.5px var(--font)}
+.lb-lw>svg{width:14px;height:14px;color:#5d6a7c;flex:none}
 /* Ads / Friends switch */
-.lb-seg{display:grid;grid-template-columns:1fr 1fr;margin-top:12px;padding:4px;border-radius:16px;background:#111821;border:1px solid var(--line)}
-.lb-seg button{height:38px;border-radius:12px;display:flex;gap:7px;align-items:center;justify-content:center;font:700 14px var(--font);color:#7d8899;transition:color .2s}
-.lb-seg svg{width:17px;height:17px}
-.lb-seg button.on{color:#fff;background:linear-gradient(180deg,var(--k1),var(--k2));box-shadow:0 3px 0 var(--k3),inset 0 1px 0 rgba(255,255,255,.4)}
+.lb-seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:13px;background:#111821;border:1px solid var(--line)}
+.lb-seg button{height:31px;border-radius:10px;display:flex;gap:6px;align-items:center;justify-content:center;font:700 12.5px var(--font);color:#7d8899;transition:color .2s}
+.lb-seg svg{width:14px;height:14px}
+.lb-seg button.on{color:#fff;background:linear-gradient(180deg,var(--k1),var(--k2));box-shadow:0 2px 0 var(--k3),inset 0 1px 0 rgba(255,255,255,.4)}
 /* podium: 2 · 1 · 3 */
-.lb-pod{display:grid;grid-template-columns:1fr 1.12fr 1fr;align-items:end;gap:8px;margin-top:12px}
+.lb-pod{display:grid;grid-template-columns:1fr 1.12fr 1fr;align-items:end;gap:7px;margin-top:8px}
 .lb-pc{--m:#c9d4e2;display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}
 .lb-pc.p1{--m:#ffc83d}.lb-pc.p3{--m:#e8935a}
-.lb-pc .lb-av{width:52px;height:52px;font-size:17px;border:3px solid var(--m);box-shadow:0 0 0 3px rgba(0,0,0,.25),0 0 18px color-mix(in srgb,var(--m) 55%,transparent)}
-.lb-pc.p1 .lb-av{width:66px;height:66px;font-size:21px}
-.lb-crown{width:28px;height:21px;color:#ffc83d;margin-bottom:-4px;filter:drop-shadow(0 0 8px rgba(255,200,61,.6))}
-.lb-pc>b{max-width:100%;margin-top:7px;font:700 13px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lb-sc{display:flex;align-items:center;gap:4px;margin:3px 0 7px;color:var(--hint);font:600 11.5px var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
-.lb-sc svg{width:12px;height:12px;color:var(--k)}
-.lb-base{width:100%;margin-top:9px;border-radius:16px 16px 6px 6px;display:flex;justify-content:center;padding-top:7px;font:800 26px var(--font);color:var(--m);
+.lb-pc .lb-av{width:42px;height:42px;font-size:14px;border:2.5px solid var(--m);box-shadow:0 0 0 3px rgba(0,0,0,.25),0 0 18px color-mix(in srgb,var(--m) 55%,transparent)}
+.lb-pc.p1 .lb-av{width:54px;height:54px;font-size:17px}
+.lb-crown{width:23px;height:17px;color:#ffc83d;margin-bottom:-3px;filter:drop-shadow(0 0 8px rgba(255,200,61,.6))}
+.lb-pc>b{max-width:100%;margin-top:5px;font:700 11.5px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-sc{display:flex;align-items:center;gap:3px;margin:2px 0 5px;color:var(--hint);font:600 10.5px var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lb-sc svg{width:10px;height:10px;color:var(--k)}
+.lb-base{width:100%;margin-top:7px;border-radius:13px 13px 5px 5px;display:flex;justify-content:center;padding-top:5px;font:800 21px var(--font);color:var(--m);
   background:linear-gradient(180deg,color-mix(in srgb,var(--m) 26%,#1f2935),#1b2430 85%);border-top:2px solid var(--m);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);text-shadow:0 0 14px color-mix(in srgb,var(--m) 60%,transparent)}
-.p1 .lb-base{height:78px;border-top-color:#ffd84f}
-.p1 .lb-base span{background:linear-gradient(180deg,#fff4c4,#ffd84f 38%,#f0a90f 70%,#b07400);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 8px rgba(255,200,61,.5))}.p2 .lb-base{height:58px}.p3 .lb-base{height:46px}
-.lb-pz{flex:none;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px 0 2px;border-radius:11px;background:rgba(255,200,61,.1);border:1px solid rgba(255,200,61,.35);color:#ffcf4a;font:800 12px var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
-.lb-pz .goldCoin{width:17px;height:17px}.lb-pz .goldCoin svg{width:10px;height:10px}
+.p1 .lb-base{height:62px;border-top-color:#ffd84f}
+.p1 .lb-base span{background:linear-gradient(180deg,#fff4c4,#ffd84f 38%,#f0a90f 70%,#b07400);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 8px rgba(255,200,61,.5))}.p2 .lb-base{height:46px}.p3 .lb-base{height:37px}
+.lb-pz{flex:none;display:inline-flex;align-items:center;gap:3px;height:19px;padding:0 7px 0 2px;border-radius:10px;background:rgba(255,200,61,.1);border:1px solid rgba(255,200,61,.35);color:#ffcf4a;font:800 11px var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lb-pz .goldCoin{width:15px;height:15px}.lb-pz .goldCoin svg{width:9px;height:9px}
 /* list rows */
-.lb-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
-.lb-row{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:16px;background:#1f2935;border:1px solid rgba(255,255,255,.05)}
-.lb-rk{flex:none;width:22px;text-align:center;color:var(--hint);font:800 14px var(--font);font-variant-numeric:tabular-nums}
-.lb-md{--m:#c9d4e2;flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#3b2600;font:800 12px var(--font);background:radial-gradient(circle at 35% 30%,#fff,var(--m) 55%,color-mix(in srgb,var(--m) 60%,#000));box-shadow:0 2px 6px color-mix(in srgb,var(--m) 40%,transparent)}
+.lb-list{display:flex;flex-direction:column;gap:6px;margin-top:9px}
+#lbBoard>.lb-list:first-child{margin-top:3px}
+.lb-row{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:14px;background:#1f2935;border:1px solid rgba(255,255,255,.05)}
+.lb-rk{flex:none;width:20px;text-align:center;color:var(--hint);font:800 12.5px var(--font);font-variant-numeric:tabular-nums}
+.lb-md{--m:#c9d4e2;flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#3b2600;font:800 10.5px var(--font);background:radial-gradient(circle at 35% 30%,#fff,var(--m) 55%,color-mix(in srgb,var(--m) 60%,#000));box-shadow:0 2px 6px color-mix(in srgb,var(--m) 40%,transparent)}
 .lb-md.m1{--m:#ffc83d}.lb-md.m3{--m:#e8935a}
 .lb-av{flex:none;display:grid;place-items:center;border-radius:50%;background:var(--a);color:#fff;font-weight:800;text-shadow:0 1px 1px rgba(0,0,0,.25)}
-.lb-row .lb-av{width:36px;height:36px;font-size:13px}
+.lb-row .lb-av{width:30px;height:30px;font-size:11px}
 .lb-nm{flex:1;min-width:0}
-.lb-nm b{display:block;font:700 14px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-nm b{display:block;font:700 12.5px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lb-nm .lb-sc{margin:2px 0 0}
-.lb-r{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-.lb-paid{display:flex;align-items:center;gap:3px;color:#3ddc96;font:700 10.5px var(--font)}
-.lb-paid svg{width:11px;height:11px;stroke-width:3}
-.lb-cut{display:flex;align-items:center;gap:8px;margin:2px 4px;color:var(--hint);font:700 10px var(--font);letter-spacing:.08em;text-transform:uppercase}
+.lb-r{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.lb-paid{display:flex;align-items:center;gap:3px;color:#3ddc96;font:700 9.5px var(--font)}
+.lb-paid svg{width:10px;height:10px;stroke-width:3}
+.lb-cut{display:flex;align-items:center;gap:8px;margin:1px 4px;color:var(--hint);font:700 9.5px var(--font);letter-spacing:.08em;text-transform:uppercase}
 .lb-cut::before,.lb-cut::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.08)}
 @media (prefers-reduced-motion:reduce){.lb-open svg{animation:none}}
 /* ---------- Earn: Daily Streak card + promo code (UI only — claim/redeem are backend work; classes prefixed ds-/pc-) ---------- */
@@ -918,8 +938,8 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
     </div></div>
   <!-- History sheet (UI only — sample rows until the backend serves real transactions) -->
   <div class="ws ws-hs" id="wsHs" hidden><div class="ws-dim" data-ws-close></div>
-    <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="wsHsT"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-      <div class="ws-hero"><span class="ws-big ws-bl"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/></svg></span><b id="wsHsT">History</b></div>
+    <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="wsHsT">
+      <div class="ws-hd"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="ws-ht"><span class="ws-hi ws-bl"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/></svg></span><b id="wsHsT">History</b></div></div>
       <div class="hs-day">Today</div><div class="hs-list">
 <div class="hs-it"><span class="hs-ic hs-w"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M5 4h14"/></svg></span><span class="hs-t"><b>Withdraw</b><span>14:32 · UQBx…7fK2</span></span><span class="hs-r"><b class="hs-neg">−2.50 USDT</b><span class="hs-st hs-pd">Pending</span></span></div>
 <div class="hs-it"><span class="hs-ic hs-c"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></span><span class="hs-t"><b>Convert</b><span>12:05 · 50,000 Gold</span></span><span class="hs-r"><b class="hs-pos">+0.50 USDT</b><span class="hs-st hs-ok">Completed</span></span></div>
@@ -932,8 +952,8 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
     </div></div>
   <!-- Payout proof sheet (UI only — sample rows until the backend serves the last 15 payouts) -->
   <div class="ws ws-pp" id="wsPp" hidden><div class="ws-dim" data-ws-close></div>
-    <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="wsPpT"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-      <div class="ws-hero"><span class="ws-big ws-bl"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.3-4.4"/></svg></span><b id="wsPpT">Payout proof</b></div>
+    <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="wsPpT">
+      <div class="ws-hd"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="ws-ht"><span class="ws-hi ws-bl"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.3-4.4"/></svg></span><b id="wsPpT">Payout proof</b></div></div>
       <div class="pp-hd"><b>Latest payouts</b><span>last 15</span></div>
       <div class="pp-card">
 <div class="pp-it"><span class="pp-av" style="--a:linear-gradient(135deg,#7ee0a1,#2fb36b)">ZE</span><span class="pp-t"><span class="pp-n"><b>ze**</b><i>1d ago</i></span><span class="pp-m"><span class="pp-net">USDT · TON</span><span class="pp-ad">user address here</span></span></span><span class="pp-r"><b>$0.12</b><a class="pp-tx" href="#" role="button"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Tx<svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg></a></span></div>
@@ -942,9 +962,9 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
     </div></div>
   <!-- Weekly Leaders sheet (UI only — sample boards until the backend serves them). Step 1: this week · Step 2: last week's winners -->
   <div class="ws lbw" id="wsLb" data-step="1" hidden><div class="ws-dim" data-ws-close></div>
-    <div class="ws-sheet" role="dialog" aria-modal="true" aria-label="Weekly Leaders" data-b="ads"><i class="ws-grab"></i><button class="ws-back" type="button" id="lbBack" aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="ws-sheet" role="dialog" aria-modal="true" aria-label="Weekly Leaders" data-b="ads">
+      <div class="lb-hd" id="lbHd"><i class="ws-grab"></i><button class="ws-back" type="button" id="lbBack" aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="lb-ttl" id="lbTtl">Weekly Leaders</div></div>
       <div class="lb-p1">
-        <div class="lb-ttl">Weekly Leaders</div>
         <div class="lb-pool"><i class="lb-dots"></i>
           <svg class="lb-cup" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="lbCupB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c2"/><stop offset=".35" stop-color="#ffd34d"/><stop offset=".75" stop-color="#e8a70f"/><stop offset="1" stop-color="#a86f00"/></linearGradient></defs><path d="M7.5 3.5h9v6a4.5 4.5 0 0 1-9 0z" fill="url(#lbCupB)"/><path d="M7.5 5.5H4.8a2.8 2.8 0 0 0 3.1 4.2M16.5 5.5h2.7a2.8 2.8 0 0 1-3.1 4.2" fill="none" stroke="#f2b726" stroke-width="1.5" stroke-linecap="round"/><path d="M10.6 13.6h2.8l.5 3.6h-3.8z" fill="#d99a10"/><rect x="7.8" y="17.2" width="8.4" height="3.3" rx="1" fill="url(#lbCupB)"/><path d="M12 6.2l.8 1.6 1.7.2-1.3 1.2.4 1.7-1.6-.9-1.6.9.4-1.7-1.3-1.2 1.7-.2z" fill="#fff8d8" opacity=".9"/></svg>
           <div class="lb-lab"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.8a2.8 2.8 0 0 0 3.1 4M16.5 6h2.7a2.8 2.8 0 0 1-3.1 4M12 14v3.5M8.5 20.5h7M9.5 17.5h5"/></svg>WEEKLY PRIZE POOL</div>
@@ -954,10 +974,9 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
         <button class="lb-lw" id="lbLw" type="button"><span class="lb-ti"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.6 13.4 7 21l5-2.6 5 2.6-1.6-7.6"/><path d="M12 6.6v4.8"/></svg></span><span class="lb-lt"><b>Last week's winners</b><span id="lbLwSub"></span></span><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><path d="M9 5.5 15.5 12 9 18.5"/></svg></button>
       </div>
       <div class="lb-p2" hidden>
-        <div class="lb-ttl" style="--c:#2aabee">Last week's winners</div>
         <p class="lb-wk" id="lbWk"></p>
       </div>
-      <div class="lb-seg" role="tablist"><button type="button" role="tab" data-k="ads" class="on"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg>Ads</button><button type="button" role="tab" data-k="friends"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M18 14.3c1.8.7 3 2.6 3.3 5.2"/></svg>Friends</button></div>
+      <div class="lb-segw" id="lbSegW"><div class="lb-seg" role="tablist"><button type="button" role="tab" data-k="ads" class="on"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg>Ads</button><button type="button" role="tab" data-k="friends"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M18 14.3c1.8.7 3 2.6 3.3 5.2"/></svg>Friends</button></div></div>
       <div id="lbBoard"></div>
     </div></div>
   <!-- Maintenance Screen -->
@@ -1128,6 +1147,8 @@ document.querySelectorAll('.ck-step').forEach(b=>b.addEventListener('click',()=>
  $('#wlCv').addEventListener('click',()=>{$('#cvGoldBal').textContent=Math.floor(st.goldBal).toLocaleString('en-US');$('#cvUsdtBal').textContent=st.usdtBal.toFixed(3);cA.value='';cUpd();
    wC.hidden=false;wC.offsetHeight;wC.classList.add('on')})
  $('#wlPp').addEventListener('click',()=>{const h=$('#wsPp');h.querySelector('.ws-sheet').scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on')});
+ /* sticky one-line headers: shadow once the content scrolls under them */
+ document.querySelectorAll('.ws-hd').forEach(h=>{const sh=h.parentElement;sh.addEventListener('scroll',()=>h.classList.toggle('sc',sh.scrollTop>0),{passive:true})});
  document.querySelectorAll('.pp-tx').forEach(a=>a.addEventListener('click',e=>e.preventDefault()));
  $('#wlHs').addEventListener('click',()=>{const h=$('#wsHs');h.querySelector('.ws-sheet').scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on')})}
 tkRefresh();
@@ -1135,7 +1156,7 @@ tkRefresh();
    Two boards: Ads (ads watched this week) and Friends (active friends invited this week), 20 people each.
    Rewards: 40,000 Gold a week, 50% per board, top 10 of each board share 20,000 (PRIZE below).
    Progress updates daily at 00:00 UTC; the countdown runs to the weekly reset, Monday 00:00 UTC. */
-{const w=$('#wsLb'),sh=w.querySelector('.ws-sheet'),bd=$('#lbBoard'),seg=[...w.querySelectorAll('.lb-seg button')],tm=[...w.querySelectorAll('#lbTm b')];
+{const w=$('#wsLb'),sh=w.querySelector('.ws-sheet'),hd=$('#lbHd'),sw=$('#lbSegW'),ttl=$('#lbTtl'),bd=$('#lbBoard'),seg=[...w.querySelectorAll('.lb-seg button')],tm=[...w.querySelectorAll('#lbTm b')];
  const PRIZE=[5000,3500,2500,2000,1800,1500,1200,1000,800,700];
  const GC='<span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>';
  const IC={ads:'<svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg>',
@@ -1156,7 +1177,7 @@ tkRefresh();
  const rank=i=>i<3?`<span class="lb-md m${i+1}">${i+1}</span>`:`<span class="lb-rk">${i+1}</span>`;
  const row=(r,i,right)=>`<div class="lb-row">${rank(i)}${av(r.n)}<div class="lb-nm"><b>${esc(r.n)}</b>${sc(r)}</div>${right}</div>`;
  const pc=(r,i)=>r?`<div class="lb-pc p${i+1}">${i===0?CROWN:''}${av(r.n)}<b>${esc(r.n)}</b>${sc(r)}${pz(i)}<div class="lb-base"><span>${i+1}</span></div></div>`:'<div></div>';
- function render(){
+ const lbRender=()=>{
    sh.dataset.b=board;seg.forEach(b=>{const on=b.dataset.k===board;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
    const total=fmt(PRIZE.reduce((a,b)=>a+b,0)*2);
    $('#lbLwSub').textContent=`Week ${DATA.last.week} · ${total} Gold paid`;
@@ -1166,17 +1187,42 @@ tkRefresh();
    const L=DATA.now[board].slice(0,20);
    bd.innerHTML='<p class="lb-note"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>Progress Updates Every Day At 00:00 UTC</p>'+
      `<div class="lb-pod">${pc(L[1],1)}${pc(L[0],0)}${pc(L[2],2)}</div>`+
-     `<div class="lb-list">${L.slice(3).map((r,j)=>{const i=j+3;return (i===10?'<div class="lb-cut">No reward below top 10</div>':'')+row(r,i,i<10?pz(i):'')}).join('')}</div>`}
- function go(n){step=n;w.dataset.step=n;w.querySelector('.lb-p1').hidden=n!==1;w.querySelector('.lb-p2').hidden=n!==2;render();sh.scrollTop=0;
+     `<div class="lb-list">${L.slice(3).map((r,j)=>{const i=j+3;return (i===10?'<div class="lb-cut">No reward below top 10</div>':'')+row(r,i,i<10?pz(i):'')}).join('')}</div>`};
+ const lbEdge=()=>{const t=sh.scrollTop>0,stk=t&&sw.getBoundingClientRect().top-sh.getBoundingClientRect().top-sh.clientTop<=52.5;hd.classList.toggle('sc',t&&!stk);sw.classList.toggle('stk',stk)};
+ sh.addEventListener('scroll',lbEdge,{passive:true});
+ const lbGo=n=>{step=n;w.dataset.step=n;w.querySelector('.lb-p1').hidden=n!==1;w.querySelector('.lb-p2').hidden=n!==2;
+   ttl.textContent=n===2?"Last week's winners":'Weekly Leaders';ttl.style.setProperty('--c',n===2?'#2aabee':'#ff9a3c');lbRender();sh.scrollTop=0;lbEdge();
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&w.classList.contains('on'))sh.animate([{transform:`translateX(${n===2?40:-40}px)`,opacity:0},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'})}
  /* countdown to Monday 00:00 UTC; stops once the sheet is closed */
- function tick(){if(!w.classList.contains('on')&&w.hidden){clearInterval(timer);timer=0;return}
+ const lbTick=()=>{if(!w.classList.contains('on')&&w.hidden){clearInterval(timer);timer=0;return}
    const d=new Date(),day=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()),left=Math.max(0,day+(7-(d.getUTCDay()+6)%7)*864e5-d.getTime());
    [left/864e5,left/36e5%24,left/6e4%60,left/1e3%60].forEach((v,i)=>tm[i].textContent=String(Math.floor(v)).padStart(2,'0'))}
- seg.forEach(b=>b.addEventListener('click',()=>{board=b.dataset.k;render()}));
- $('#lbLw').addEventListener('click',()=>go(2));
- $('#lbBack').addEventListener('click',()=>go(1));
- $('#lbOpen').addEventListener('click',()=>{board='ads';go(1);w.hidden=false;w.offsetHeight;w.classList.add('on');tick();if(!timer)timer=setInterval(tick,1000)})}
+ seg.forEach(b=>b.addEventListener('click',()=>{board=b.dataset.k;lbRender()}));
+ $('#lbLw').addEventListener('click',()=>lbGo(2));
+ $('#lbBack').addEventListener('click',()=>lbGo(1));
+ $('#lbOpen').addEventListener('click',()=>{board='ads';lbGo(1);w.hidden=false;w.offsetHeight;w.classList.add('on');lbTick();if(!timer)timer=setInterval(lbTick,1000)})}
+/* ---------- All sheets: swipe down to close + Telegram Back button ----------
+   Swipe: while a sheet is scrolled to its top, a downward drag moves it with the finger; past 90px or a quick flick it closes,
+   otherwise it springs back. Inputs are left alone so text selection still works.
+   Back button: shown while any sheet is open; it steps back (step 2 → 1) where a sheet has steps, otherwise closes it.
+   Telegram's own swipe-down-to-minimize is turned off while a sheet is open so the two gestures don't fight. */
+{const sheets=[...document.querySelectorAll('.ws')];
+ const closeOrBack=w=>{const back=w.dataset.step==='2'&&w.querySelector('.ws-back');(back||w.querySelector('[data-ws-close]')).click()};
+ sheets.forEach(w=>{const sh=w.querySelector('.ws-sheet'),dim=w.querySelector('.ws-dim');let y0=0,t0=0,dy=0,drag=null;
+   const release=close=>{sh.style.transition=sh.style.transform=dim.style.transition=dim.style.opacity='';if(close)w.querySelector('[data-ws-close]').click()};
+   sh.addEventListener('touchstart',e=>{drag=e.touches.length===1&&!e.target.closest('input,textarea')?null:false;y0=e.touches[0].clientY;dy=0},{passive:true});
+   sh.addEventListener('touchmove',e=>{if(drag===false)return;const d=e.touches[0].clientY-y0;
+     if(drag===null){if(Math.abs(d)<6)return;drag=d>0&&sh.scrollTop<=0;if(!drag)return;y0+=d;t0=e.timeStamp}
+     dy=Math.max(0,e.touches[0].clientY-y0);if(e.cancelable)e.preventDefault();
+     sh.style.transition=dim.style.transition='none';sh.style.transform=`translateY(${dy}px)`;dim.style.opacity=String(Math.max(0,1-dy/sh.offsetHeight))},{passive:false});
+   const end=e=>{if(!drag){drag=null;return}drag=null;const v=dy/Math.max(1,e.timeStamp-t0);release(dy>90||(v>.6&&dy>30))};
+   sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',()=>{if(drag){drag=null;release(false)}})});
+ const v=x=>!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast(x));
+ const sync=()=>{const open=sheets.some(w=>w.classList.contains('on'));
+   if(v('6.1'))open?tg.BackButton.show():tg.BackButton.hide();
+   if(v('7.7'))open?tg.disableVerticalSwipes():tg.enableVerticalSwipes()};
+ const mo=new MutationObserver(sync);sheets.forEach(w=>mo.observe(w,{attributes:true,attributeFilter:['class']}));
+ if(v('6.1'))tg.BackButton.onClick(()=>{const w=sheets.find(x=>x.classList.contains('on'));if(w)closeOrBack(w)})}
 
 /* ---------- Canvas 2D art (planet + moon), drawn at 3x+ for crisp edges ---------- */
 /* hi-res Canvas 2D art: drawSaturn(canvas), drawMoon(canvas). Canvas CSS size is read from width/height attrs. */
