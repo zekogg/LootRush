@@ -534,9 +534,13 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .lb-open svg{width:30px;height:30px;filter:drop-shadow(0 0 6px rgba(255,190,40,.5)) drop-shadow(0 3px 4px rgba(0,0,0,.4));animation:lb-bob 3s ease-in-out infinite}
 .lb-open:active{transform:translateY(-50%) scale(.9)}
 @keyframes lb-bob{50%{transform:translateY(-3px)}}
-/* 666px = last week's winners page exactly (top 10, no scrolling); this week's page uses the same height and scrolls inside.
-   The safe-area term matches the sheet's bottom padding; on short screens the sheet falls back to the full height. */
-.lbw .ws-sheet{height:min(calc(666px + env(safe-area-inset-bottom,0px)),calc(100% - 24px - var(--kb,0px)))}
+/* the sheet covers 80% of the screen on every phone; this week's board scrolls inside it.
+   Last week's page is a flex column: its 10 rows share the space left under the switch, so they fill the sheet with no gap;
+   rows stop shrinking at 36px (their content height), and only very short screens scroll a little. */
+.lbw .ws-sheet{height:80%}
+.lbw[data-step="2"] .ws-sheet{display:flex;flex-direction:column}
+.lbw[data-step="2"] #lbBoard,.lbw[data-step="2"] .lb-list{flex:1 0 auto;display:flex;flex-direction:column}
+.lbw[data-step="2"] .lb-row{flex:1 1 0;min-height:36px;padding-top:0;padding-bottom:0}
 .lbw svg.lb-s{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .lbw [data-b="ads"]{--k1:#b392ff;--k2:#7a4ff0;--k3:#5230c0;--k:#a98bff}
 .lbw [data-b="friends"]{--k1:#6fd0ff;--k2:#2a9ee0;--k3:#1b6fa8;--k:#5ec4f3}
