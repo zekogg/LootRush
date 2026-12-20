@@ -175,10 +175,13 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .sx-icon{--g:#ff4f8b;width:72px;height:72px;margin:0 auto 12px;display:grid;place-items:center;position:relative}
 .sx-icon::before{content:"";position:absolute;inset:8px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--g) 32%,transparent),transparent 70%);filter:blur(8px)}
 .sx-icon>*{position:relative;width:100%;height:100%;object-fit:contain}
+/* animated icons sit absolutely in their fixed box: their size never depends on the canvas's own pixel size, so a player
+   resizing its canvas can't grow the layout (that loop stretched the Tasks page on some phones) */
+.sx-icon>canvas{position:absolute;left:0;top:0;width:100%;height:100%}
 /* Wallet: no glow; the animation is drawn 20% larger than its box (negative margins), so nothing around it moves */
-#walletIcon::before{content:none}#walletIcon>canvas{width:120%;height:120%;margin:-10%}
+#walletIcon::before{content:none}#walletIcon>canvas{left:-10%;top:-10%;width:120%;height:120%}
 /* Tasks: the money bag is drawn 30% larger than its 72px box (negative margins) — the most that clears the title above, nothing moves */
-#tasksIcon>canvas{width:130%;height:130%;margin:-15%}
+#tasksIcon>canvas{left:-15%;top:-15%;width:130%;height:130%}
 .view[data-v="wallet"] .ne-h{margin:6px 0 12px}
 .view:not([data-v="wallet"]) .ne-h+.sx-icon{margin-top:-12px}
 .scroll[data-v="wallet"],.scroll[data-v="friends"]{padding-bottom:118px}
@@ -1123,11 +1126,11 @@ function bubble(b,col){if(matchMedia('(prefers-reduced-motion: reduce)').matches
   blob.animate([{transform:T(1,1)},{transform:T(m?1.3:1.13,m?.7:.87),offset:.22},{transform:T(.94,1.07),offset:.5},{transform:T(1.03,.97),offset:.75},{transform:T(1,1)}],{duration:460,easing:'ease-out'});
   const r=document.createElement('i');r.className='bub';r.style.cssText=`width:${b.w}px;height:${b.h}px;--bc:${col}`+(m?';border-width:1.5px':'');blob.after(r);
   r.animate([{transform:TF(b,1),opacity:.75},{transform:m?TF(b,1.7,3.2):TF(b,1.35,1.25),opacity:0}],{duration:480,easing:'cubic-bezier(.2,.7,.3,1)'}).onfinish=()=>r.remove()}
-/* looping section icons (and the Weekly Rewards trophy on Earn): once a section has slid in, make sure each player is unfrozen,
-   resized and playing — some phone WebViews drop a hidden canvas's picture and the player can miss the wake-up, leaving it blank */
+/* looping section icons (and the Weekly Rewards trophy on Earn): once a section has slid in, make sure each player is unfrozen
+   and playing — some phone WebViews drop a hidden canvas's picture and the player can miss the wake-up, leaving it blank */
 function wakeIcons(k){setTimeout(()=>{if(cur!==k||document.hidden)return;
   document.querySelectorAll(k==='earn'?'#lbOpen canvas':`.view[data-v="${k}"] .sx-icon>canvas`).forEach(async c=>{if(!c._lottie)return;
-    try{const p=await c._lottie;await p.resize();if(await p.isFrozen)await p.unfreeze();if(!(await p.isPlaying))await p.play()}catch(_){}})},380)}
+    try{const p=await c._lottie;if(await p.isFrozen)await p.unfreeze();if(!(await p.isPlaying))await p.play()}catch(_){}})},380)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeIcons(cur)});
 function go(k){if(k===cur)return;const prev=cur;cur=k;$('#scroll').dataset.v=k;blob.getAnimations().forEach(a=>a.cancel());
   tabs.forEach(t=>t.classList.toggle('on',t.dataset.k===k));earn.classList.toggle('on',k==='earn');$('#midlb').classList.toggle('on',k==='earn');
