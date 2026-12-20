@@ -681,6 +681,7 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .bw-tt{font:800 19px/1.15 var(--font);letter-spacing:-.01em}
 .bw-p{margin:3px 0 0;color:var(--hint);font:600 12px var(--font)}
 #bwCv{display:block;width:170px;height:170px;margin:2px auto 0}
+#bwCv.still{background:url(anim/bowling/ready.webp) center/contain no-repeat}
 .bw-out{height:22px;margin:2px 0 12px;color:var(--hint);font:800 15px/22px var(--font)}
 .bw-out.hit{color:#fff}.bw-out.miss{color:#ff8a8a}
 .bw-out.strike{background:linear-gradient(90deg,#ffe58a,#ffb13b 50%,#ff6a2b);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,140,40,.4))}
@@ -1438,24 +1439,32 @@ drawPadlock($('#dlPad'));
 {const cv=$('#bwCv'),go=$('#bwGo'),out=$('#bwOut'),file=n=>'anim/bowling/'+n+'.tgs';
  const RES={2:['Miss','miss'],3:['1 pin down','hit'],4:['3 pins down','hit'],5:['4 pins down','hit'],6:['5 pins down','hit'],7:['Strike!','strike']};
  let last=0,busy=false,t0=0,hooked=false,shown=false,away=false;
- const lib=()=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise(r=>addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true}));
+ /* devices that cannot run the player (iOS before 16.4, very old Android WebViews), or where it fails to load, show a still
+    of the ready pose (anim/bowling/ready.webp, the first frame of 1.tgs, fetched only then); throws there show the result without animation */
+ let still=!('DecompressionStream' in window&&typeof WebAssembly==='object'&&'transferControlToOffscreen' in HTMLCanvasElement.prototype);
+ if(still){cv.removeAttribute('data-lottie');cv.classList.add('still')}
  const buzz=f=>{try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))f(tg.HapticFeedback)}catch(_){}};
- const done=()=>{if(!busy||performance.now()-t0<1500)return; /* ignore the ready pose ending */
-   busy=false;shown=true;go.disabled=false;const [txt,k]=RES[last];out.textContent=txt;out.className='bw-out '+k;
+ const finish=()=>{busy=false;shown=true;go.disabled=false;const [txt,k]=RES[last];out.textContent=txt;out.className='bw-out '+k;
    buzz(h=>k==='strike'?h.notificationOccurred('success'):k==='miss'?h.notificationOccurred('error'):h.impactOccurred('light'))};
- const player=async()=>{const p=await (await lib()).mount(cv,file(1),{loop:true});if(!hooked){hooked=true;p.addEventListener('complete',done)}return p};
+ const toStill=e=>{if(e)console.warn('[bowling]',e);still=true;cv.classList.add('still');if(busy)setTimeout(finish,900)};
+ const done=()=>{if(busy&&performance.now()-t0>=1500)finish()}; /* ignores the ready pose looping */
+ const lib=()=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise((r,j)=>{addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true});
+   setTimeout(()=>j(new Error('player did not load')),8000)});
+ const player=async()=>{const p=await (await lib()).mount(cv,file(1),{loop:true});
+   if(!hooked){hooked=true;p.addEventListener('complete',done);p.addEventListener('loadError',()=>toStill(new Error('animation failed to load')))}return p};
  /* fetch the six throws once the card nears the screen, so the first throw starts at once */
- new IntersectionObserver((es,o)=>{if(!es.some(e=>e.isIntersecting))return;o.disconnect();
-   lib().then(L=>{player();for(let n=2;n<=7;n++)L.load(file(n)).catch(()=>{})})},{rootMargin:'300px'}).observe(cv);
+ new IntersectionObserver((es,o)=>{if(!es.some(e=>e.isIntersecting))return;o.disconnect();if(still)return;
+   lib().then(L=>{player().catch(toStill);for(let n=2;n<=7;n++)L.load(file(n)).catch(()=>{})},toStill)},{rootMargin:'300px'}).observe(cv);
  /* back to the looping ready pose once the card has been off screen */
- const idle=async()=>{try{const L=await lib(),p=await player();await p.load({data:await L.load(file(1)),loop:true,autoplay:true})}catch(e){console.warn('[bowling]',e)}
-   out.textContent='Tap Throw to roll';out.className='bw-out'};
+ const idle=async()=>{out.textContent='Tap Throw to roll';out.className='bw-out';if(still)return;
+   try{const L=await lib(),p=await player();await p.load({data:await L.load(file(1)),loop:true,autoplay:true})}catch(e){toStill(e)}};
  new IntersectionObserver(es=>{const e=es[es.length-1];if(!e.isIntersecting){away=true;return}
    if(away&&shown&&!busy){shown=false;idle()}away=false}).observe(cv);
  go.addEventListener('click',async()=>{if(busy)return;busy=true;go.disabled=true;shown=false;out.textContent='Rolling…';out.className='bw-out';
    let n;do{n=2+Math.floor(Math.random()*6)}while(n===last);last=n;buzz(h=>h.impactOccurred('medium'));
+   if(still){setTimeout(finish,900);return}
    try{const L=await lib(),p=await player();const data=await L.load(file(n));t0=performance.now();await p.load({data,loop:false,autoplay:true})}
-   catch(e){busy=false;go.disabled=false;out.textContent='Tap Throw to roll';out.className='bw-out';console.warn('[bowling]',e)}})}
+   catch(e){toStill(e)}})}
 
 /* ---------- meteor: every ~3.5 s while Earn is visible ---------- */
 const sky=$('#sky'),skyIn=$('#skyIn'),phone=$('#phone');
