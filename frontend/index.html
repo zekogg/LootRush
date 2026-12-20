@@ -1649,7 +1649,7 @@ const GAMES=[
    colors:{gl:'rgba(80,140,255,.13)',b1:'#6a9bff',b2:'#2f62e6',be:'#1c3f9e',bt:'rgba(0,20,80,.3)',w1:'#c7dbff',w2:'#5b8cff'}};
  const PRIZES=[15,20,25,30,35,40,45,50],N=PRIZES.length,SEG=Math.PI*2/N,c=P.colors;
  const PAL=[['#2a1170','#5b2fd6','#9d7bff'],['#0c2a82','#2d63e8','#7fb0ff'],['#03505a','#0ea5a8','#5ff0dc'],['#0b5228','#1f9e4c','#7ef0a2'],
-            ['#7a4200','#e39a0c','#ffe07a'],['#7a2300','#ea5f1f','#ffb07a'],['#6e0b24','#e0324f','#ff8fa3'],['#5a0a5e','#c23cc0','#f59cf0']];
+            ['#5a0a5e','#c23cc0','#f59cf0'],['#7a2300','#ea5f1f','#ffb07a'],['#6e0b24','#e0324f','#ff8fa3'],['#7a4200','#e39a0c','#ffe07a']];
  const card=document.createElement('div');card.className='gm-card';card.dataset.game='wheel';
  card.style.cssText=`--gl:${c.gl};--b1:${c.b1};--b2:${c.b2};--be:${c.be};--bt:${c.bt}`;
  card.innerHTML=`<svg class="gm-wm" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmW-wheel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.w1}"/><stop offset="1" stop-color="${c.w2}"/></linearGradient></defs><g fill="none" stroke="url(#gmW-wheel)" stroke-width="1.7"><circle cx="12" cy="13.2" r="8.6"/><path d="M12 4.6v17.2M3.4 13.2h17.2M5.9 7.1l12.2 12.2M18.1 7.1 5.9 19.3"/></g><circle cx="12" cy="13.2" r="2.3" fill="url(#gmW-wheel)"/><path d="M9.6 1.2h4.8L12 5.4z" fill="url(#gmW-wheel)"/></svg>`+
