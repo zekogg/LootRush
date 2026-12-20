@@ -1033,20 +1033,22 @@ const Mascot={players:{},hold:false,
   pause(){this.hold=true;orb.classList.add('paused');for(const k in this.players)this.players[k].pause()},
   resume(){this.hold=false;orb.classList.remove('paused');this.set(orb.dataset.s)}};
 window.Mascot=Mascot;
-/* stage centerpiece: animated space effect (anim/mining/effect.tgs, 3 s). It plays once in full when the bot opens.
+/* stage centerpiece: animated space effect (anim/mining/effect.tgs, 3 s). It plays once in full when the bot opens
+   and each time Earn is opened again from another tab (while mining runs it simply keeps looping).
    It fades in from nothing and back out, so while mining is stopped it then rests on frame 90 (the full scene);
    while mining it loops. It is Mascot's 'run' player. */
 {const c=$('#orb .mx'),REST=90;
  if(c.dataset.lottie){const lib=()=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise(r=>addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true}));
   lib().then(L=>L.mount(c,c.dataset.lottie,{loop:true,autoplay:false})).then(async p=>{
     const loaded=new Promise(r=>p.addEventListener('load',r,{once:true}));if(!(await p.isLoaded))await loaded;
-    let intro=true; /* the opening run: mining state changes wait until it ends, except Start, which just keeps it looping */
+    let intro=false; /* the one-off run: mining state changes wait until it ends, except Start, which just keeps it looping */
     p.addEventListener('complete',async()=>{if(!intro)return;intro=false;await p.setLoop(true);
       if(orb.dataset.s==='run'&&!Mascot.hold)p.play();else p.setFrame(REST)});
     /* back on the full scene whenever mining stops, never on a faded-out frame */
     Mascot.players.run={play:()=>{if(intro){intro=false;p.setLoop(true);return}p.play()},
                         pause:()=>{if(intro)return;p.pause();if(orb.dataset.s==='idle')p.setFrame(REST)}};
-    await p.setLoop(false);await p.setFrame(0);await p.play();Mascot.set(orb.dataset.s)}).catch(e=>console.warn('[stage]',e))}}
+    Mascot.intro=async()=>{if(orb.dataset.s==='run')return;intro=true;await p.setLoop(false);await p.setFrame(0);await p.play()};
+    await Mascot.intro();Mascot.set(orb.dataset.s)}).catch(e=>console.warn('[stage]',e))}}
 
 /* ---------- mining: 50 Gold per 10 min cycle, 5 cycles × 10 min, each cycle started by the user ----------
   button modes: start → mining (disabled, "Collect in MM:SS") → collect ("Collect Rewards") → start … → done */
@@ -1111,7 +1113,7 @@ function go(k){if(k===cur)return;const prev=cur;cur=k;$('#scroll').dataset.v=k;b
   const anim=blob.animate([{transform:TF(a),width:a.w+'px',height:a.h+'px'},{transform:TF(M,1,.88),width:mw+'px',height:mh+'px',offset:.5},{transform:TF(b),width:b.w+'px',height:b.h+'px'}],{duration:CAPSULE_MS,easing:'cubic-bezier(.6,0,.3,1)',fill:'forwards'});
   anim.onfinish=()=>{blob.style.width=b.w+'px';blob.style.height=b.h+'px';blob.style.transform=TF(b);anim.cancel();if(cur===k){blob.classList.toggle('mini',!!b.mini);bubble(b,col)}};
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.dataset.v===k));$('#scroll').scrollTop=0;if(k==='wallet')fitWallet();
-  if(k==='earn')Mascot.resume();else{Mascot.pause();document.getElementById('sky').replaceChildren()}Vault.sync()}
+  if(k==='earn'){Mascot.resume();Mascot.intro&&Mascot.intro()}else{Mascot.pause();document.getElementById('sky').replaceChildren()}Vault.sync()}
 tabs.forEach(t=>t.addEventListener('click',()=>go(t.dataset.k)));earn.addEventListener('click',()=>go('earn'));
 addEventListener('resize',shape);shape();
 function fitWallet(){if(cur!=='wallet')return;const ic=$('#walletIcon'),pf=$('.wl-proof'),sc=$('#scroll'),vw=pf.closest('.view');
