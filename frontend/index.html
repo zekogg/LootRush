@@ -1573,5 +1573,37 @@ function part(c,w){const r=R(5),X=50,Y=50,P=Math.PI;
 })();
 })();
 </script>
+<!-- ---------- Animations: dotlottie-web 0.84.0 (MIT, LottieFiles), self-hosted in vendor/dotlottie ----------
+     ThorVG compiled to WebAssembly; every animation renders in one shared Web Worker, off the page's main thread.
+     Plays .tgs (Telegram stickers: gzipped Lottie), .json (Lottie) and .lottie files.
+     Markup:  <canvas data-lottie="anim/rocket.tgs" style="width:120px;height:120px"></canvas>
+              loads and starts only when it first scrolls near the screen; freezes while off-screen.
+              data-loop="0" plays once · data-autoplay="0" starts paused · data-speed="1.5"
+     JS:      const p = await LRLottie.mount(canvas, 'anim/x.tgs', {loop:true, autoplay:true, speed:1}); p.play(); p.pause();
+              LRLottie.scan(root) mounts [data-lottie] canvases added later (e.g. rows rendered from data).
+     The page fires 'lottie-ready' on window once LRLottie exists. -->
+<script type="module">
+import {DotLottieWorker} from './vendor/dotlottie/index.js';
+DotLottieWorker.setWasmUrl(new URL('vendor/dotlottie/dotlottie-player.wasm', location.href).href);
+const files=new Map(); /* one download per file, shared by every canvas that shows it */
+const load=src=>{
+  if(!files.has(src))files.set(src,(async()=>{
+    const r=await fetch(src);if(!r.ok)throw new Error(src+' → '+r.status);
+    if(/\.tgs$/i.test(src))return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
+    if(/\.json$/i.test(src))return r.text();
+    return r.arrayBuffer()})());
+  return files.get(src)};
+const mount=async(canvas,src,o={})=>{
+  if(canvas._lottie)return canvas._lottie;
+  canvas._lottie=(async()=>new DotLottieWorker({canvas,data:await load(src),loop:o.loop!==false,autoplay:o.autoplay!==false,speed:o.speed||1,
+    workerId:'lr',renderConfig:{autoResize:true,freezeOnOffscreen:true}}))();
+  canvas._lottie.catch(e=>{canvas._lottie=null;console.warn('[lottie]',e)});
+  return canvas._lottie};
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const c=e.target;io.unobserve(c);
+  mount(c,c.dataset.lottie,{loop:c.dataset.loop!=='0',autoplay:c.dataset.autoplay!=='0',speed:+c.dataset.speed||1})}),{rootMargin:'200px'});
+const scan=(root=document)=>root.querySelectorAll('canvas[data-lottie]').forEach(c=>{if(!c._lottie)io.observe(c)});
+window.LRLottie={mount,scan,load};
+scan();window.dispatchEvent(new Event('lottie-ready'));
+</script>
 </body>
 </html>
