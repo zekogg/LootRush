@@ -689,6 +689,10 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .gm-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--be),inset 0 1px 0 rgba(255,255,255,.35)}
 .gm-btn:disabled{opacity:.6;transform:none;box-shadow:0 4px 0 var(--be),inset 0 1px 0 rgba(255,255,255,.42)}
 .gm-btn svg{width:19px;height:19px}
+/* Plinko board (Canvas 2D; height set from its width by the script) and its result colours */
+.pk-cv{display:block;width:100%;height:320px;margin:10px 0 2px}
+.gm-out.gold{background:linear-gradient(90deg,#fff2bd,#ffd450 50%,#f0a316);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,190,40,.35))}
+.gm-out.bonus{background:linear-gradient(90deg,#ffd0ef,#ff70c4 50%,#d84dff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,80,180,.45))}
 .pc-box{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:30px;background:linear-gradient(180deg,#212b39 0%,#1c2531 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(255,255,255,.02),0 14px 32px rgba(0,0,0,.24)}
 .pc-ic{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#3dc9ff,#1463ff);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}.pc-ic svg{width:22px;height:22px}
 .pc-in{flex:1;min-width:0;height:42px;padding:0 12px;border-radius:21px;background:#0f141b;border:1px solid #2c3747;color:#fff;font:600 min(14px,3.5vw) var(--font);outline:0}.pc-in::placeholder{color:#5f6c7d}
@@ -1461,6 +1465,169 @@ const GAMES=[
     if(still){setTimeout(finish,900);return}
     try{const L=await lib(),p=await player();const data=await L.load(file(n));t0=performance.now();await p.load({data,loop:false,autoplay:true})}
     catch(e){toStill(e)}})}}
+
+/* ---------- Earn: Plinko — drawn with Canvas 2D (no library), UI only: unlimited drops, up to 6 balls in the air at once ----------
+   7 peg rows (3 → 9 pegs) over 8 bins: Gold ×3 · Bonus ×2 · Gold ×3. A drop picks its bin first (equal odds per bin, so Bonus 2 in 8),
+   then builds a bounce path that ends there: each peg row sends the ball half a gap left or right, as in real Plinko, with gravity arcs.
+   Everything is drawn at the screen's pixel density; pegs, balls and bins are pre-rendered sprites, so a frame is a few image draws.
+   The board animates only while the card is on screen, Earn is open and the app is in front.
+   Once drops pay rewards, the Worker must pick the bin and the page only plays it. */
+{const P={title:'Plinko',sub:'Drop the ball and land on Bonus',btn:'Drop',idle:'Tap Drop to play',busy:'Dropping…',
+   colors:{gl:'rgba(255,80,170,.13)',b1:'#ff72ba',b2:'#e0308a',be:'#9c1a5d',bt:'rgba(100,0,50,.3)',w1:'#ffc4e4',w2:'#ff4fa8'},
+   res:{gold:'Gold!',bonus:'Bonus!'}};
+ const BINS=['gold','gold','gold','bonus','bonus','gold','gold','gold'],ROWS=7,MAX=6,c=P.colors;
+ const card=document.createElement('div');card.className='gm-card';card.dataset.game='plinko';
+ card.style.cssText=`--gl:${c.gl};--b1:${c.b1};--b2:${c.b2};--be:${c.be};--bt:${c.bt}`;
+ card.innerHTML=`<svg class="gm-wm" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmW-plinko" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.w1}"/><stop offset="1" stop-color="${c.w2}"/></linearGradient></defs><g fill="url(#gmW-plinko)"><circle cx="12" cy="3.6" r="1.5"/><circle cx="9.75" cy="8" r="1.5"/><circle cx="14.25" cy="8" r="1.5"/><circle cx="7.5" cy="12.4" r="1.5"/><circle cx="12" cy="12.4" r="1.5"/><circle cx="16.5" cy="12.4" r="1.5"/><circle cx="5.25" cy="16.8" r="1.5"/><circle cx="9.75" cy="16.8" r="1.5"/><circle cx="14.25" cy="16.8" r="1.5"/><circle cx="18.75" cy="16.8" r="1.5"/><rect x="3" y="19.6" width="18" height="2.4" rx="1.2"/></g></svg>`+
+  `<div class="gm-tt">${P.title}</div><p class="gm-p">${P.sub}</p><canvas class="pk-cv" role="img" aria-label="Plinko board"></canvas>`+
+  `<div class="gm-out" aria-live="polite">${P.idle}</div><button class="gm-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9.5" r="6.5" fill="#fff"/><circle cx="10" cy="7.5" r="1.7" fill="#ffc4e4"/><path d="M8.6 18.2 12 20.8l3.4-2.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${P.btn}</button>`;
+ $('#games').appendChild(card);
+ const cv=card.querySelector('.pk-cv'),go=card.querySelector('.gm-btn'),out=card.querySelector('.gm-out'),x=cv.getContext('2d');
+ const buzz=f=>{try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))f(tg.HapticFeedback)}catch(_){}};
+ const still=matchMedia('(prefers-reduced-motion: reduce)');
+ let W=0,H=0,dpr=1,L={},S={},pegs=[],bins=[],balls=[],sparks=[],vis=false,raf=0,tPrev=0,tick=0,waitA=1,shown=false,away=false,font='system-ui,sans-serif';
+ const mk=(w,h,f)=>{const o=document.createElement('canvas');o.width=Math.max(1,Math.ceil(w*dpr));o.height=Math.max(1,Math.ceil(h*dpr));const g=o.getContext('2d');g.scale(dpr,dpr);f(g,w,h);return o};
+ const rr=(g,X,Y,w,h,r)=>{const a=Array.isArray(r)?r:[r,r,r,r];g.moveTo(X+a[0],Y);g.arcTo(X+w,Y,X+w,Y+h,a[1]);g.arcTo(X+w,Y+h,X,Y+h,a[2]);g.arcTo(X,Y+h,X,Y,a[3]);g.arcTo(X,Y,X+w,Y,a[0]);g.closePath()};
+ const radial=(g,X,Y,r,stops)=>{const q=g.createRadialGradient(X,Y,0,X,Y,r);stops.forEach(([o,k])=>q.addColorStop(o,k));return q};
+ const linear=(g,x0,y0,x1,y1,stops)=>{const q=g.createLinearGradient(x0,y0,x1,y1);stops.forEach(([o,k])=>q.addColorStop(o,k));return q};
+ const glow=(s,stops)=>mk(s,s,g=>{g.fillStyle=radial(g,s/2,s/2,s/2,stops);g.fillRect(0,0,s,s)});
+ const pegAt=(r,o)=>r*(r+5)/2+Math.round(o+(r+2)/2);
+ const CROWN=new Path2D('M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z');
+
+ /* sprites: built once per size (and again when the web font arrives) */
+ const sprites=()=>{const {pr,br,gap,bw,bh}=L;
+  S.peg=mk(pr*2+6,pr*2+9,g=>{const o=pr+3;
+   g.fillStyle=radial(g,o,o+2.2,pr*1.7,[[0,'rgba(0,0,0,.55)'],[1,'rgba(0,0,0,0)']]);g.fillRect(0,0,pr*2+6,pr*2+9);
+   g.beginPath();g.arc(o,o,pr,0,7);g.fillStyle=radial(g,o-pr*.38,o-pr*.42,pr*1.45,[[0,'#ffffff'],[.3,'#e6ebf5'],[.72,'#9aa4bb'],[1,'#566079']]);g.fill();
+   g.beginPath();g.arc(o-pr*.32,o-pr*.36,pr*.3,0,7);g.fillStyle='rgba(255,255,255,.95)';g.fill()});
+  S.pglow=glow(gap*.95,[[0,'rgba(255,235,248,.95)'],[.22,'rgba(255,140,205,.7)'],[.5,'rgba(255,70,165,.22)'],[1,'rgba(255,70,165,0)']]);
+  S.ball=mk(br*2+2,br*2+2,g=>{const o=br+1;g.beginPath();g.arc(o,o,br,0,7);
+   g.fillStyle=radial(g,o-br*.35,o-br*.4,br*1.5,[[0,'#ffffff'],[.18,'#ffe3f2'],[.45,'#ff7cc0'],[.78,'#d42a82'],[1,'#7c0f48']]);g.fill();
+   g.beginPath();g.arc(o,o,br-.4,0,7);g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=.8;g.stroke();
+   g.beginPath();g.ellipse(o-br*.3,o-br*.42,br*.36,br*.22,-.6,0,7);g.fillStyle='rgba(255,255,255,.92)';g.fill()});
+  S.bglow=glow(br*6,[[0,'rgba(255,150,210,.75)'],[.3,'rgba(255,80,170,.32)'],[1,'rgba(255,60,160,0)']]);
+  S.gold=glow(gap*2.4,[[0,'rgba(255,240,180,.95)'],[.3,'rgba(255,200,60,.45)'],[1,'rgba(255,170,20,0)']]);
+  S.bonus=glow(gap*2.4,[[0,'rgba(255,230,248,.95)'],[.3,'rgba(255,90,180,.5)'],[1,'rgba(220,40,160,0)']]);
+  const bin=k=>mk(bw,bh,g=>{const gold=k==='gold',cx=bw/2;
+   g.beginPath();rr(g,0,0,bw,bh,[5,5,10,10]);
+   g.fillStyle=linear(g,0,0,0,bh,gold?[[0,'#fff2bd'],[.28,'#ffd450'],[.72,'#efa015'],[1,'#a9650a']]:[[0,'#ffd0ef'],[.28,'#ff70c4'],[.72,'#d02f8e'],[1,'#74125a']]);g.fill();
+   g.save();g.clip();
+   g.fillStyle=linear(g,0,0,0,8,[[0,'rgba(0,0,0,.45)'],[1,'rgba(0,0,0,0)']]);g.fillRect(0,0,bw,8);
+   g.fillStyle=linear(g,0,0,bw,0,[[0,'rgba(255,255,255,.3)'],[.32,'rgba(255,255,255,.07)'],[.68,'rgba(255,255,255,0)'],[1,'rgba(0,0,0,.16)']]);g.fillRect(0,0,bw,bh);
+   g.fillStyle=linear(g,0,bh*.7,0,bh,[[0,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,.22)']]);g.fillRect(0,bh*.7,bw,bh*.3);g.restore();
+   g.beginPath();rr(g,.5,.5,bw-1,bh-1,[4.5,4.5,9.5,9.5]);g.strokeStyle='rgba(255,255,255,.26)';g.lineWidth=1;g.stroke();
+   const r=Math.min(bw*.17,6.2),cy=bh*.4;
+   if(gold){g.beginPath();g.arc(cx,cy+.6,r,0,7);g.fillStyle='rgba(110,60,0,.35)';g.fill();
+    g.beginPath();g.arc(cx,cy,r,0,7);g.fillStyle=radial(g,cx-r*.35,cy-r*.4,r*1.5,[[0,'#fffbe0'],[.4,'#ffd84f'],[1,'#c97f05']]);g.fill();
+    g.strokeStyle='#8a5200';g.lineWidth=.8;g.stroke();g.beginPath();g.arc(cx,cy,r*.72,0,7);g.strokeStyle='rgba(138,82,0,.45)';g.lineWidth=.6;g.stroke();
+    g.save();g.translate(cx-r*.58,cy-r*.62);g.scale(r*1.16/24,r*1.16/24);g.fillStyle='#8a5a00';g.fill(CROWN);g.restore()}
+   else{const s=r*1.25;g.save();g.shadowColor='rgba(255,255,255,.9)';g.shadowBlur=5*dpr;g.beginPath();g.moveTo(cx,cy-s);g.quadraticCurveTo(cx,cy,cx+s,cy);g.quadraticCurveTo(cx,cy,cx,cy+s);
+    g.quadraticCurveTo(cx,cy,cx-s,cy);g.quadraticCurveTo(cx,cy,cx,cy-s);g.fillStyle='#fff';g.fill();g.restore();
+    g.beginPath();g.arc(cx+s*.95,cy-s*.75,s*.16,0,7);g.fillStyle='rgba(255,255,255,.85)';g.fill()}
+   const t=gold?'GOLD':'BONUS';let fs=Math.min(gap*.27,11.5);g.font=`800 ${fs}px ${font}`;while(fs>6&&g.measureText(t).width>bw-5){fs-=.25;g.font=`800 ${fs}px ${font}`}
+   g.textAlign='center';g.textBaseline='middle';const ty=bh*.75;
+   if(gold){g.fillStyle='rgba(255,255,255,.5)';g.fillText(t,cx,ty+.8);g.fillStyle='#5b3300';g.fillText(t,cx,ty)}
+   else{g.fillStyle='rgba(80,0,45,.6)';g.fillText(t,cx,ty+1);g.fillStyle='#fff';g.fillText(t,cx,ty)}});
+  S.binGold=bin('gold');S.binBonus=bin('bonus');
+  /* the static board: panel, drop slot, floor line and all pegs */
+  S.board=mk(W,H,g=>{const {cx,top,rowH,binTop}=L,lastY=top+(ROWS-1)*rowH;
+   g.fillStyle=radial(g,cx,top+rowH*3,W*.62,[[0,'rgba(255,80,170,.08)'],[1,'rgba(255,80,170,0)']]);g.fillRect(0,0,W,H);
+   const t0=top-gap*.55,t1=lastY+gap*.5,a=gap*2.05,b=gap*4.5,pts=[[cx-a,t0],[cx+a,t0],[cx+b,t1],[cx-b,t1]],rad=12;
+   g.beginPath();g.moveTo((pts[0][0]+pts[1][0])/2,t0);[1,2,3,0].forEach((i,n)=>{const p=pts[i],q=pts[(i+1)%4];g.arcTo(p[0],p[1],q[0],q[1],rad)});g.closePath();
+   g.fillStyle=linear(g,0,t0,0,t1,[[0,'rgba(255,255,255,.04)'],[1,'rgba(255,255,255,.012)']]);g.fill();g.strokeStyle='rgba(255,255,255,.065)';g.lineWidth=1;g.stroke();
+   const sw=gap*1.3,sh=br*2+7,sy=L.sy;
+   g.fillStyle=radial(g,cx,sy,sw,[[0,'rgba(255,80,170,.16)'],[1,'rgba(255,80,170,0)']]);g.fillRect(cx-sw,sy-sw,sw*2,sw*2);
+   g.beginPath();rr(g,cx-sw/2,sy-sh/2,sw,sh,sh/2);g.fillStyle=linear(g,0,sy-sh/2,0,sy+sh/2,[[0,'#0c1118'],[1,'#1b2431']]);g.fill();
+   g.strokeStyle='rgba(255,120,200,.4)';g.lineWidth=1;g.stroke();
+   const fy=binTop+bh+3,fx=gap*4+2;
+   g.fillStyle=linear(g,cx-fx,0,cx+fx,0,[[0,'rgba(255,190,40,0)'],[.2,'rgba(255,190,40,.55)'],[.42,'rgba(255,90,180,.75)'],[.58,'rgba(255,90,180,.75)'],[.8,'rgba(255,190,40,.55)'],[1,'rgba(255,190,40,0)']]);
+   g.fillRect(cx-fx,fy,fx*2,1.6);g.globalAlpha=.25;g.fillRect(cx-fx,fy-2,fx*2,5.6);g.globalAlpha=1;
+   const pw=pr*2+6,ph=pr*2+9;pegs.forEach(p=>g.drawImage(S.peg,p.x-pr-3,p.y-pr-3,pw,ph))})};
+
+ const layout=()=>{const w=cv.clientWidth;if(!w)return false;
+  dpr=Math.min(devicePixelRatio||1,3);W=w;font=getComputedStyle(card).fontFamily||font;
+  const gap=Math.min(W/8.7,46),rowH=gap*.9,top=gap*1.7,binTop=top+(ROWS-1)*rowH+gap*.82,bh=Math.round(gap*1.18);
+  H=Math.round(binTop+bh+gap*.3);cv.style.height=H+'px';cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const old=L.gap;L={gap,rowH,top,binTop,bh,bw:gap-3.5,cx:W/2,sy:top-gap*1.05,pr:Math.max(3,gap*.105),br:gap*.2,g:2700*gap/38,s:Math.sqrt(gap/38)};
+  pegs=[];for(let r=0;r<ROWS;r++)for(let j=0;j<r+3;j++)pegs.push({x:L.cx+(j-(r+2)/2)*gap,y:top+r*rowH,glow:0});
+  bins=BINS.map((k,i)=>({k,x:L.cx+(i-3.5)*gap,dy:0,v:0,flash:0}));
+  if(old&&old!==gap){balls=[];sparks=[]}sprites();return true};
+
+ /* one drop: bin first, then a shuffled set of left/right bounces that lands in it */
+ const path=bin=>{const {gap,rowH,top,binTop,pr,br,g,s,cx}=L,d=pr+br,mv=[];for(let i=0;i<ROWS;i++)mv.push(i<bin?1:-1);
+  for(let i=mv.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[mv[i],mv[j]]=[mv[j],mv[i]]}
+  const pts=[];let o=0;
+  for(let r=0;r<ROWS;r++){const a=(.2+Math.random()*.34)*mv[r];pts.push({x:cx+o*gap+Math.sin(a)*d,y:top+r*rowH-Math.cos(a)*d,p:pegAt(r,o)});o+=mv[r]/2}
+  const end={x:cx+o*gap+(Math.random()-.5)*gap*.16,y:binTop+3};
+  const segs=[],seg=(A,B,vy,p)=>{const dy=B.y-A.y,T=(-vy+Math.sqrt(vy*vy+2*g*dy))/g;segs.push({x0:A.x,y0:A.y,x1:B.x,y1:B.y,vy,T,p})};
+  seg({x:cx+(Math.random()-.5)*gap*.14,y:L.sy},pts[0],-20*s,-1);
+  for(let r=0;r<ROWS;r++)seg(pts[r],r<ROWS-1?pts[r+1]:end,-(170+Math.random()*130)*s*(r===ROWS-1?.8:1),pts[r].p);
+  return segs};
+
+ const land=b=>{b.state='sink';b.vy=Math.min(b.vy,L.gap*9);b.sink=0;const n=bins[b.bin],bonus=n.k==='bonus';n.v+=bonus?150:120;n.flash=1;
+  for(let i=0,m=bonus?26:16;i<m;i++){const a=-Math.PI/2+(Math.random()-.5)*2.2,v=L.gap*(2.2+Math.random()*3.6);
+   sparks.push({x:n.x+(Math.random()-.5)*L.bw*.6,y:L.binTop+2,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,dur:.55+Math.random()*.45,r:.9+Math.random()*1.5,
+    col:bonus?['#ff7cc8','#ffd0ef','#ffffff','#e45dff'][i%4]:['#ffd450','#fff2bd','#ffb320','#ffffff'][i%4]})}
+  shown=true;out.textContent=P.res[n.k];out.className='gm-out '+n.k;go.disabled=false;
+  buzz(h=>bonus?h.notificationOccurred('success'):h.impactOccurred('medium'))};
+
+ const step=dt=>{const {g}=L;
+  for(const b of balls){
+   if(b.state==='fly'){b.st+=dt;let sg=b.segs[b.si];
+    while(b.st>=sg.T){b.st-=sg.T;b.vy=sg.vy+g*sg.T;b.si++;if(b.si>=b.segs.length){b.x=sg.x1;b.y=sg.y1;land(b);break}
+     sg=b.segs[b.si];if(sg.p>=0){pegs[sg.p].glow=1;b.sq=1;const now=performance.now();if(now-tick>70){tick=now;buzz(h=>h.selectionChanged())}}}
+    if(b.state==='fly'){const t=b.st;b.x=sg.x0+(sg.x1-sg.x0)*(t/sg.T);b.y=sg.y0+sg.vy*t+.5*g*t*t}
+    b.tr.push(b.x,b.y);if(b.tr.length>16)b.tr.splice(0,2)}
+   else{b.sink+=dt;b.vy+=g*dt*.4;b.y+=b.vy*dt*.35;if(b.tr.length)b.tr.splice(0,2)}
+   b.sq*=Math.exp(-dt*16)}
+  balls=balls.filter(b=>b.state==='fly'||b.sink<.3);
+  for(const p of pegs)if(p.glow>0)p.glow=Math.max(0,p.glow-dt*2.6);
+  for(const n of bins){n.v+=(-520*n.dy-17*n.v)*dt;n.dy+=n.v*dt;if(n.flash>0)n.flash=Math.max(0,n.flash-dt*1.7)}
+  for(const p of sparks){p.life-=dt/p.dur;p.vy+=g*.45*dt;p.vx*=Math.exp(-dt*2.2);p.x+=p.vx*dt;p.y+=p.vy*dt}
+  sparks=sparks.filter(p=>p.life>0);
+  const flying=balls.some(b=>b.state==='fly'&&b.si===0&&b.st<.25);waitA=flying?0:Math.min(1,waitA+dt*3.5)};
+
+ const draw=t=>{if(!W)return;const {pr,br,bw,bh,binTop,cx,sy,gap}=L,calm=still.matches;
+  x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.drawImage(S.board,0,0,W,H);
+  x.globalCompositeOperation='lighter';
+  for(const p of pegs)if(p.glow>0){const s=gap*.95*(1.25-p.glow*.25);x.globalAlpha=p.glow;x.drawImage(S.pglow,p.x-s/2,p.y-s/2,s,s)}
+  const pulse=calm?.3:.3+.12*Math.sin(t*2.4);x.globalAlpha=pulse;const gs=gap*2.4;bins.forEach(n=>{if(n.k==='bonus')x.drawImage(S.bonus,n.x-gs/2,binTop+bh*.55-gs/2,gs,gs)});
+  x.globalAlpha=1;x.globalCompositeOperation='source-over';
+  for(const p of pegs)if(p.glow>.02){const k=1+p.glow*.28,w=(pr*2+6)*k,h=(pr*2+9)*k;x.drawImage(S.peg,p.x-(pr+3)*k,p.y-(pr+3)*k,w,h)}
+  if(waitA>0&&balls.filter(b=>b.state==='fly').length<MAX){const y=sy+(calm?0:Math.sin(t*2.2)*1.1);x.globalAlpha=waitA;
+   x.globalCompositeOperation='lighter';x.drawImage(S.bglow,cx-br*3,y-br*3,br*6,br*6);x.globalCompositeOperation='source-over';
+   x.drawImage(S.ball,cx-br-1,y-br-1,br*2+2,br*2+2);x.globalAlpha=1}
+  for(const b of balls)if(b.state==='sink'){x.globalAlpha=Math.max(0,1-b.sink/.3);x.drawImage(S.ball,b.x-br-1,b.y-br-1,br*2+2,br*2+2);x.globalAlpha=1}
+  for(const n of bins){const X=n.x-bw/2,Y=binTop+n.dy;x.drawImage(n.k==='gold'?S.binGold:S.binBonus,X,Y,bw,bh);
+   if(n.flash>0){x.globalCompositeOperation='lighter';x.globalAlpha=n.flash;x.drawImage(n.k==='gold'?S.gold:S.bonus,n.x-gs/2,Y+bh*.3-gs/2,gs,gs);
+    x.globalAlpha=n.flash*.32;x.beginPath();rr(x,X,Y,bw,bh,[5,5,10,10]);x.fillStyle='#fff';x.fill();x.globalAlpha=1;x.globalCompositeOperation='source-over'}}
+  if(!calm){const ph=(t%3.6)/3.6;if(ph<.32){const a=bins[3],b=bins[4],l=a.x-bw/2,r=b.x+bw/2,u=l-gap+(r-l+gap*2)*(ph/.32);
+   x.save();x.beginPath();rr(x,a.x-bw/2,binTop+a.dy,bw,bh,[5,5,10,10]);rr(x,b.x-bw/2,binTop+b.dy,bw,bh,[5,5,10,10]);x.clip();
+   x.setTransform(dpr,0,-.35*dpr,dpr,0,0);const sx=u+.35*binTop;
+   x.fillStyle=linear(x,sx-gap*.35,0,sx+gap*.35,0,[[0,'rgba(255,255,255,0)'],[.5,'rgba(255,255,255,.42)'],[1,'rgba(255,255,255,0)']]);
+   x.fillRect(sx-gap*.35,binTop-4,gap*.7,bh+12);x.restore();x.setTransform(dpr,0,0,dpr,0,0)}}
+  if(sparks.length){x.globalCompositeOperation='lighter';for(const p of sparks){const a=Math.max(0,p.life);x.fillStyle=p.col;
+   x.globalAlpha=a*.28;x.beginPath();x.arc(p.x,p.y,p.r*2.6,0,7);x.fill();x.globalAlpha=a;x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill()}
+   x.globalAlpha=1;x.globalCompositeOperation='source-over'}
+  for(const b of balls)if(b.state==='fly'){const tr=b.tr,n=tr.length/2;x.globalCompositeOperation='lighter';
+   for(let i=0;i<n-1;i++){const k=(i+1)/n,s=br*2*(.45+.55*k);x.globalAlpha=k*.32;x.drawImage(S.bglow,tr[i*2]-s*1.5,tr[i*2+1]-s*1.5,s*3,s*3)}
+   x.globalAlpha=.75;x.drawImage(S.bglow,b.x-br*3,b.y-br*3,br*6,br*6);x.globalAlpha=1;x.globalCompositeOperation='source-over';
+   x.save();x.translate(b.x,b.y);x.scale(1+.17*b.sq,1-.17*b.sq);x.drawImage(S.ball,-br-1,-br-1+.17*b.sq*br,br*2+2,br*2+2);x.restore()}};
+
+ const live=()=>vis&&cur==='earn'&&!document.hidden;
+ const loop=t=>{raf=0;if(!live())return;const dt=tPrev?Math.min(.05,(t-tPrev)/1000):0;tPrev=t;step(dt);draw(t/1000);raf=requestAnimationFrame(loop)};
+ const kick=()=>{if(!raf&&live()){tPrev=0;raf=requestAnimationFrame(loop)}};
+ if(layout())draw(0);
+ new ResizeObserver(()=>{if(cv.clientWidth&&cv.clientWidth!==W){layout();draw(performance.now()/1000)}}).observe(cv);
+ document.fonts&&document.fonts.ready.then(()=>{if(W){font=getComputedStyle(card).fontFamily||font;sprites();draw(performance.now()/1000)}});
+ new IntersectionObserver(es=>{const e=es[es.length-1];vis=e.isIntersecting;
+  if(!vis){away=true;return}if(!W)layout();kick();
+  if(away&&shown&&!balls.some(b=>b.state==='fly')){shown=false;out.textContent=P.idle;out.className='gm-out'}away=false}).observe(cv);
+ document.addEventListener('visibilitychange',kick);
+ go.addEventListener('click',()=>{if(!W&&!layout())return;const fl=balls.filter(b=>b.state==='fly').length;if(fl>=MAX)return;
+  const bin=Math.random()*BINS.length|0;balls.push({segs:path(bin),si:0,st:0,x:L.cx,y:L.sy,vy:0,tr:[],sq:0,bin,state:'fly',sink:0});
+  waitA=0;if(!fl&&!shown){out.textContent=P.busy;out.className='gm-out'}if(fl+1>=MAX)go.disabled=true;
+  buzz(h=>h.impactOccurred('light'));kick()})}
 
 /* ---------- meteor: every ~3.5 s while Earn is visible ---------- */
 const sky=$('#sky'),skyIn=$('#skyIn'),phone=$('#phone');
