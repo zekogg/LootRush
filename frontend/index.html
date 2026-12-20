@@ -1123,6 +1123,12 @@ function bubble(b,col){if(matchMedia('(prefers-reduced-motion: reduce)').matches
   blob.animate([{transform:T(1,1)},{transform:T(m?1.3:1.13,m?.7:.87),offset:.22},{transform:T(.94,1.07),offset:.5},{transform:T(1.03,.97),offset:.75},{transform:T(1,1)}],{duration:460,easing:'ease-out'});
   const r=document.createElement('i');r.className='bub';r.style.cssText=`width:${b.w}px;height:${b.h}px;--bc:${col}`+(m?';border-width:1.5px':'');blob.after(r);
   r.animate([{transform:TF(b,1),opacity:.75},{transform:m?TF(b,1.7,3.2):TF(b,1.35,1.25),opacity:0}],{duration:480,easing:'cubic-bezier(.2,.7,.3,1)'}).onfinish=()=>r.remove()}
+/* looping section icons (and the Weekly Rewards trophy on Earn): once a section has slid in, make sure each player is unfrozen,
+   resized and playing — some phone WebViews drop a hidden canvas's picture and the player can miss the wake-up, leaving it blank */
+function wakeIcons(k){setTimeout(()=>{if(cur!==k||document.hidden)return;
+  document.querySelectorAll(k==='earn'?'#lbOpen canvas':`.view[data-v="${k}"] .sx-icon>canvas`).forEach(async c=>{if(!c._lottie)return;
+    try{const p=await c._lottie;await p.resize();if(await p.isFrozen)await p.unfreeze();if(!(await p.isPlaying))await p.play()}catch(_){}})},380)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeIcons(cur)});
 function go(k){if(k===cur)return;const prev=cur;cur=k;$('#scroll').dataset.v=k;blob.getAnimations().forEach(a=>a.cancel());
   tabs.forEach(t=>t.classList.toggle('on',t.dataset.k===k));earn.classList.toggle('on',k==='earn');$('#midlb').classList.toggle('on',k==='earn');
   const a=geo(prev),b=geo(k),col=k==='earn'?'#dfe6ef':colOf(k);
@@ -1131,7 +1137,7 @@ function go(k){if(k===cur)return;const prev=cur;cur=k;$('#scroll').dataset.v=k;b
   const dist=Math.abs(b.x-a.x),mw=Math.round((a.w+b.w)/2+Math.min(26,dist*.12)),mh=(a.h+b.h)/2,mx=(a.x+a.w/2+b.x+b.w/2)/2-mw/2,my=(a.y+a.h/2+b.y+b.h/2)/2-mh/2,M={x:mx,y:my};
   const anim=blob.animate([{transform:TF(a),width:a.w+'px',height:a.h+'px'},{transform:TF(M,1,.88),width:mw+'px',height:mh+'px',offset:.5},{transform:TF(b),width:b.w+'px',height:b.h+'px'}],{duration:CAPSULE_MS,easing:'cubic-bezier(.6,0,.3,1)',fill:'forwards'});
   anim.onfinish=()=>{blob.style.width=b.w+'px';blob.style.height=b.h+'px';blob.style.transform=TF(b);anim.cancel();if(cur===k){blob.classList.toggle('mini',!!b.mini);bubble(b,col)}};
-  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.dataset.v===k));$('#scroll').scrollTop=0;if(k==='wallet')fitWallet();
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.dataset.v===k));$('#scroll').scrollTop=0;if(k==='wallet')fitWallet();wakeIcons(k);
   if(k==='earn'){Mascot.resume();Mascot.intro&&Mascot.intro()}else{Mascot.pause();document.getElementById('sky').replaceChildren()}Vault.sync()}
 tabs.forEach(t=>t.addEventListener('click',()=>go(t.dataset.k)));earn.addEventListener('click',()=>go('earn'));
 addEventListener('resize',shape);shape();
