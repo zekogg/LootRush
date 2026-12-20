@@ -649,7 +649,7 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .ds-n{color:var(--hint);font:700 min(11px,2.9vw) var(--font);white-space:nowrap;margin-top:3px}.ds-r{color:#cfd8e3;font:800 min(12px,3.1vw) var(--font)}
 .ds-d.on .ds-n,.ds-d.on .ds-r{color:#3ddc96}.ds-d.gift .ds-r{color:#ffcf4a}
 .ds-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:48px;border-radius:15px;color:#fff;font:800 16px var(--font);background:linear-gradient(180deg,#3ddc96,#14a466);box-shadow:0 4px 0 #0c7046,inset 0 1px 0 rgba(255,255,255,.42);text-shadow:0 1px 0 rgba(0,70,40,.25)}.ds-btn svg{width:20px;height:20px}
-/* ---------- Earn: Daily Lock — padlock + 3 ten-sided code wheels drawn in Canvas 2D (UI only — the backend checks the code and pays the reward; classes prefixed dl-) ---------- */
+/* ---------- Earn: Daily Lock — padlock + 3 knurled code dials drawn in Canvas 2D (UI only — the backend checks the code and pays the reward; classes prefixed dl-) ---------- */
 .dl-card{position:relative;overflow:hidden;isolation:isolate;margin-top:16px;border-radius:30px;padding:18px 14px 16px;text-align:center;
   background:radial-gradient(70% 42% at 50% 0,rgba(255,200,61,.13),transparent 70%),linear-gradient(180deg,#212b39 0%,#1c2531 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(255,255,255,.02),0 14px 32px rgba(0,0,0,.24)}
 #dlPad{display:block;margin:0 auto;filter:drop-shadow(0 6px 14px rgba(255,180,40,.32))}
@@ -1294,7 +1294,7 @@ function drawMoon(c){
 drawSaturn($('#saturn'));drawMoon($('#moon'));
 /* ---------- Daily Lock (Canvas 2D). UI only — the backend checks the code and pays the reward ----------
    drawPadlock(canvas): gold padlock with a steel shackle.
-   Dials: 3 ten-sided wheels, one flat face per digit 0–9, hairline red rules between digits. Drag a dial up/down (it follows the finger,
+   Dials: 3 steel cylinders with knurled (zigzag) rims, digits 0–9 around each. Drag a dial up/down (it follows the finger,
    flicks keep spinning, then it snaps to a digit), tap above/below the middle for −1/+1, mouse wheel or arrow keys too.
    Telegram haptics tick on every digit. */
 function drawPadlock(c){
@@ -1322,7 +1322,7 @@ function drawPadlock(c){
 }
 drawPadlock($('#dlPad'));
 {const cv=$('#dlDials'),A=Math.PI*2/10,val=[0,0,0],tgt=[null,null,null],shown=[0,0,0];
- let g,W,H,geo=[],top=0,bot=0,cy=0,R=0,RW=0,raf=0,last=0,act=0,drag=null;
+ let g,W,H,geo=[],top=0,bot=0,cy=0,R=0,raf=0,last=0,act=0,drag=null;
  const wrap=n=>((n%10)+10)%10,rel=(d,v)=>{let r=(d-v)%10;if(r>5)r-=10;if(r<=-5)r+=10;return r};
  const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
  const haptic=k=>{try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))k?tg.HapticFeedback.impactOccurred(k):tg.HapticFeedback.selectionChanged()}catch(_){}};
@@ -1331,41 +1331,37 @@ drawPadlock($('#dlPad'));
  function size(){const w=Math.round(Math.min(Math.max(cv.parentElement.clientWidth,240),340));if(w===W)return;
    cv.setAttribute('width',w);cv.setAttribute('height',150);[g,W,H]=hiDPI(cv);
    const dw=Math.max(56,Math.min(72,W*.2)),gap=dw*.34,x0=(W-(3*dw+2*gap))/2;geo=[0,1,2].map(i=>({x:x0+i*(dw+gap),w:dw}));
-   top=16;bot=H-16;cy=H/2;R=(bot-top)/2;RW=R/Math.sin(A*1.5);draw()}
+   top=16;bot=H-16;cy=H/2;R=(bot-top)/2;draw()}
  function screw(x,y,a){g.save();g.translate(x,y);g.beginPath();g.arc(0,0,4.4,0,Math.PI*2);g.fillStyle='rgba(0,0,0,.45)';g.fill();
    const sg=g.createRadialGradient(-1.4,-1.6,.3,0,0,4.2);sg.addColorStop(0,'#f2f5f9');sg.addColorStop(.55,'#8d97a6');sg.addColorStop(1,'#3c4350');
    g.beginPath();g.arc(0,0,3.8,0,Math.PI*2);g.fillStyle=sg;g.fill();g.rotate(a);g.fillStyle='rgba(25,30,38,.85)';g.fillRect(-2.9,-.55,5.8,1.1);g.fillStyle='rgba(255,255,255,.35)';g.fillRect(-2.9,.55,5.8,.45);g.restore()}
- /* one wheel: a 10-sided prism, one flat face per digit. The face toward the viewer is flat and bright, faces above/below tilt
-    away (shorter, darker); each face has a light chamfer on top and a dark one below, and a hairline red rule between digits. */
- const shade=l=>{const c=Math.round(38+Math.max(0,Math.min(1,l))*210);return `rgb(${c},${c+1},${c+5})`};
- function drum(d,i){const v=val[i],xl=d.x,xr=d.x+d.w,w=d.w,cx=(xl+xr)/2,L=-.12,ci=Math.cos(A/2),fs=Math.round(2*RW*Math.sin(A/2)*.8);
+ function drum(d,i){const v=val[i],N=36,td=2.4,xl=d.x,xr=d.x+d.w,rw=d.w*.17;
    /* recessed slot */
-   rr(xl-7,top-5,w+14,bot-top+10,13);g.fillStyle='#080b11';g.fill();
-   g.save();rr(xl-7,top-5,w+14,bot-top+10,13);g.clip();const ig=g.createLinearGradient(0,top-5,0,bot+5);ig.addColorStop(0,'rgba(0,0,0,.7)');ig.addColorStop(.25,'rgba(0,0,0,0)');ig.addColorStop(1,'rgba(255,255,255,.05)');g.fillStyle=ig;g.fill();g.restore();
-   rr(xl-6.5,top-4.5,w+13,bot-top+9,12.5);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.06)';g.stroke();
-   g.save();rr(xl,top,w,bot-top,7);g.clip();g.fillStyle='#15191f';g.fillRect(xl,top,w,bot-top);
-   g.textAlign='center';g.textBaseline='middle';g.font=`700 ${fs}px Inter,system-ui,sans-serif`;
-   for(let n=0;n<10;n++){const a=rel(n,v)*A;if(Math.cos(a)<=.01)continue;
-     const lo=Math.max(a-A/2,-Math.PI/2),hi=Math.min(a+A/2,Math.PI/2),y0=cy+RW*Math.sin(lo),y1=cy+RW*Math.sin(hi);if(y1<top||y0>bot)continue;
-     const lit=Math.pow(Math.max(0,Math.cos(a-L)),1.5),s=Math.cos(a),h=y1-y0;
-     /* face: soft top-to-bottom sheen, chamfers on its edges */
-     const fg=g.createLinearGradient(0,y0,0,y1);fg.addColorStop(0,shade(lit+.07));fg.addColorStop(.5,shade(lit));fg.addColorStop(1,shade(lit-.08));g.fillStyle=fg;g.fillRect(xl,y0,w,h);
-     const ch=Math.min(h*.18,3.2*s);g.fillStyle=`rgba(255,255,255,${.5*lit})`;g.fillRect(xl,y0,w,ch);g.fillStyle=`rgba(0,0,0,${.16+.1*(1-lit)})`;g.fillRect(xl,y1-ch,w,ch);
-     /* digit printed on the face, foreshortened with it */
-     g.save();g.beginPath();g.rect(xl,y0,w,h);g.clip();g.translate(cx,cy+RW*ci*Math.sin(a));g.scale(1,s);
-     g.fillStyle=`rgba(255,255,255,${.65*lit})`;g.fillText(n,0,1.1);g.fillStyle=`rgba(92,97,106,${.45+.55*lit})`;g.fillText(n,0,0);g.restore()}
-   /* edges between faces: dark crease, hairline red rule, light lip below */
-   for(let n=0;n<10;n++){const e=(rel(n,v)-.5)*A;if(Math.abs(e)>=Math.PI/2)continue;const y=cy+RW*Math.sin(e),c=Math.cos(e);
-     g.fillStyle=`rgba(0,0,0,${.35*c})`;g.fillRect(xl,y-1.3*c,w,1.3*c);
-     g.fillStyle=`rgba(230,38,58,${.35+.6*c})`;g.fillRect(xl,y-.45*Math.max(c,.5),w,.9*Math.max(c,.5));
-     g.fillStyle=`rgba(255,255,255,${.45*c})`;g.fillRect(xl,y+.45,w,.7*c)}
-   /* side flanges + depth toward the slot's top and bottom */
-   const sg=g.createLinearGradient(xl,0,xr,0);sg.addColorStop(0,'rgba(0,0,0,.42)');sg.addColorStop(.1,'rgba(0,0,0,.08)');sg.addColorStop(.16,'rgba(0,0,0,0)');sg.addColorStop(.84,'rgba(0,0,0,0)');sg.addColorStop(.9,'rgba(0,0,0,.08)');sg.addColorStop(1,'rgba(0,0,0,.42)');g.fillStyle=sg;g.fillRect(xl,top,w,bot-top);
-   const dg=g.createLinearGradient(0,top,0,bot);dg.addColorStop(0,'rgba(7,10,16,.8)');dg.addColorStop(.2,'rgba(7,10,16,0)');dg.addColorStop(.8,'rgba(7,10,16,0)');dg.addColorStop(1,'rgba(7,10,16,.85)');g.fillStyle=dg;g.fillRect(xl,top,w,bot-top);
+   rr(xl-7,top-5,d.w+14,bot-top+10,13);g.fillStyle='#080b11';g.fill();
+   g.save();rr(xl-7,top-5,d.w+14,bot-top+10,13);g.clip();const ig=g.createLinearGradient(0,top-5,0,bot+5);ig.addColorStop(0,'rgba(0,0,0,.7)');ig.addColorStop(.25,'rgba(0,0,0,0)');ig.addColorStop(1,'rgba(255,255,255,.05)');g.fillStyle=ig;g.fill();g.restore();
+   rr(xl-6.5,top-4.5,d.w+13,bot-top+9,12.5);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.06)';g.stroke();
+   /* drum outline with zigzag (knurled) left/right edges: tooth phase turns with the drum, teeth flatten toward top/bottom */
+   const off=y=>{const s=Math.max(-1,Math.min(1,(y-cy)/R)),a=Math.asin(s),f=(((a+v*A)*N/(Math.PI*2))%1+1)%1;return td*(1-Math.abs(2*f-1))*Math.cos(a)};
+   g.beginPath();g.moveTo(xl,top);for(let y=top;y<=bot;y+=.5)g.lineTo(xl-off(y),y);g.lineTo(xr,bot);for(let y=bot;y>=top;y-=.5)g.lineTo(xr+off(y),y);g.closePath();
+   const bg=g.createLinearGradient(0,top,0,bot);bg.addColorStop(0,'#1b2029');bg.addColorStop(.1,'#4a525f');bg.addColorStop(.3,'#b8bfca');bg.addColorStop(.44,'#eef1f5');bg.addColorStop(.52,'#fbfcfd');bg.addColorStop(.62,'#c4cad4');bg.addColorStop(.82,'#545c69');bg.addColorStop(1,'#181c24');
+   g.fillStyle=bg;g.fill();g.save();g.clip();
+   /* knurl ridges on both rims */
+   for(let k=0;k<N;k++){let a=k*Math.PI*2/N-v*A;a=Math.atan2(Math.sin(a),Math.cos(a));const c=Math.cos(a);if(c<=.03)continue;
+     const y=cy+R*Math.sin(a),h=Math.PI*2/N*R*c;
+     for(const x of [xl-td,xr-rw]){g.fillStyle=`rgba(14,17,24,${.5*c})`;g.fillRect(x,y-h*.5,rw+td,h*.45);g.fillStyle=`rgba(255,255,255,${.55*c})`;g.fillRect(x,y-h*.5,rw+td,.7)}}
+   /* rims slightly darker than the digit band, grooves between them */
+   g.fillStyle='rgba(20,26,36,.16)';g.fillRect(xl-td,top,rw+td,bot-top);g.fillRect(xr-rw,top,rw+td,bot-top);
+   for(const x of [xl+rw,xr-rw]){g.fillStyle='rgba(10,13,19,.55)';g.fillRect(x-.8,top,1.1,bot-top);g.fillStyle='rgba(255,255,255,.45)';g.fillRect(x+.3,top,.6,bot-top)}
+   /* digits engraved around the band */
+   const cx=(xl+xr)/2;g.textAlign='center';g.textBaseline='middle';g.font=`800 ${Math.round(R*.56)}px Inter,system-ui,sans-serif`;
+   for(let n=0;n<10;n++){const a=rel(n,v)*A;if(Math.abs(a)>=Math.PI/2*.97)continue;const y=cy+R*Math.sin(a),s=Math.cos(a);
+     g.save();g.translate(cx,y);g.scale(1,s);g.fillStyle=`rgba(255,255,255,${.75*s})`;g.fillText(n,0,1.1);g.fillStyle=`rgba(24,30,44,${.3+.7*s})`;g.fillText(n,0,0);g.restore()}
+   /* depth: dark toward top/bottom, soft specular band above the middle */
+   const dg=g.createLinearGradient(0,top,0,bot);dg.addColorStop(0,'rgba(7,10,16,.88)');dg.addColorStop(.24,'rgba(7,10,16,0)');dg.addColorStop(.76,'rgba(7,10,16,0)');dg.addColorStop(1,'rgba(7,10,16,.88)');g.fillStyle=dg;g.fillRect(xl-td,top,d.w+2*td,bot-top);
+   const hy=cy-R*.42,hg=g.createLinearGradient(0,hy-R*.14,0,hy+R*.14);hg.addColorStop(0,'rgba(255,255,255,0)');hg.addColorStop(.5,'rgba(255,255,255,.28)');hg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=hg;g.fillRect(xl-td,hy-R*.14,d.w+2*td,R*.28);
    g.restore();
-   rr(xl+.5,top+.5,w-1,bot-top-1,6.5);g.lineWidth=1;g.strokeStyle='rgba(0,0,0,.55)';g.stroke();
    /* keyboard focus ring */
-   if(i===act&&document.activeElement===cv&&cv.matches(':focus-visible')){rr(xl-9,top-7,w+18,bot-top+14,15);g.lineWidth=2;g.strokeStyle='#6cc0ff';g.stroke()}}
+   if(i===act&&document.activeElement===cv&&cv.matches(':focus-visible')){rr(xl-9,top-7,d.w+18,bot-top+14,15);g.lineWidth=2;g.strokeStyle='#6cc0ff';g.stroke()}}
  function draw(){if(!g)return;g.clearRect(0,0,W,H);
    /* housing: dark brushed steel, beveled edge, corner screws */
    rr(.5,.5,W-1,H-1,22);const hg=g.createLinearGradient(0,0,0,H);hg.addColorStop(0,'#2d3746');hg.addColorStop(1,'#141a24');g.fillStyle=hg;g.fill();
@@ -1375,7 +1371,7 @@ drawPadlock($('#dlPad'));
    for(const [x,y,a] of [[14,14,.6],[W-14,14,2.1],[14,H-14,1.2],[W-14,H-14,2.7]])screw(x,y,a);
    geo.forEach(drum);
    /* reading window across the middle row: gold rails + pointers */
-   const p=2*RW*Math.sin(A/2)+4,x0=geo[0].x-14,x1=geo[2].x+geo[2].w+14,y0=cy-p/2,y1=cy+p/2;
+   const p=R*Math.sin(A)*1.12,x0=geo[0].x-14,x1=geo[2].x+geo[2].w+14,y0=cy-p/2,y1=cy+p/2;
    g.fillStyle='rgba(255,214,110,.07)';g.fillRect(x0,y0,x1-x0,p);
    const sh=g.createLinearGradient(0,y0,0,cy);sh.addColorStop(0,'rgba(255,255,255,.09)');sh.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=sh;g.fillRect(x0,y0,x1-x0,p/2);
    for(const y of [y0,y1]){const lg=g.createLinearGradient(x0,0,x1,0);lg.addColorStop(0,'rgba(255,200,61,0)');lg.addColorStop(.12,'rgba(255,205,80,.75)');lg.addColorStop(.88,'rgba(255,205,80,.75)');lg.addColorStop(1,'rgba(255,200,61,0)');g.fillStyle=lg;g.fillRect(x0,y-.6,x1-x0,1.2)}
@@ -1388,7 +1384,7 @@ drawPadlock($('#dlPad'));
    for(let i=0;i<3;i++)if(tgt[i]!==null){val[i]+=(tgt[i]-val[i])*(1-Math.exp(-dt/70));tick(i);
      if(Math.abs(tgt[i]-val[i])<.002){val[i]=wrap(Math.round(tgt[i]));tgt[i]=null}else busy=true}
    draw();if(busy)raf=requestAnimationFrame(step)}
- const at=x=>geo.findIndex(d=>x>=d.x-12&&x<=d.x+d.w+12),pitch=()=>2*RW*Math.sin(A/2);
+ const at=x=>geo.findIndex(d=>x>=d.x-12&&x<=d.x+d.w+12),pitch=()=>R*Math.sin(A);
  cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),i=at(e.clientX-r.left);if(i<0)return;e.preventDefault();cv.setPointerCapture(e.pointerId);act=i;tgt[i]=null;
    drag={i,id:e.pointerId,y0:e.clientY,v0:val[i],moved:false,ry:e.clientY-r.top,hist:[[e.timeStamp,val[i]]]};kick()});
  cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dy=e.clientY-drag.y0;if(Math.abs(dy)>4)drag.moved=true;if(!drag.moved)return;
