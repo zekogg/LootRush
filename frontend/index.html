@@ -550,11 +550,11 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .lbw [data-b="ads"]{--k1:#b392ff;--k2:#7a4ff0;--k3:#5230c0;--k:#a98bff}
 .lbw [data-b="friends"]{--k1:#6fd0ff;--k2:#2a9ee0;--k3:#1b6fa8;--k:#5ec4f3}
 .lb-ttl{--c:#ff9a3c;display:flex;align-items:center;justify-content:center;height:30px;color:#fff;font:400 13px/1 Monoton,var(--font);letter-spacing:.03em;text-shadow:0 0 3px var(--c),0 0 8px var(--c),0 0 18px var(--c)}
-/* sticky header (grab, title, back/close) and sticky Ads/Friends switch; each gets a soft shadow while content scrolls under it */
+/* sticky header (grab, title, back/close) gets a soft shadow while content scrolls under it; the Ads/Friends switch scrolls away with the content */
 /* sticky offsets count from inside the sheet's 8px top padding */
 .lb-hd{position:sticky;top:-8px;z-index:5;height:52px;margin:-8px -16px 0;padding:8px 16px 0;background:#17202b;transition:box-shadow .2s}
-.lb-segw{position:sticky;top:44px;z-index:4;margin:0 -16px;padding:9px 16px 6px;background:#17202b;transition:box-shadow .2s}
-.lb-hd.sc,.lb-segw.stk{box-shadow:0 1px 0 rgba(255,255,255,.06),0 10px 14px -10px rgba(0,0,0,.75)}
+.lb-segw{margin:0 -16px;padding:9px 16px 6px}
+.lb-hd.sc{box-shadow:0 1px 0 rgba(255,255,255,.06),0 10px 14px -10px rgba(0,0,0,.75)}
 .lb-wk{margin:0 0 2px;text-align:center;color:var(--hint);font:600 11px var(--font)}
 /* small prize-pool card: amount + countdown to the weekly rewards */
 .lb-pool{position:relative;overflow:hidden;isolation:isolate;margin-top:6px;border-radius:17px;padding:9px 11px 9px;
@@ -1187,7 +1187,7 @@ tkRefresh();
    Two boards: Ads (ads watched this week) and Friends (active friends invited this week), 20 people each.
    Rewards: 40,000 Gold a week, 50% per board, top 10 of each board share 20,000 (PRIZE below).
    Progress updates daily at 00:00 UTC; the countdown runs to the weekly reset, Monday 00:00 UTC. */
-{const w=$('#wsLb'),sh=w.querySelector('.ws-sheet'),hd=$('#lbHd'),sw=$('#lbSegW'),ttl=$('#lbTtl'),bd=$('#lbBoard'),seg=[...w.querySelectorAll('.lb-seg button')],tm=[...w.querySelectorAll('#lbTm b')];
+{const w=$('#wsLb'),sh=w.querySelector('.ws-sheet'),hd=$('#lbHd'),ttl=$('#lbTtl'),bd=$('#lbBoard'),seg=[...w.querySelectorAll('.lb-seg button')],tm=[...w.querySelectorAll('#lbTm b')];
  const PRIZE=[5000,3500,2500,2000,1800,1500,1200,1000,800,700];
  const GC='<span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>';
  const IC={ads:'<svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg>',
@@ -1219,7 +1219,7 @@ tkRefresh();
    bd.innerHTML='<p class="lb-note"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>Progress Updates Every Day At 00:00 UTC</p>'+
      `<div class="lb-pod">${pc(L[1],1)}${pc(L[0],0)}${pc(L[2],2)}</div>`+
      `<div class="lb-list">${L.slice(3).map((r,j)=>{const i=j+3;return (i===10?'<div class="lb-cut">No reward below top 10</div>':'')+row(r,i,i<10?pz(i):'')}).join('')}</div>`};
- const lbEdge=()=>{const t=sh.scrollTop>0,stk=t&&sw.getBoundingClientRect().top-sh.getBoundingClientRect().top-sh.clientTop<=52.5;hd.classList.toggle('sc',t&&!stk);sw.classList.toggle('stk',stk)};
+ const lbEdge=()=>hd.classList.toggle('sc',sh.scrollTop>0);
  sh.addEventListener('scroll',lbEdge,{passive:true});
  const lbGo=n=>{step=n;w.dataset.step=n;w.querySelector('.lb-p1').hidden=n!==1;w.querySelector('.lb-p2').hidden=n!==2;
    ttl.textContent=n===2?"Last week's winners":'Weekly Leaders';ttl.style.setProperty('--c',n===2?'#2aabee':'#ff9a3c');lbRender();sh.scrollTop=0;lbEdge();
