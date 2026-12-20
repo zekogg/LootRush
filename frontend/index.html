@@ -132,8 +132,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .ring5 circle.on{stroke:#3d9df2;filter:drop-shadow(0 0 2px rgba(61,157,242,.7))}
 .ring5 circle.next{stroke:#58aef8;animation:segb 1.6s ease-in-out infinite}
 @keyframes segb{0%,100%{opacity:1}50%{opacity:.3}}
-.ring5 circle.run{stroke:#58aef8;filter:drop-shadow(0 0 3px rgba(88,174,248,.8));animation:segp 1.3s ease-in-out infinite alternate}
-@keyframes segp{from{opacity:.4}to{opacity:1}}
+.ring5 circle.run{stroke:#58aef8} /* the running cycle stays lit, steady — no glow or pulse */
 .ring5 b{position:relative;font:700 10.5px var(--font);letter-spacing:-.02em}
 .act{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:42px;margin:12px 0 4px;border-radius:15px;font:700 15.5px var(--font);color:#fff;transition:transform .12s,opacity .2s,box-shadow .3s}
 /* 3D: solid lower edge instead of a glow; presses down on tap */
@@ -144,7 +143,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .act.mining{--fill:0%;background:linear-gradient(90deg,#1d4573 var(--fill),#2a3646 var(--fill));color:#b9c7d8;box-shadow:inset 0 1px 0 rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
 .act.mining svg{width:18px;height:18px}
 .act:active{transform:scale(.98)}.act[disabled]{opacity:.5;cursor:default}.act.done[disabled],.act.mining[disabled]{opacity:1}
-.act svg{width:16px;height:16px}
+.act svg{width:16px;height:16px}.act svg.rk{width:19px;height:19px;filter:drop-shadow(0 1px 0 rgba(0,40,90,.3))}
 .sec{margin:22px 4px 12px;color:#fff;font:700 18px var(--font);letter-spacing:-.02em}
 .fly{position:absolute;width:20px;height:20px;border-radius:50%;z-index:40;pointer-events:none;box-shadow:0 0 12px rgba(255,196,40,.8)}
 
@@ -305,7 +304,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .earn.on+.ring{animation:ringSoft 2.6s ease-out infinite}
 @keyframes ringSoft{0%{box-shadow:0 0 0 8px rgba(230,238,250,.18)}70%,100%{box-shadow:0 0 0 20px rgba(230,238,250,0)}}
 @keyframes ring{0%{box-shadow:0 0 0 8px rgba(230,238,250,.36)}70%,100%{box-shadow:0 0 0 20px rgba(230,238,250,0)}}
-@media (prefers-reduced-motion:reduce){.stat::before,.ring5 .run,.ring5 .next,.earn+.ring,.coin,.coin .f::after{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.stat::before,.ring5 .next,.earn+.ring,.coin,.coin .f::after{animation:none!important}}
 /* ---------- maintenance screen ---------- */
 .maint{display:none;position:absolute;inset:0;z-index:999;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 28px;
   background:radial-gradient(420px 340px at 50% 42%,rgba(61,157,242,.16),transparent 65%),var(--bg)}
@@ -667,6 +666,12 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .dl-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:46px;margin-top:14px;border-radius:15px;color:#fff;font:800 16px var(--font);
   background:linear-gradient(180deg,#5cb2f9,#2f88e6);box-shadow:0 4px 0 #1c5fa8,inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(0,40,90,.18);transition:transform .12s,box-shadow .12s}
 .dl-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1c5fa8,inset 0 1px 0 rgba(255,255,255,.35)}
+/* press feedback: raised buttons sink onto their bottom edge, flat small buttons shrink a little */
+.ds-btn,.pc-go{transition:transform .12s,box-shadow .12s}
+.ds-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0c7046,inset 0 1px 0 rgba(255,255,255,.35)}
+.pc-go:active{transform:translateY(2px);box-shadow:0 1px 0 #0b45b5,inset 0 1px 0 rgba(255,255,255,.35)}
+.cv-max,.ws-pct button,.ws-mini,.ws-x,.ws-back,.lb-seg button,.pp-tx{transition:transform .12s,color .2s}
+.cv-max:active,.ws-pct button:active,.ws-mini:active,.ws-x:active,.ws-back:active,.lb-seg button:active,.pp-tx:active{transform:scale(.92)}
 .dl-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .pc-box{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:30px;background:linear-gradient(180deg,#212b39 0%,#1c2531 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(255,255,255,.02),0 14px 32px rgba(0,0,0,.24)}
 .pc-ic{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#3dc9ff,#1463ff);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}.pc-ic svg{width:22px;height:22px}
@@ -1047,7 +1052,7 @@ const GOLD_PER_CYCLE=50,CYCLES=5,LEN=600,GOLD_RATE=GOLD_PER_CYCLE/LEN;
 const st={done:0,running:false,left:LEN,uncGold:0,goldBal:0,usdtBal:0};
 const fmtT=s=>(s>=3600?[s/3600|0,(s/60|0)%60,s%60]:[s/60|0,s%60]).map(v=>String(v).padStart(2,'0')).join(':');
 const fmtGold=v=>Math.floor(v).toLocaleString('en-US');
-const ICON_START='<svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z"/></svg>';
+const ICON_START='<svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><path d="M10 17h4l-.6 1.8c-.3.9-.8 2-1.4 3.2c-.6-1.2-1.1-2.3-1.4-3.2z" fill="#ffd36a"/><path fill="#fff" fill-rule="evenodd" d="M12 2.5c2.9 2.2 4.4 5.4 4.4 9.1V17H7.6v-5.4c0-3.7 1.5-6.9 4.4-9.1zm0 5.6a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 0 0 0-3.8zM7.6 12.2l-3 3.2v3.1l3-1.6zm8.8 0l3 3.2v3.1l-3-1.6z"/></g></svg>'; /* rocket */
 const ICON_CLOCK='<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const act=$('#act');
 let mode='';
