@@ -699,6 +699,7 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .gm-btn svg{width:19px;height:19px}
 /* Plinko board (Canvas 2D; height set from its width by the script) and its result colours */
 .pk-cv{display:block;width:100%;height:320px;margin:10px 0 2px}
+.wh-cv{display:block;width:100%;height:320px;margin:8px 0 2px}
 .gm-out.gold{background:linear-gradient(90deg,#fff2bd,#ffd450 50%,#f0a316);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,190,40,.35))}
 .gm-out.bonus{background:linear-gradient(90deg,#ffd0ef,#ff70c4 50%,#d84dff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,80,180,.45))}
 .pc-box{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:30px;background:linear-gradient(180deg,#212b39 0%,#1c2531 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(255,255,255,.02),0 14px 32px rgba(0,0,0,.24)}
@@ -1636,6 +1637,169 @@ const GAMES=[
   const bin=Math.random()*BINS.length|0;balls.push({segs:path(bin),si:0,st:0,x:L.cx,y:L.sy,vy:0,tr:[],sq:0,bin,state:'fly',sink:0});
   waitA=0;if(!fl&&!shown){out.textContent=P.busy;out.className='gm-out'}if(fl+1>=MAX)go.disabled=true;
   buzz(h=>h.impactOccurred('light'));kick()})}
+
+/* ---------- Earn: Lucky Wheel — drawn with Canvas 2D (no library), UI only: unlimited spins ----------
+   8 segments: 15 · 20 · 25 · 30 · 35 · 40 · 45 · 50 Gold, clockwise from the top. A spin picks its prize first (equal odds, never the
+   same prize twice in a row), then turns 5–6 times and eases out onto it; the pointer is a flapper knocked by the gold pegs, with
+   a haptic tick per peg. Layers: static back (glow, shadow) → rotating face (segments, numbers, pegs) → static glass and rim
+   with 16 bulbs → static hub and pointer. All are sprites drawn at the screen's pixel density, so a frame is a few image draws.
+   Animates only while the card is on screen, Earn is open and the app is in front.
+   Once spins pay rewards, the Worker must pick the prize and the page only plays it. */
+{const P={title:'Lucky Wheel',sub:'Spin to win up to 50 Gold',btn:'Spin',idle:'Tap Spin to try your luck',busy:'Spinning…',
+   colors:{gl:'rgba(80,140,255,.13)',b1:'#6a9bff',b2:'#2f62e6',be:'#1c3f9e',bt:'rgba(0,20,80,.3)',w1:'#c7dbff',w2:'#5b8cff'}};
+ const PRIZES=[15,20,25,30,35,40,45,50],N=PRIZES.length,SEG=Math.PI*2/N,c=P.colors;
+ const PAL=[['#2a1170','#5b2fd6','#9d7bff'],['#0c2a82','#2d63e8','#7fb0ff'],['#03505a','#0ea5a8','#5ff0dc'],['#0b5228','#1f9e4c','#7ef0a2'],
+            ['#7a4200','#e39a0c','#ffe07a'],['#7a2300','#ea5f1f','#ffb07a'],['#6e0b24','#e0324f','#ff8fa3'],['#5a0a5e','#c23cc0','#f59cf0']];
+ const card=document.createElement('div');card.className='gm-card';card.dataset.game='wheel';
+ card.style.cssText=`--gl:${c.gl};--b1:${c.b1};--b2:${c.b2};--be:${c.be};--bt:${c.bt}`;
+ card.innerHTML=`<svg class="gm-wm" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmW-wheel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.w1}"/><stop offset="1" stop-color="${c.w2}"/></linearGradient></defs><g fill="none" stroke="url(#gmW-wheel)" stroke-width="1.7"><circle cx="12" cy="13.2" r="8.6"/><path d="M12 4.6v17.2M3.4 13.2h17.2M5.9 7.1l12.2 12.2M18.1 7.1 5.9 19.3"/></g><circle cx="12" cy="13.2" r="2.3" fill="url(#gmW-wheel)"/><path d="M9.6 1.2h4.8L12 5.4z" fill="url(#gmW-wheel)"/></svg>`+
+  `<div class="gm-tt">${P.title}</div><p class="gm-p">${P.sub}</p><canvas class="wh-cv" role="img" aria-label="Prize wheel: 15 to 50 Gold"></canvas>`+
+  `<div class="gm-out" aria-live="polite">${P.idle}</div><button class="gm-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="#fff"/><path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7" stroke="#2f62e6" stroke-width="1.3"/><circle cx="12" cy="12" r="2.4" fill="#2f62e6"/></svg>${P.btn}</button>`;
+ $('#games').appendChild(card);
+ const cv=card.querySelector('.wh-cv'),go=card.querySelector('.gm-btn'),out=card.querySelector('.gm-out'),x=cv.getContext('2d');
+ const buzz=f=>{try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))f(tg.HapticFeedback)}catch(_){}};
+ const still=matchMedia('(prefers-reduced-motion: reduce)');
+ let W=0,H=0,dpr=1,L={},S={},vis=false,raf=0,tPrev=0,clock=0,font='system-ui,sans-serif';
+ let th=0,spin=null,last=-1,win=-1,winT=0,ptr=0,ptrV=0,pegN=0,tick=0,vel=0,coins=[],shown=false,away=false;
+ const mk=(w,h,f)=>{const o=document.createElement('canvas');o.width=Math.max(1,Math.ceil(w*dpr));o.height=Math.max(1,Math.ceil(h*dpr));const g=o.getContext('2d');g.scale(dpr,dpr);f(g,w,h);return o};
+ const radial=(g,X,Y,r0,r1,stops,X1=X,Y1=Y)=>{const q=g.createRadialGradient(X,Y,r0,X1,Y1,r1);stops.forEach(([o,k])=>q.addColorStop(o,k));return q};
+ const linear=(g,x0,y0,x1,y1,stops)=>{const q=g.createLinearGradient(x0,y0,x1,y1);stops.forEach(([o,k])=>q.addColorStop(o,k));return q};
+ const CROWN=new Path2D('M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z');
+ const GOLD=[[0,'#fff6cf'],[.16,'#f6c945'],[.34,'#a8700a'],[.5,'#ffe27a'],[.66,'#b47a0c'],[.84,'#ffd75a'],[1,'#8a5a00']];
+ const coin=(g,X,Y,r)=>{g.beginPath();g.arc(X,Y+r*.12,r,0,7);g.fillStyle='rgba(90,50,0,.45)';g.fill();
+  g.beginPath();g.arc(X,Y,r,0,7);g.fillStyle=radial(g,X-r*.35,Y-r*.4,0,r*1.5,[[0,'#fffbe0'],[.4,'#ffd84f'],[1,'#c27a04']]);g.fill();
+  g.lineWidth=Math.max(.7,r*.12);g.strokeStyle='#8a5200';g.stroke();g.beginPath();g.arc(X,Y,r*.72,0,7);g.lineWidth=Math.max(.5,r*.08);g.strokeStyle='rgba(138,82,0,.5)';g.stroke();
+  g.save();g.translate(X-r*.58,Y-r*.62);g.scale(r*1.16/24,r*1.16/24);g.fillStyle='#8a5a00';g.fill(CROWN);g.restore()};
+
+ const sprites=()=>{const {R,Rf,t,hub,cx,cy}=L;
+  /* back: warm glow and the wheel's shadow */
+  S.back=mk(W,H,g=>{g.fillStyle=radial(g,cx,cy,0,R*1.35,[[0,'rgba(255,200,90,.16)'],[.6,'rgba(120,140,255,.07)'],[1,'rgba(120,140,255,0)']]);g.fillRect(0,0,W,H);
+   g.fillStyle=radial(g,cx,cy+8,R*.8,R*1.08,[[0,'rgba(0,0,0,.55)'],[1,'rgba(0,0,0,0)']]);g.beginPath();g.arc(cx,cy+8,R*1.08,0,7);g.fill()});
+  /* face: rotates; segment i is centred at i·45° clockwise from the top */
+  S.face=mk(Rf*2+2,Rf*2+2,g=>{const o=Rf+1;
+   for(let i=0;i<N;i++){const a0=i*SEG-SEG/2-Math.PI/2,a1=a0+SEG,am=(a0+a1)/2,[d,m,l]=PAL[i];
+    g.beginPath();g.moveTo(o,o);g.arc(o,o,Rf,a0,a1);g.closePath();
+    g.fillStyle=radial(g,o,o,Rf*.12,Rf,[[0,d],[.55,m],[1,l]]);g.fill();
+    g.save();g.clip();
+    const lx=o+Math.cos(a0+.02)*Rf*.7,ly=o+Math.sin(a0+.02)*Rf*.7,rx=o+Math.cos(a1-.02)*Rf*.7,ry=o+Math.sin(a1-.02)*Rf*.7;
+    g.fillStyle=linear(g,lx,ly,rx,ry,[[0,'rgba(255,255,255,.16)'],[.45,'rgba(255,255,255,0)'],[1,'rgba(0,0,0,.2)']]);g.fillRect(0,0,o*2,o*2);
+    g.fillStyle=radial(g,o,o,Rf*.78,Rf,[[0,'rgba(255,255,255,0)'],[.7,'rgba(255,255,255,.14)'],[1,'rgba(255,255,255,0)']]);g.fillRect(0,0,o*2,o*2);
+    g.restore();
+    g.save();g.translate(o,o);g.rotate(am+Math.PI/2);
+    const fs=Rf*.215;g.font=`900 ${fs}px ${font}`;g.textAlign='center';g.textBaseline='middle';
+    g.lineJoin='round';g.lineWidth=fs*.16;g.strokeStyle='rgba(0,0,0,.28)';g.strokeText(PRIZES[i],0,-Rf*.69+fs*.06);
+    g.fillStyle='rgba(0,0,0,.35)';g.fillText(PRIZES[i],0,-Rf*.69+fs*.08);
+    g.fillStyle=linear(g,0,-Rf*.69-fs/2,0,-Rf*.69+fs/2,[[0,'#ffffff'],[1,'#ffeccc']]);g.fillText(PRIZES[i],0,-Rf*.69);
+    coin(g,0,-Rf*.46,Rf*.075);g.restore()}
+   for(let i=0;i<N;i++){const a=i*SEG-SEG/2-Math.PI/2,cs=Math.cos(a),sn=Math.sin(a);
+    g.beginPath();g.moveTo(o+cs*hub*.9,o+sn*hub*.9);g.lineTo(o+cs*Rf,o+sn*Rf);g.lineWidth=3.6;g.strokeStyle='rgba(30,15,0,.4)';g.stroke();
+    g.lineWidth=1.8;g.strokeStyle=linear(g,o,o,o+cs*Rf,o+sn*Rf,[[0,'#a8700a'],[.5,'#ffe27a'],[1,'#f6c945']]);g.stroke()}
+   g.beginPath();g.arc(o,o,Rf-.8,0,7);g.lineWidth=1.6;g.strokeStyle='rgba(20,10,0,.6)';g.stroke();
+   for(let i=0;i<N;i++){const a=i*SEG-SEG/2-Math.PI/2,px=o+Math.cos(a)*(Rf-6.5),py=o+Math.sin(a)*(Rf-6.5),pr=3.1;
+    g.beginPath();g.arc(px,py+1,pr,0,7);g.fillStyle='rgba(0,0,0,.45)';g.fill();
+    g.beginPath();g.arc(px,py,pr,0,7);g.fillStyle=radial(g,px-pr*.35,py-pr*.4,0,pr*1.4,[[0,'#fffbe6'],[.45,'#ffd34d'],[1,'#9a6200']]);g.fill()}});
+  /* glass: inner shade at the face edge and a soft highlight, static over the turning face */
+  S.glass=mk(Rf*2,Rf*2,g=>{const o=Rf;g.beginPath();g.arc(o,o,Rf,0,7);g.clip();
+   g.fillStyle=radial(g,o,o,Rf*.8,Rf,[[0,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,.38)']]);g.fillRect(0,0,o*2,o*2);
+   g.fillStyle=radial(g,o-Rf*.35,o-Rf*.55,0,Rf*.95,[[0,'rgba(255,255,255,.2)'],[.5,'rgba(255,255,255,.06)'],[1,'rgba(255,255,255,0)']]);g.fillRect(0,0,o*2,o*2)});
+  /* rim: polished gold ring with sockets for the bulbs */
+  S.rim=mk(R*2+4,R*2+4,g=>{const o=R+2;const T2=Math.PI*2;g.beginPath();g.arc(o,o,R,0,T2);g.moveTo(o+Rf,o);g.arc(o,o,Rf,T2,0,true);
+   g.fillStyle=linear(g,o-R,o-R,o+R,o+R,GOLD);g.fill();
+   g.fillStyle=radial(g,o,o,Rf,R,[[0,'rgba(0,0,0,.25)'],[.25,'rgba(0,0,0,0)'],[.6,'rgba(255,255,255,.12)'],[.85,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,.3)']]);g.fill();
+   const ring=(r,w,k)=>{g.beginPath();g.arc(o,o,r,0,7);g.lineWidth=w;g.strokeStyle=k;g.stroke()};
+   ring(R-.6,1.2,'rgba(70,40,0,.85)');ring(R-1.8,1,'rgba(255,245,200,.55)');ring(Rf+.6,1.2,'rgba(70,40,0,.9)');ring(Rf+1.8,.8,'rgba(255,240,190,.4)');
+   for(let i=0;i<16;i++){const a=i*Math.PI/8-Math.PI/2,bx=o+Math.cos(a)*(R-t/2),by=o+Math.sin(a)*(R-t/2),br=t*.27;
+    g.beginPath();g.arc(bx,by,br+1.4,0,7);g.fillStyle=radial(g,bx,by,br*.6,br+1.4,[[0,'rgba(60,30,0,.9)'],[1,'rgba(60,30,0,.25)']]);g.fill()}});
+  const br=t*.27;
+  S.on=mk(br*7,br*7,g=>{const o=br*3.5;g.fillStyle=radial(g,o,o,0,o,[[0,'rgba(255,250,220,.95)'],[.18,'rgba(255,225,130,.75)'],[.45,'rgba(255,190,60,.22)'],[1,'rgba(255,170,40,0)']]);g.fillRect(0,0,o*2,o*2);
+   g.beginPath();g.arc(o,o,br,0,7);g.fillStyle=radial(g,o-br*.3,o-br*.3,0,br*1.2,[[0,'#ffffff'],[.5,'#fff3b0'],[1,'#ffc23d']]);g.fill()});
+  S.off=mk(br*2+2,br*2+2,g=>{const o=br+1;g.beginPath();g.arc(o,o,br,0,7);g.fillStyle=radial(g,o-br*.3,o-br*.35,0,br*1.25,[[0,'#ffe9b8'],[.35,'#c98a2a'],[1,'#6b3c06']]);g.fill()});
+  /* hub: stays upright */
+  S.hub=mk(hub*2+8,hub*2+10,g=>{const o=hub+4;
+   g.beginPath();g.arc(o,o+2.5,hub+1,0,7);g.fillStyle='rgba(0,0,0,.45)';g.fill();
+   g.beginPath();g.arc(o,o,hub,0,7);g.fillStyle=linear(g,o-hub,o-hub,o+hub,o+hub,GOLD);g.fill();g.lineWidth=1.2;g.strokeStyle='rgba(70,40,0,.9)';g.stroke();
+   const ih=hub*.74;g.beginPath();g.arc(o,o,ih,0,7);g.fillStyle=radial(g,o-ih*.3,o-ih*.35,0,ih*1.3,[[0,'#fff5c8'],[.45,'#f0b72c'],[1,'#9a6200']]);g.fill();
+   g.lineWidth=1;g.strokeStyle='rgba(255,250,220,.6)';g.stroke();
+   g.save();g.translate(o-ih*.62,o-ih*.66);g.scale(ih*1.24/24,ih*1.24/24);g.fillStyle='rgba(255,255,255,.35)';g.translate(0,1.2);g.fill(CROWN);g.translate(0,-1.2);g.fillStyle='#7a4a00';g.fill(CROWN);g.restore();
+   g.beginPath();g.ellipse(o-hub*.32,o-hub*.42,hub*.38,hub*.2,-.6,0,7);g.fillStyle='rgba(255,255,255,.5)';g.fill()});
+  /* pointer: gold flapper with a ruby, pivot at its cap */
+  const pw=t*1.05,pl=L.pl;
+  S.ptr=mk(pw*2+10,pl+pw+14,g=>{const ox=pw+5,oy=pw+5;
+   const shape=dy=>{g.beginPath();g.moveTo(ox-pw*.86,oy+dy+pw*.35);g.arc(ox,oy+dy,pw,Math.PI*.86,Math.PI*.14);g.lineTo(ox+2,oy+dy+pl-1);g.quadraticCurveTo(ox,oy+dy+pl+1.5,ox-2,oy+dy+pl-1);g.closePath()};
+   shape(3);g.fillStyle='rgba(0,0,0,.4)';g.fill();
+   shape(0);g.fillStyle=linear(g,ox-pw,0,ox+pw,0,[[0,'#8a5a00'],[.3,'#ffe27a'],[.55,'#f6c945'],[1,'#a8700a']]);g.fill();g.lineWidth=1.2;g.strokeStyle='rgba(70,40,0,.9)';g.stroke();
+   const gr=pw*.5;g.beginPath();g.arc(ox,oy,gr+1.2,0,7);g.fillStyle='#7a4a00';g.fill();
+   g.beginPath();g.arc(ox,oy,gr,0,7);g.fillStyle=radial(g,ox-gr*.35,oy-gr*.4,0,gr*1.3,[[0,'#ffd0d8'],[.3,'#ff3b5c'],[1,'#7a0018']]);g.fill();
+   g.beginPath();g.ellipse(ox-gr*.3,oy-gr*.38,gr*.36,gr*.2,-.6,0,7);g.fillStyle='rgba(255,255,255,.85)';g.fill()});
+  S.coin=mk(14,14,g=>coin(g,7,7,6));
+  S.spark=mk(16,16,g=>{g.fillStyle=radial(g,8,8,0,8,[[0,'rgba(255,255,240,1)'],[.25,'rgba(255,230,150,.7)'],[1,'rgba(255,200,80,0)']]);g.fillRect(0,0,16,16)})};
+
+ const layout=()=>{const w=cv.clientWidth;if(!w)return false;dpr=Math.min(devicePixelRatio||1,3);W=w;font=getComputedStyle(card).fontFamily||font;
+  const R=Math.min(W*.42,142),t=R*.13,top=t*1.25+6;H=Math.round(top+R*2+14);cv.style.height=H+'px';cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  L={R,t,Rf:R-t,hub:(R-t)*.2,cx:W/2,cy:top+R,pl:t+11};L.py=L.cy-R-1;sprites();return true};
+
+ const ease=u=>1-Math.pow(1-u,4.2);
+ const step=dt=>{clock+=dt;const prev=th;
+  if(spin){spin.t+=dt;const s=spin;
+   if(s.t<s.T){th=s.a0+(s.a1+s.over-s.a0)*ease(s.t/s.T)}
+   else if(s.t<s.T+.5){const u=(s.t-s.T)/.5;th=s.a1+s.over*(1-(1-Math.cos(Math.PI*u))/2)}
+   else{th=s.a1;spin=null;done()}}
+  vel=dt?(th-prev)/dt:0;
+  /* flapper: the nearest peg in front of the pointer pushes its tip, then it springs back */
+  const rel=a=>{a=(a+Math.PI)%(Math.PI*2);if(a<0)a+=Math.PI*2;return a-Math.PI};
+  const w=.17,maxD=.5;let push=0;for(let i=0;i<N;i++){const r=rel(i*SEG-SEG/2+th);if(r>-w&&r<=0)push=Math.max(push,maxD*(1+r/w))}
+  if(push>=ptr){ptr=push;ptrV=0}else{ptrV+=(-900*ptr-24*ptrV)*dt;ptr+=ptrV*dt}
+  const pn=Math.floor((th+SEG/2)/SEG);if(pn!==pegN){pegN=pn;const now=performance.now();if(spin&&now-tick>45){tick=now;buzz(h=>h.selectionChanged())}}
+  if(win>=0)winT+=dt;
+  for(const k of coins){k.life-=dt/k.dur;k.vy+=L.R*4.2*dt;k.x+=k.vx*dt;k.y+=k.vy*dt;k.f+=k.fv*dt;k.vx*=Math.exp(-dt*.8)}
+  coins=coins.filter(k=>k.life>0)};
+
+ const bulbs=i=>{const calm=still.matches;
+  if(win>=0&&winT<1.8)return Math.floor(winT*7)%2===0;
+  if(spin){const sp=Math.abs(vel);if(sp>.6)return (i+Math.floor(clock*Math.min(30,sp*2.2)))%4<2;return (i+Math.floor(clock*5))%2===0}
+  if(calm)return i%2===0;return (i+Math.floor(clock/.6))%2===0};
+
+ const draw=()=>{if(!W)return;const {R,Rf,t,hub,cx,cy,py}=L;
+  x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.drawImage(S.back,0,0,W,H);
+  x.save();x.translate(cx,cy);x.rotate(th);x.drawImage(S.face,-Rf-1,-Rf-1,Rf*2+2,Rf*2+2);
+  /* motion blur at speed: a few faint copies just behind the face */
+  if(Math.abs(vel)>5){const n=3,k=Math.min(.012,Math.abs(vel)*.0006)*Math.sign(vel);x.globalAlpha=.3;for(let j=1;j<=n;j++){x.rotate(-k);x.drawImage(S.face,-Rf-1,-Rf-1,Rf*2+2,Rf*2+2)}x.rotate(k*n);x.globalAlpha=1}
+  if(win>=0){const a0=win*SEG-SEG/2-Math.PI/2,k=winT<1.8?.32+.22*Math.sin(winT*9):.2;
+   x.beginPath();x.moveTo(0,0);x.arc(0,0,Rf-1,a0,a0+SEG);x.closePath();x.globalCompositeOperation='lighter';
+   x.fillStyle=radial(x,0,0,hub,Rf,[[0,'rgba(255,255,255,0)'],[1,`rgba(255,250,220,${k})`]]);x.fill();x.globalCompositeOperation='source-over';
+   x.lineWidth=2.4;x.strokeStyle=`rgba(255,240,180,${Math.min(1,k*2.4)})`;x.stroke()}
+  x.restore();
+  x.drawImage(S.glass,cx-Rf,cy-Rf,Rf*2,Rf*2);x.drawImage(S.rim,cx-R-2,cy-R-2,R*2+4,R*2+4);
+  const br=t*.27;for(let i=0;i<16;i++){const a=i*Math.PI/8-Math.PI/2,bx=cx+Math.cos(a)*(R-t/2),by=cy+Math.sin(a)*(R-t/2);
+   if(bulbs(i)){x.globalCompositeOperation='lighter';x.drawImage(S.on,bx-br*3.5,by-br*3.5,br*7,br*7);x.globalCompositeOperation='source-over'}
+   else x.drawImage(S.off,bx-br-1,by-br-1,br*2+2,br*2+2)}
+  x.drawImage(S.hub,cx-hub-4,cy-hub-4,hub*2+8,hub*2+10);
+  const pw=t*1.05;x.save();x.translate(cx,py);x.rotate(-ptr);x.drawImage(S.ptr,-pw-5,-pw-5,pw*2+10,L.pl+pw+14);x.restore();
+  if(coins.length){for(const k of coins){const a=Math.min(1,k.life*2.2);x.globalAlpha=a;
+   if(k.s){x.globalCompositeOperation='lighter';const s=k.r*3;x.drawImage(S.spark,k.x-s/2,k.y-s/2,s,s);x.globalCompositeOperation='source-over'}
+   else{const sx=Math.cos(k.f);x.save();x.translate(k.x,k.y);x.rotate(k.rot);x.scale(Math.max(.12,Math.abs(sx)),1);x.drawImage(S.coin,-k.r,-k.r,k.r*2,k.r*2);x.restore()}}
+   x.globalAlpha=1}};
+
+ const done=()=>{const i=last;win=i;winT=0;shown=true;go.disabled=false;out.textContent=`+${PRIZES[i]} Gold`;out.className='gm-out gold';
+  const {cx,cy,hub,R}=L;for(let n=0;n<34;n++){const a=Math.random()*Math.PI*2,v=R*(1.1+Math.random()*1.9),s=n%3===2;
+   coins.push({x:cx+Math.cos(a)*hub,y:cy+Math.sin(a)*hub,vx:Math.cos(a)*v,vy:Math.sin(a)*v-R*1.4,life:1,dur:1.1+Math.random()*.7,f:Math.random()*6,fv:8+Math.random()*10,
+    rot:(Math.random()-.5)*.8,r:s?3+Math.random()*3:4.5+Math.random()*2.5,s})}
+  buzz(h=>h.notificationOccurred('success'))};
+
+ const live=()=>vis&&cur==='earn'&&!document.hidden;
+ const loop=t=>{raf=0;if(!live())return;const dt=tPrev?Math.min(.05,(t-tPrev)/1000):0;tPrev=t;step(dt);draw();raf=requestAnimationFrame(loop)};
+ const kick=()=>{if(!raf&&live()){tPrev=0;raf=requestAnimationFrame(loop)}};
+ if(layout())draw();
+ new ResizeObserver(()=>{if(cv.clientWidth&&cv.clientWidth!==W){layout();draw()}}).observe(cv);
+ document.fonts&&document.fonts.ready.then(()=>{if(W){font=getComputedStyle(card).fontFamily||font;sprites();draw()}});
+ new IntersectionObserver(es=>{const e=es[es.length-1];vis=e.isIntersecting;if(!vis){away=true;return}if(!W)layout();kick();
+  if(away&&shown&&!spin){shown=false;win=-1;out.textContent=P.idle;out.className='gm-out'}away=false}).observe(cv);
+ document.addEventListener('visibilitychange',kick);
+ go.addEventListener('click',()=>{if(spin||(!W&&!layout()))return;
+  let i;do{i=Math.random()*N|0}while(i===last);last=i;win=-1;shown=false;coins=[];
+  const T2=Math.PI*2,base=((-i*SEG-th)%T2+T2)%T2,jit=(Math.random()-.5)*SEG*.62,turns=still.matches?2:5+(Math.random()*2|0);
+  spin={t:0,T:still.matches?2.4:4.6+Math.random()*.8,a0:th,a1:th+turns*T2+base+jit,over:.03};
+  go.disabled=true;out.textContent=P.busy;out.className='gm-out';buzz(h=>h.impactOccurred('medium'));kick()})}
 
 /* Weekly Rewards label: shine once per trophy loop, at the moment the trophy sparkles (frame 50 of 180) */
 {const c=$('#lbOpen canvas'),t=$('#lbOpen .lb-otx'),AT=50;
