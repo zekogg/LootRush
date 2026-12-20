@@ -1033,15 +1033,20 @@ const Mascot={players:{},hold:false,
   pause(){this.hold=true;orb.classList.add('paused');for(const k in this.players)this.players[k].pause()},
   resume(){this.hold=false;orb.classList.remove('paused');this.set(orb.dataset.s)}};
 window.Mascot=Mascot;
-/* stage centerpiece: animated space effect (anim/mining/effect.tgs, 3 s). It fades in from nothing and back out, so while
-   mining is stopped it rests on frame 90 (the full scene); while mining it loops. It is Mascot's 'run' player. */
+/* stage centerpiece: animated space effect (anim/mining/effect.tgs, 3 s). It plays once in full when the bot opens.
+   It fades in from nothing and back out, so while mining is stopped it then rests on frame 90 (the full scene);
+   while mining it loops. It is Mascot's 'run' player. */
 {const c=$('#orb .mx'),REST=90;
  if(c.dataset.lottie){const lib=()=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise(r=>addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true}));
   lib().then(L=>L.mount(c,c.dataset.lottie,{loop:true,autoplay:false})).then(async p=>{
     const loaded=new Promise(r=>p.addEventListener('load',r,{once:true}));if(!(await p.isLoaded))await loaded;
-    await p.setFrame(REST);
+    let intro=true; /* the opening run: mining state changes wait until it ends, except Start, which just keeps it looping */
+    p.addEventListener('complete',async()=>{if(!intro)return;intro=false;await p.setLoop(true);
+      if(orb.dataset.s==='run'&&!Mascot.hold)p.play();else p.setFrame(REST)});
     /* back on the full scene whenever mining stops, never on a faded-out frame */
-    Mascot.players.run={play:()=>p.play(),pause:()=>{p.pause();if(orb.dataset.s==='idle')p.setFrame(REST)}};Mascot.set(orb.dataset.s)}).catch(e=>console.warn('[stage]',e))}}
+    Mascot.players.run={play:()=>{if(intro){intro=false;p.setLoop(true);return}p.play()},
+                        pause:()=>{if(intro)return;p.pause();if(orb.dataset.s==='idle')p.setFrame(REST)}};
+    await p.setLoop(false);await p.setFrame(0);await p.play();Mascot.set(orb.dataset.s)}).catch(e=>console.warn('[stage]',e))}}
 
 /* ---------- mining: 50 Gold per 10 min cycle, 5 cycles × 10 min, each cycle started by the user ----------
   button modes: start → mining (disabled, "Collect in MM:SS") → collect ("Collect Rewards") → start … → done */
