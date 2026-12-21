@@ -1617,7 +1617,7 @@ const Toast=(()=>{const DPR=Math.min(3,Math.max(2,devicePixelRatio||1)),TAU=Math
    try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}
    tm=setTimeout(()=>{if(cur===c){hide(c);cur=null}},2600)}
  return {show}})();
-window.Toast=Toast;
+window.Toast=Toast;window.VipFrame=VipFrame;
 /* Daily streak: Claim shows the reward toast (UI only — the backend pays the reward and advances the day) */
 $('#dsClaim').addEventListener('click',e=>{const t=e.currentTarget.textContent,d=(t.match(/day\s*(\d+)/i)||[])[1],a=(t.match(/\+[\d,]+/)||['+25'])[0];
  Toast.show('Daily streak'+(d?' · Day '+d:''),a)});
