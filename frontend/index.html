@@ -1629,7 +1629,7 @@ const gmStamp=(id,aria,a,b)=>`<div class="dl-st gm-st" aria-label="${aria}"><svg
    anim/<game>/: 1.tgs = ready pose (loops while the card is on screen) · 2.tgs… = results, each starting from that pose ·
    ready.webp = still of the ready pose, shown only where the player cannot run (iOS before 16.4, old WebViews) or fails to load.
    A throw picks one result with equal odds, never the same one twice in a row; it stays until the card leaves the screen
-   (scrolled past or another tab), then the looping ready pose comes back. res: file → [label, miss|hit|win].
+   (scrolled past or another tab), then the looping ready pose comes back. res: file → [label, miss|hit|win]. idleSpeed: speed of the ready pose (default 1; the throw always plays at 1).
    Once throws pay rewards, the Worker must pick the result and the page only plays it. */
 const GAMES=[
  {id:'bowling',title:'Bowling',sub:'Knock down all 6 pins',btn:'Throw',idle:'Tap Throw to roll',busy:'Rolling…',
@@ -1652,7 +1652,7 @@ const GAMES=[
   icon:'<g fill="none" stroke="url(#W)" stroke-width="1.8"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="12" r="5.6"/></g><circle cx="12" cy="12" r="2.2" fill="url(#W)"/>',
   bicon:'<circle cx="12" cy="12" r="8.5" fill="#fff"/><circle cx="12" cy="12" r="5" fill="none" stroke="#0a7383" stroke-width="1.8"/><circle cx="12" cy="12" r="1.8" fill="#0a7383"/>',
   res:{2:['Missed the board','miss'],3:['Outer ring','hit'],4:['Getting closer','hit'],5:['Closer!','hit'],6:['So close!','hit'],7:['Bullseye!','win']}},
- {id:'dice',title:'Dice',sub:'Roll and hope for a six',btn:'Roll',idle:'Tap Roll to start',busy:'Rolling…',
+ {id:'dice',title:'Dice',sub:'Roll and hope for a six',idleSpeed:.5,btn:'Roll',idle:'Tap Roll to start',busy:'Rolling…',
   colors:{gl:'rgba(160,120,255,.13)',b1:'#a98bfb',b2:'#7748dc',be:'#4b2799',bt:'rgba(40,10,90,.3)',w1:'#dccdff',w2:'#9a6cff'},
   icon:'<path fill="url(#W)" fill-rule="evenodd" d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm2.3 3.6a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zm7.4 0a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zm-3.7 3.9a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zm7.4 0a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3z"/>',
   bicon:'<rect x="4" y="4" width="16" height="16" rx="3.5" fill="#fff"/><g fill="#4f2a9c"><circle cx="8.6" cy="8.6" r="1.4"/><circle cx="15.4" cy="15.4" r="1.4"/><circle cx="12" cy="12" r="1.4"/></g>',
@@ -1666,7 +1666,7 @@ const GAMES=[
   const card=document.createElement('div');card.className='gm-card';card.dataset.game=G.id;
   card.style.cssText=`--gl:${c.gl};--b1:${c.b1};--b2:${c.b2};--be:${c.be};--bt:${c.bt}`;
   card.innerHTML=`<svg class="gm-wm" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmW-${G.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.w1}"/><stop offset="1" stop-color="${c.w2}"/></linearGradient></defs>${G.icon.replace(/url\(#W\)/g,`url(#gmW-${G.id})`)}</svg>`+gmStamp(G.id,'Win Gold','WIN','GOLD')+
-   `<div class="gm-tt">${G.title}</div><p class="gm-p">${G.sub}</p><canvas class="gm-cv" data-lottie="${file(1)}" aria-hidden="true"></canvas>`+
+   `<div class="gm-tt">${G.title}</div><p class="gm-p">${G.sub}</p><canvas class="gm-cv" data-lottie="${file(1)}" data-speed="${G.idleSpeed||1}" aria-hidden="true"></canvas>`+
    `<div class="gm-out" aria-live="polite">${G.idle}</div><button class="gm-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${G.bicon}</svg>${G.btn}</button>`;
   box.appendChild(card);
   const cv=card.querySelector('.gm-cv'),go=card.querySelector('.gm-btn'),out=card.querySelector('.gm-out');
@@ -1675,7 +1675,7 @@ const GAMES=[
   const finish=()=>{busy=false;shown=true;go.disabled=false;const [txt,k]=res[last];out.textContent=txt;out.className='gm-out '+k;
     buzz(h=>k==='win'?h.notificationOccurred('success'):k==='miss'?h.notificationOccurred('error'):h.impactOccurred('light'))};
   if(still){cv.removeAttribute('data-lottie');toStill()}
-  const player=async()=>{const p=await (await lib()).mount(cv,file(1),{loop:true});
+  const player=async()=>{const p=await (await lib()).mount(cv,file(1),{loop:true,speed:G.idleSpeed||1});
     if(!hooked){hooked=true;p.addEventListener('complete',()=>{if(busy&&performance.now()-t0>800)finish()});
       p.addEventListener('loadError',()=>toStill(new Error('animation failed to load')))}return p};
   /* fetch the results once the card nears the screen, so the first throw starts at once */
@@ -1683,13 +1683,13 @@ const GAMES=[
     lib().then(L=>{player().catch(toStill);keys.forEach(n=>L.load(file(n)).catch(()=>{}))},toStill)},{rootMargin:'300px'}).observe(cv);
   /* back to the looping ready pose once the card has been off screen */
   const idle=async()=>{out.textContent=G.idle;out.className='gm-out';if(still)return;
-    try{const L=await lib(),p=await player();await p.load({data:await L.load(file(1)),loop:true,autoplay:true})}catch(e){toStill(e)}};
+    try{const L=await lib(),p=await player();await p.load({data:await L.load(file(1)),loop:true,autoplay:true,speed:G.idleSpeed||1})}catch(e){toStill(e)}};
   new IntersectionObserver(es=>{const e=es[es.length-1];if(!e.isIntersecting){away=true;return}
     if(away&&shown&&!busy){shown=false;idle()}away=false}).observe(cv);
   go.addEventListener('click',async()=>{if(busy)return;busy=true;go.disabled=true;shown=false;out.textContent=G.busy;out.className='gm-out';
     let n;do{n=keys[Math.floor(Math.random()*keys.length)]}while(n===last&&keys.length>1);last=n;buzz(h=>h.impactOccurred('medium'));
     if(still){setTimeout(finish,900);return}
-    try{const L=await lib(),p=await player();const data=await L.load(file(n));t0=performance.now();await p.load({data,loop:false,autoplay:true})}
+    try{const L=await lib(),p=await player();const data=await L.load(file(n));t0=performance.now();await p.load({data,loop:false,autoplay:true,speed:1})}
     catch(e){toStill(e)}})}}
 
 /* ---------- Earn: Plinko — drawn with Canvas 2D (no library), UI only: unlimited drops, up to 6 balls in the air at once ----------
