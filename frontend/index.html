@@ -1707,7 +1707,8 @@ const GAMES=[
  card.innerHTML=`<svg class="gm-wm" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmW-plinko" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.w1}"/><stop offset="1" stop-color="${c.w2}"/></linearGradient></defs><g fill="url(#gmW-plinko)"><circle cx="12" cy="3.6" r="1.5"/><circle cx="9.75" cy="8" r="1.5"/><circle cx="14.25" cy="8" r="1.5"/><circle cx="7.5" cy="12.4" r="1.5"/><circle cx="12" cy="12.4" r="1.5"/><circle cx="16.5" cy="12.4" r="1.5"/><circle cx="5.25" cy="16.8" r="1.5"/><circle cx="9.75" cy="16.8" r="1.5"/><circle cx="14.25" cy="16.8" r="1.5"/><circle cx="18.75" cy="16.8" r="1.5"/><rect x="3" y="19.6" width="18" height="2.4" rx="1.2"/></g></svg>`+gmStamp('plinko','Prizes: Gold and Bonus','GOLD','BONUS')+
   `<div class="gm-tt">${P.title}</div><p class="gm-p">${P.sub}</p><canvas class="pk-cv" role="img" aria-label="Plinko board"></canvas>`+
   `<div class="gm-out" aria-live="polite">${P.idle}</div><button class="gm-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9.5" r="6.5" fill="#fff"/><circle cx="10" cy="7.5" r="1.7" fill="#ffc4e4"/><path d="M8.6 18.2 12 20.8l3.4-2.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${P.btn}</button>`;
- $('#games').appendChild(card);
+ /* order: … Football, Wheel, Plinko, Basketball … (the Wheel card puts itself before this one) */
+ {const nx=$('#games .gm-card[data-game="basketball"]');nx?nx.before(card):$('#games').appendChild(card)}
  const cv=card.querySelector('.pk-cv'),go=card.querySelector('.gm-btn'),out=card.querySelector('.gm-out'),x=cv.getContext('2d');
  const buzz=f=>{try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))f(tg.HapticFeedback)}catch(_){}};
  const still=matchMedia('(prefers-reduced-motion: reduce)');
@@ -1872,7 +1873,7 @@ const GAMES=[
  card.innerHTML=`<svg class="gm-wm" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmW-wheel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.w1}"/><stop offset="1" stop-color="${c.w2}"/></linearGradient></defs><g fill="none" stroke="url(#gmW-wheel)" stroke-width="1.7"><circle cx="12" cy="13.2" r="8.6"/><path d="M12 4.6v17.2M3.4 13.2h17.2M5.9 7.1l12.2 12.2M18.1 7.1 5.9 19.3"/></g><circle cx="12" cy="13.2" r="2.3" fill="url(#gmW-wheel)"/><path d="M9.6 1.2h4.8L12 5.4z" fill="url(#gmW-wheel)"/></svg>`+gmStamp('wheel','Win up to 50 Gold','UP TO','50')+
   `<div class="gm-tt">${P.title}</div><p class="gm-p">${P.sub}</p><canvas class="wh-cv" role="img" aria-label="Prize wheel: 15 to 50 Gold"></canvas>`+
   `<div class="gm-out" aria-live="polite">${P.idle}</div><button class="gm-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="#fff"/><path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7" stroke="#2f62e6" stroke-width="1.3"/><circle cx="12" cy="12" r="2.4" fill="#2f62e6"/></svg>${P.btn}</button>`;
- $('#games').appendChild(card);
+ {const nx=$('#games .gm-card[data-game="plinko"]');nx?nx.before(card):$('#games').appendChild(card)}
  const cv=card.querySelector('.wh-cv'),go=card.querySelector('.gm-btn'),out=card.querySelector('.gm-out'),x=cv.getContext('2d');
  const buzz=f=>{try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))f(tg.HapticFeedback)}catch(_){}};
  const still=matchMedia('(prefers-reduced-motion: reduce)');
