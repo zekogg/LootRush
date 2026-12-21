@@ -39,6 +39,8 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .ava{width:38px;height:38px;border-radius:50%;padding:2px;background:linear-gradient(135deg,#6cc0ff,#3d9df2 50%,#8b7dff);flex:none}
 .ava span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;background:linear-gradient(180deg,#33445a,#243142);border:2px solid var(--bg)}
 .ava svg{width:100%;height:100%;display:block}
+.ava.vf{position:relative;background:none}.ava.vf>span{border-color:transparent}
+.vf-cv{position:absolute;left:50%;top:50%;z-index:1;pointer-events:none}
 .pill{display:flex;align-items:center;gap:6px;height:31px;padding:0 12px 0 4px;border-radius:16px;background:#212b38;border:1px solid var(--line)}
 .usdtCoin{display:block;flex:none;width:23px;height:23px;border-radius:50%;background:url(usdt.png) center/contain no-repeat}
 .pills{display:flex;align-items:center;gap:8px}
@@ -1340,6 +1342,179 @@ function drawMoon(c){
   g.beginPath();g.arc(cx,cy,R-.35,Math.PI*1.05,Math.PI*1.65);g.lineWidth=.7;g.strokeStyle='rgba(255,255,255,.75)';g.stroke();
 }
 drawSaturn($('#saturn'));drawMoon($('#moon'));
+/* ---------- VIP avatar frame: polished gold + royal-purple channel-set diamonds, Canvas 2D (no library) ----------
+   VipFrame.attach(el): puts the frame on the round avatar el (absolutely positioned canvas, so nothing moves).
+   The static frame is drawn once per size into a sprite; a light sweep and a few twinkles animate on top,
+   only while the frame is on screen and the bot is visible. Sizes are relative to the avatar radius a. */
+const VipFrame=(()=>{
+ const TAU=Math.PI*2,K=1.6,LX=-.62,LY=-.78; /* K: canvas half-size in a; L: light from the top-left */
+ const annulus=(g,r1,r2)=>{g.beginPath();g.arc(0,0,r2,0,TAU);g.arc(0,0,r1,0,TAU,true)};
+ const mix=(c1,c2,t)=>{t=Math.max(0,Math.min(1,t));return `rgb(${c1.map((v,i)=>Math.round(v+(c2[i]-v)*t)).join(',')})`};
+ const hash=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+ const conic=(g,a0,stops,fb)=>{let gr;if(g.createConicGradient)gr=g.createConicGradient(a0,0,0);else{gr=g.createLinearGradient(-fb,-fb,fb,fb)}
+   stops.forEach(([o,c])=>gr.addColorStop(o,c));return gr};
+ const GOLD=[[0,'#fff3bf'],[.06,'#ffd23f'],[.15,'#a35f00'],[.25,'#ffe27a'],[.36,'#c98400'],[.48,'#fff6cf'],[.58,'#9a5800'],[.69,'#ffcd3a'],[.8,'#7a4600'],[.91,'#f5c33b'],[1,'#fff3bf']];
+ const P_DARK=[34,6,74],P_MID=[122,46,220],P_LIGHT=[226,196,255],P_DEEP=[70,16,140];
+
+ /* polished gold tube between r1 and r2 */
+ function goldBand(g,a,r1,r2,rot){
+   annulus(g,r1,r2);g.fillStyle=conic(g,rot,GOLD,r2);g.fill();
+   const t=r2-r1,bv=g.createRadialGradient(0,0,r1,0,0,r2);
+   bv.addColorStop(0,'rgba(70,35,0,.75)');bv.addColorStop(.22,'rgba(70,35,0,0)');bv.addColorStop(.5,'rgba(255,248,215,.32)');
+   bv.addColorStop(.7,'rgba(255,252,230,0)');bv.addColorStop(1,'rgba(60,28,0,.8)');
+   annulus(g,r1,r2);g.fillStyle=bv;g.fill();
+   const dl=g.createLinearGradient(LX*r2,LY*r2,-LX*r2,-LY*r2);dl.addColorStop(0,'rgba(255,255,240,.28)');dl.addColorStop(.5,'rgba(0,0,0,0)');dl.addColorStop(1,'rgba(40,15,0,.38)');
+   annulus(g,r1,r2);g.fillStyle=dl;g.fill();
+   g.lineWidth=Math.max(.6,t*.07);g.strokeStyle='rgba(74,40,0,.9)';
+   g.beginPath();g.arc(0,0,r1,0,TAU);g.stroke();g.beginPath();g.arc(0,0,r2,0,TAU);g.stroke();
+ }
+ /* milgrain: a row of tiny gold beads (large sizes only) */
+ function beads(g,a,r,br){const n=Math.round(TAU*r/(br*2.15));
+   for(let i=0;i<n;i++){const th=i/n*TAU,x=Math.cos(th)*r,y=Math.sin(th)*r;
+     const rg=g.createRadialGradient(x-br*.35,y-br*.4,br*.1,x,y,br);rg.addColorStop(0,'#fffbe0');rg.addColorStop(.45,'#f3c23a');rg.addColorStop(1,'#7a4a00');
+     g.fillStyle=rg;g.beginPath();g.arc(x,y,br,0,TAU);g.fill()}}
+ const shadeOf=(nx,ny,k)=>Math.max(0,Math.min(1,.5+(nx*LX+ny*LY)*.55+k));
+ /* princess-cut stones set in a gold channel between r1 and r2 */
+ function channel(g,a,r1,r2,n,lift){
+   annulus(g,r1,r2);g.fillStyle=lift?'#5a22b0':'#3b2000';g.fill();
+   const w=TAU/n,gap=Math.max(.5,a*.012)/((r1+r2)/2),ri=r1+Math.max(.5,a*.008),ro=r2-Math.max(.5,a*.008);
+   for(let i=0;i<n;i++){const th=i*w-Math.PI/2,a0=th-w/2+gap/2,a1=th+w/2-gap/2,rm=(ri+ro)/2,
+     P=(r,t)=>[Math.cos(t)*r,Math.sin(t)*r],o0=P(ro,a0),o1=P(ro,a1),i1=P(ri,a1),i0=P(ri,a0),C=P(rm,th),
+     T=p=>[C[0]+(p[0]-C[0])*.42,C[1]+(p[1]-C[1])*.42],to0=T(o0),to1=T(o1),ti1=T(i1),ti0=T(i0),
+     ux=Math.cos(th),uy=Math.sin(th),tx=-uy,ty=ux,j=(hash(i)-.5)*.22+lift;
+     const face=(pts,nx,ny,k)=>{g.beginPath();g.moveTo(...pts[0]);for(const p of pts.slice(1))g.lineTo(...p);g.closePath();
+       const s=shadeOf(nx,ny,k+j);g.fillStyle=s>.5?mix(P_MID,P_LIGHT,(s-.5)*2):mix(P_DARK,P_MID,s*2);g.fill()};
+     face([o0,o1,to1,to0],ux,uy,.05);face([i1,i0,ti0,ti1],-ux,-uy,-.05);face([o1,i1,ti1,to1],tx,ty,0);face([i0,o0,to0,ti0],-tx,-ty,0);
+     /* table */
+     const tg=g.createLinearGradient(to0[0],to0[1],ti1[0],ti1[1]),s=shadeOf(ux*.3,uy*.3,j);
+     tg.addColorStop(0,mix(P_MID,P_LIGHT,s*.9));tg.addColorStop(1,mix(P_DEEP,P_MID,s));
+     g.beginPath();g.moveTo(...to0);g.lineTo(...to1);g.lineTo(...ti1);g.lineTo(...ti0);g.closePath();g.fillStyle=tg;g.fill();
+     g.lineWidth=Math.max(.35,a*.004);g.strokeStyle='rgba(255,235,255,.22)';g.stroke();
+     /* fire: a rare cool or warm fleck */
+     if(hash(i+9)>.72){g.fillStyle=hash(i+3)>.5?'rgba(120,220,255,.55)':'rgba(255,140,220,.5)';g.beginPath();g.arc(...T(T(o1)),Math.max(.4,a*.012),0,TAU);g.fill()}
+     /* gold walls between stones */
+     g.lineWidth=Math.max(.35,a*.01);g.strokeStyle='#d9a52a';g.beginPath();g.moveTo(...P(r1,a1+gap/2));g.lineTo(...P(r2,a1+gap/2));g.stroke()}
+   g.lineWidth=Math.max(.5,a*.008);g.strokeStyle='rgba(60,30,0,.9)';g.beginPath();g.arc(0,0,r1,0,TAU);g.stroke();g.beginPath();g.arc(0,0,r2,0,TAU);g.stroke();
+ }
+ /* round brilliant, seen from above */
+ function brilliant(g,a,x,y,R,col){const [D,M,L]=col||[P_DARK,P_MID,P_LIGHT],n=8,G=[],T=[],Mi=[];
+   for(let i=0;i<n;i++){const t=i/n*TAU+Math.PI/8,t2=t+TAU/n/2;G.push([x+Math.cos(t)*R,y+Math.sin(t)*R]);T.push([x+Math.cos(t)*R*.56,y+Math.sin(t)*R*.56]);Mi.push([x+Math.cos(t2)*R*1.0,y+Math.sin(t2)*R*1.0])}
+   const tri=(p,k)=>{const cx=(p[0][0]+p[1][0]+p[2][0])/3-x,cy=(p[0][1]+p[1][1]+p[2][1])/3-y,l=Math.hypot(cx,cy)||1,s=shadeOf(cx/l,cy/l,k);
+     g.beginPath();g.moveTo(...p[0]);g.lineTo(...p[1]);g.lineTo(...p[2]);g.closePath();g.fillStyle=s>.5?mix(M,L,(s-.5)*2):mix(D,M,s*2);g.fill()};
+   for(let i=0;i<n;i++){const j=(i+1)%n;tri([T[i],G[i],Mi[i]],.12);tri([T[i],Mi[i],T[j]],-.18);tri([T[j],Mi[i],G[(i+1)%n]],.02)}
+   /* girdle circle around the octagon */
+   const tg=g.createLinearGradient(x+LX*R*.6,y+LY*R*.6,x-LX*R*.6,y-LY*R*.6);tg.addColorStop(0,mix(M,L,.75));tg.addColorStop(.55,mix(D,M,.85));tg.addColorStop(1,mix(D,M,.35));
+   g.beginPath();T.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=tg;g.fill();
+   g.lineWidth=Math.max(.3,R*.025);g.strokeStyle='rgba(255,240,255,.28)';g.stroke();
+   g.beginPath();for(let i=0;i<n;i++){g.moveTo(...T[i]);g.lineTo(...G[i])}g.stroke();
+   /* specular */
+   const sx=x+LX*R*.32,sy=y+LY*R*.32,sg=g.createRadialGradient(sx,sy,0,sx,sy,R*.38);sg.addColorStop(0,'rgba(255,255,255,.95)');sg.addColorStop(1,'rgba(255,255,255,0)');
+   g.fillStyle=sg;g.beginPath();g.arc(sx,sy,R*.38,0,TAU);g.fill()}
+ /* gold bezel cup with prongs around a stone */
+ function bezel(g,a,x,y,R,prongs){
+   g.save();g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=R*.5;g.shadowOffsetY=R*.18;
+   const rg=g.createRadialGradient(x+LX*R*.5,y+LY*R*.5,R*.2,x,y,R*1.25);rg.addColorStop(0,'#fff4c2');rg.addColorStop(.45,'#f0b92e');rg.addColorStop(.8,'#9a6200');rg.addColorStop(1,'#5a3400');
+   g.fillStyle=rg;g.beginPath();g.arc(x,y,R*1.22,0,TAU);g.fill();g.restore();
+   g.lineWidth=Math.max(.4,R*.06);g.strokeStyle='rgba(70,35,0,.9)';g.beginPath();g.arc(x,y,R*1.22,0,TAU);g.stroke();
+   g.strokeStyle='rgba(255,245,200,.7)';g.lineWidth=Math.max(.3,R*.04);g.beginPath();g.arc(x,y,R*1.12,Math.PI*1.05,Math.PI*1.7);g.stroke();
+   for(let i=0;i<prongs;i++){const t=i/prongs*TAU+Math.PI/prongs,px=x+Math.cos(t)*R*1.02,py=y+Math.sin(t)*R*1.02,pr=R*.17,
+     pg=g.createRadialGradient(px-pr*.4,py-pr*.4,0,px,py,pr);pg.addColorStop(0,'#fffbe0');pg.addColorStop(.5,'#e8b22a');pg.addColorStop(1,'#6e4200');
+     g.fillStyle=pg;g.beginPath();g.arc(px,py,pr,0,TAU);g.fill()}}
+ /* five-point crown sitting on top of the ring */
+ function crown(g,a,cs){g.save();g.translate(0,-a*1.215);g.scale(cs,cs);g.translate(0,a*1.215);const w=a*.74,base=-a*1.215,bH=a*.11,top=-a*1.455,hw=w/2;
+   /* point tips (x,y) from left to right; the middle is tallest */
+   const tips=[[-hw*1.02,top+a*.07],[-hw*.52,top+a*.025],[0,top-a*.005],[hw*.52,top+a*.025],[hw*1.02,top+a*.07]],
+         vals=[[-hw*.76,base-a*.07],[-hw*.26,base-a*.085],[hw*.26,base-a*.085],[hw*.76,base-a*.07]];
+   const body=()=>{g.beginPath();g.moveTo(-hw*.9,base+bH*.2);g.lineTo(...tips[0]);
+     for(let i=0;i<4;i++){const v=vals[i],nt=tips[i+1];g.quadraticCurveTo(v[0]-(i<2?-1:1)*a*.0,v[1]+a*.03,v[0],v[1]);g.quadraticCurveTo(v[0],v[1]+a*.0,nt[0],nt[1])}
+     g.lineTo(hw*.9,base+bH*.2);g.closePath()};
+   g.save();g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=a*.06;g.shadowOffsetY=a*.025;body();
+   const cg=g.createLinearGradient(0,top,0,base+bH);cg.addColorStop(0,'#fff7d1');cg.addColorStop(.3,'#ffd54a');cg.addColorStop(.65,'#d18f0a');cg.addColorStop(1,'#7a4500');
+   g.fillStyle=cg;g.fill();g.restore();
+   const sg=g.createLinearGradient(-hw,0,hw,0);sg.addColorStop(0,'rgba(255,255,235,.45)');sg.addColorStop(.4,'rgba(255,255,255,0)');sg.addColorStop(.75,'rgba(0,0,0,0)');sg.addColorStop(1,'rgba(70,30,0,.45)');
+   body();g.fillStyle=sg;g.fill();g.lineWidth=Math.max(.5,a*.011);g.strokeStyle='#5a3300';g.lineJoin='round';g.stroke();
+   /* inner arch lines for depth */
+   g.lineWidth=Math.max(.4,a*.008);g.strokeStyle='rgba(255,248,210,.55)';
+   for(let i=0;i<5;i++){const [x,y]=tips[i];g.beginPath();g.moveTo(x*.92,y+a*.04);g.lineTo(x*.9,base-a*.005);g.stroke()}
+   /* band */
+   const band=()=>{g.beginPath();g.moveTo(-hw*.98,base-a*.01);g.quadraticCurveTo(0,base+a*.035,hw*.98,base-a*.01);g.lineTo(hw*.94,base+bH);g.quadraticCurveTo(0,base+bH+a*.04,-hw*.94,base+bH);g.closePath()};
+   band();const bg=g.createLinearGradient(0,base,0,base+bH);bg.addColorStop(0,'#fff0a8');bg.addColorStop(.45,'#e5a51c');bg.addColorStop(1,'#7e4800');g.fillStyle=bg;g.fill();g.stroke();
+   g.save();band();g.clip();g.fillStyle='rgba(255,255,240,.5)';g.fillRect(-hw,base+a*.005,w,a*.012);g.restore();
+   /* pearls on the tips */
+   tips.forEach(([x,y],i)=>{const r=a*(i===2?.045:.036),pg=g.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);
+     pg.addColorStop(0,'#ffffff');pg.addColorStop(.5,'#f1dcff');pg.addColorStop(1,'#8d5cc7');g.fillStyle=pg;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
+     g.lineWidth=Math.max(.3,a*.005);g.strokeStyle='rgba(60,25,80,.7)';g.stroke()});
+   /* jewels: big brilliant in the middle of the band, two small ones beside it */
+   const by=base+bH*.55;
+   [-1,1].forEach(d=>{const x=d*hw*.55,r=a*.03,rg=g.createRadialGradient(x-r*.3,by-r*.35,0,x,by,r);rg.addColorStop(0,'#f6e8ff');rg.addColorStop(.45,'#9b55ff');rg.addColorStop(1,'#3a0f73');
+     g.fillStyle=rg;g.beginPath();g.arc(x,by,r,0,TAU);g.fill();g.lineWidth=Math.max(.3,a*.006);g.strokeStyle='#5a3300';g.stroke()});
+   bezel(g,a,0,by-a*.005,a*.058,4);brilliant(g,a,0,by-a*.005,a*.058);
+   g.restore();const m=([x,y])=>[x*cs,-a*1.215+(y+a*1.215)*cs];
+   return [m([0,by]),m(tips[2]),m(tips[0]),m(tips[4])]}
+ /* gold laurel branches sweeping up from the bottom stone */
+ function laurel(g,a){const r=a*1.36;
+   [-1,1].forEach(d=>{const t0=Math.PI/2-d*.2,t1=Math.PI/2-d*1.02,N=7;
+     g.lineWidth=a*.016;g.strokeStyle='#b07a10';g.beginPath();g.arc(0,0,r,Math.min(t0,t1),Math.max(t0,t1));g.stroke();
+     for(let i=0;i<N;i++){const t=t0+(t1-t0)*(i+.5)/N,sz=a*(.11-.04*i/N);
+       for(const side of [-1,1]){const px=Math.cos(t)*r,py=Math.sin(t)*r,dir=t+(t1>t0?1:-1)*Math.PI/2,ang=dir+side*.55*(t1>t0?1:-1);
+         g.save();g.translate(px,py);g.rotate(ang);
+         g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(sz*.5,-sz*.42,sz*1.25,0);g.quadraticCurveTo(sz*.5,sz*.42,0,0);
+         const lg=g.createLinearGradient(0,-sz*.4,0,sz*.4);lg.addColorStop(0,'#fff0a8');lg.addColorStop(.5,'#e3a823');lg.addColorStop(1,'#8a5600');
+         g.fillStyle=lg;g.fill();g.lineWidth=Math.max(.3,a*.005);g.strokeStyle='rgba(80,45,0,.8)';g.stroke();
+         g.beginPath();g.moveTo(sz*.08,0);g.lineTo(sz*1.05,0);g.strokeStyle='rgba(110,60,0,.55)';g.stroke();g.restore()}}})}
+
+ function draw(g,a){const big=a>=28,r0=a*.995,r1=a*(big?1.05:1.04),r2=a*(big?1.155:1.2),r3=a*(big?1.27:1.3),sp=[];
+   /* aura */
+   const au=g.createRadialGradient(0,0,a*1.05,0,0,a*K);au.addColorStop(0,'rgba(150,70,255,.55)');au.addColorStop(.45,'rgba(150,70,255,.18)');au.addColorStop(1,'rgba(150,70,255,0)');
+   g.fillStyle=au;annulus(g,a,a*K);g.fill();
+   if(big)laurel(g,a);
+   /* ring shadow */
+   g.save();g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=a*.08;g.shadowOffsetY=a*.035;annulus(g,r0,r3);g.fillStyle='#2a1600';g.fill();g.restore();
+   goldBand(g,a,r0,r1,-2.2);
+   if(big)beads(g,a,(r0+r1)/2,(r1-r0)*.42);
+   channel(g,a,r1,r2,big?32:12,big?0:.2);
+   goldBand(g,a,r2,r3,-1.9);
+   /* bottom stone */
+   const bx=0,by=a*(big?1.2:1.22),bR=a*(big?.17:.2);bezel(g,a,bx,by,bR,6);brilliant(g,a,bx,by,bR);sp.push([bx+LX*bR*.3,by+LY*bR*.3,1]);
+   crown(g,a,big?1.25:1.52).forEach((p,i)=>sp.push([p[0],p[1],i?.55:.8]));
+   /* stones near the light catch twinkles */
+   [-2.3,-1.95,-2.75,2.6].forEach(t=>sp.push([Math.cos(t)*(r1+r2)/2,Math.sin(t)*(r1+r2)/2,.8]));
+   return sp}
+
+ const sprites={};
+ function sprite(a,dpr){const k=a+'@'+dpr;if(sprites[k])return sprites[k];
+   const S=a*K*2,c=document.createElement('canvas');c.width=c.height=Math.ceil(S*dpr);const g=c.getContext('2d');
+   g.scale(dpr,dpr);g.translate(S/2,S/2);const sp=draw(g,a);return sprites[k]={c,sp}}
+
+ function star(g,x,y,r,al){if(al<=0)return;g.save();g.globalAlpha=al;g.globalCompositeOperation='lighter';
+   const rg=g.createRadialGradient(x,y,0,x,y,r*.9);rg.addColorStop(0,'rgba(255,255,255,.9)');rg.addColorStop(.3,'rgba(230,200,255,.35)');rg.addColorStop(1,'rgba(200,150,255,0)');
+   g.fillStyle=rg;g.beginPath();g.arc(x,y,r*.9,0,TAU);g.fill();
+   g.fillStyle='#fff';g.beginPath();const q=r*.11;g.moveTo(x,y-r);g.quadraticCurveTo(x+q,y-q,x+r,y);g.quadraticCurveTo(x+q,y+q,x,y+r);g.quadraticCurveTo(x-q,y+q,x-r,y);g.quadraticCurveTo(x-q,y-q,x,y-r);g.fill();g.restore()}
+
+ /* one animation frame: sprite + light sweep around the ring + twinkles */
+ function frame(g,a,dpr,t){const {c,sp}=sprite(a,dpr),S=a*K*2;
+   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,g.canvas.width,g.canvas.height);g.drawImage(c,0,0);
+   g.setTransform(dpr,0,0,dpr,S/2*dpr,S/2*dpr);
+   const P=5.2,u=(t%P)/P;
+   if(u<.42&&g.createConicGradient){const ph=-2.2+u/.42*TAU;g.save();annulus(g,a*.995,a*1.3);g.clip();g.globalCompositeOperation='lighter';
+     const cg=g.createConicGradient(ph,0,0);cg.addColorStop(0,'rgba(255,255,255,0)');cg.addColorStop(.035,'rgba(255,250,235,.55)');cg.addColorStop(.07,'rgba(255,255,255,0)');cg.addColorStop(1,'rgba(255,255,255,0)');
+     g.fillStyle=cg;g.fillRect(-a*K,-a*K,S,S);g.restore()}
+   sp.forEach(([x,y,m],i)=>{const per=2.6+i*.37,v=((t+i*1.13)%per)/per,al=v<.3?Math.sin(v/.3*Math.PI):0;star(g,x,y,a*.16*m*(.6+.4*al),al)})}
+
+ function attach(el,a){const cv=document.createElement('canvas');cv.className='vf-cv';cv.setAttribute('aria-hidden','true');el.classList.add('vf');el.appendChild(cv);
+   let vis=false,raf=0,dpr=1,t0=performance.now();
+   const fit=()=>{a=a||el.getBoundingClientRect().width/2;dpr=Math.min(3,Math.max(2,devicePixelRatio||1));const S=a*K*2;
+     cv.style.width=cv.style.height=S+'px';cv.style.margin=-(S/2)+'px 0 0 '+-(S/2)+'px';cv.width=cv.height=Math.ceil(S*dpr)};
+   const g=cv.getContext('2d');fit();
+   const loop=now=>{raf=0;if(!vis||document.hidden)return;frame(g,a,dpr,(now-t0)/1000);raf=requestAnimationFrame(loop)};
+   const kick=()=>{if(!raf&&vis&&!document.hidden)raf=requestAnimationFrame(loop)};
+   new IntersectionObserver(es=>{vis=es[es.length-1].isIntersecting;kick()}).observe(cv);
+   document.addEventListener('visibilitychange',kick);
+   frame(g,a,dpr,0);return cv}
+ return {attach,frame,sprite,K}})();
+/* who wears the frame: VIP users (the VIP state is backend work); until it is wired the admin sees it as a preview */
+{const uid=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id;
+ if(uid===MAINTENANCE_ADMIN_ID)VipFrame.attach($('.top .ava'),15)}
 /* ---------- Daily Lock (Canvas 2D). UI only — the backend checks the code and pays the reward ----------
    Icon: animated 🔐 (anim/icons/lock.tgs) — rests on its first frame, plays once (opens and closes) on every Unlock press.
    Dials: 3 steel cylinders with knurled (zigzag) rims, digits 0–9 around each. Drag a dial up/down (it follows the finger,
