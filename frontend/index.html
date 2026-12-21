@@ -487,6 +487,7 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .vp-ch .vp-up .goldCoin{box-shadow:0 0 0 1.5px rgba(120,70,0,.45)}
 @media (prefers-reduced-motion:reduce){.vp-ch::after,.vp-ch>.vp-cr,.vp-ch>.vp-tw,.vp-ch .vp-chest{animation:none}}
 .vp-chest{flex:none}
+.vp-ch canvas.vp-chest{width:74px;height:66px;margin:-9.5px -10px;filter:none}
 .vp-tx{flex:1;min-width:0}.vp-tx b{display:block;font:800 15px var(--font)}.vp-tx span{color:var(--hint);font:600 11.5px var(--font)}
 .vp-up{display:flex;flex-direction:column;align-items:flex-end}.vp-up>span:first-child{color:var(--hint);font:600 10.5px var(--font)}
 .vp-stk{border-radius:18px;background:#1f2935;padding:10px 13px 11px}
@@ -940,7 +941,7 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
         <div class="vp-pass"><i class="vp-sh"></i><div class="vp-r"><span class="vp-lb"><svg viewBox="0 0 24 24" class="vp-f"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>VIP PASS</span><span class="vp-mo">MONTHLY</span></div><div class="vp-pr"><b>$3</b><span>/ month</span><span class="vp-fee">Withdraw fee 2%</span></div><div class="vp-pk"><span>7 New daily tasks</span><i></i><span>Daily chest</span><i></i><span>Streak rewards</span></div></div>
         <div class="vp-h">Today's VIP tasks<span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>7,700</span></div>
         <div class="vp-lst" id="vipTasks"><div class="vp-it" style="--c:#5ec4f3"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span><span class="vp-nm">VIP check-in</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>+450</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#a98bff"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.3" r=".9" fill="currentColor"/><circle cx="17.6" cy="13.7" r=".9" fill="currentColor"/></svg></span><span class="vp-nm">Play 3 games</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>+800</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#ffd75e"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></svg></span><span class="vp-nm">Collect mining 3 times</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>+600</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#ff8a3d"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><path d="M12 21.5c-4.2 0-6.8-2.8-6.8-6.5 0-3.9 3.1-5.9 3.8-9.8 2.7 1.7 3.6 3.9 3.7 5.9 1-.8 1.7-2.1 1.8-3.5 2.3 1.9 4.3 4.5 4.3 7.5 0 3.6-2.6 6.4-6.8 6.4z"/></svg></span><span class="vp-nm">Claim the daily streak today</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>+450</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#a3e635"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><span class="vp-nm">Watch 5 ads</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>+1,800</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#ff5fa2"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M8.5 8.6v4.8l3.6-2.4zM12.6 8.6v4.8l3.6-2.4z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><span class="vp-nm">Watch 10 ads</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>+2,700</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#3ddc96"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><path d="M4 6.5l1.6 1.6L8.5 5M4 12.5l1.6 1.6 2.9-3.1M4 18.5l1.6 1.6 2.9-3.1M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/></svg></span><span class="vp-nm">Finish 5 Check-in tasks</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>+900</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div></div>
-        <div class="vp-ch"><i class="vp-cr" aria-hidden="true"></i><i class="vp-tw" style="left:14px;top:12px"></i><i class="vp-tw" style="left:60px;top:15px;--d:1.1s;--z:.75"></i><i class="vp-tw" style="left:56px;bottom:10px;--d:2.2s;--z:.6"></i><svg class="vp-chest" viewBox="0 0 64 56" width="54" aria-hidden="true"><defs><linearGradient id="vp-cw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9772c"/><stop offset="1" stop-color="#7c3f12"/></linearGradient><linearGradient id="vp-cl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e59a48"/><stop offset="1" stop-color="#a8581d"/></linearGradient><linearGradient id="vp-cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".5" stop-color="#f5c21b"/><stop offset="1" stop-color="#c88a00"/></linearGradient></defs><ellipse cx="32" cy="52" rx="24" ry="3.5" fill="rgba(0,0,0,.35)"/><rect x="7" y="24" width="50" height="26" rx="4" fill="url(#vp-cw)"/><path d="M7 25c0-11 7-17 17-17h16c10 0 17 6 17 17z" fill="url(#vp-cl)"/><path d="M12 21c1-6 6-9.5 12-9.5h16" stroke="#ffd59a" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/><rect x="7" y="23" width="50" height="5" fill="url(#vp-cg)"/><rect x="28" y="8" width="8" height="42" fill="url(#vp-cg)"/><rect x="26" y="25" width="12" height="12" rx="3" fill="url(#vp-cg)" stroke="#7a4d00" stroke-width="1.4"/><circle cx="32" cy="30" r="1.8" fill="#5a3600"/><path d="M32 31v3" stroke="#5a3600" stroke-width="1.6" stroke-linecap="round"/><path d="M50 6l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="#fff3c4"/></svg><div class="vp-tx"><b>Daily chest</b><span>Finish all tasks to open</span></div><div class="vp-up"><span>up to</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>1,200</span></div></div>
+        <div class="vp-ch"><i class="vp-cr" aria-hidden="true"></i><i class="vp-tw" style="left:14px;top:12px"></i><i class="vp-tw" style="left:60px;top:15px;--d:1.1s;--z:.75"></i><i class="vp-tw" style="left:56px;bottom:10px;--d:2.2s;--z:.6"></i><canvas class="vp-chest" id="vpChest" aria-hidden="true"></canvas><div class="vp-tx"><b>Daily chest</b><span>Finish all tasks to open</span></div><div class="vp-up"><span>up to</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>1,200</span></div></div>
         <div class="vp-stk"><div class="vp-st"><svg viewBox="0 0 24 24" class="vp-f"><path d="M12 21.5c-4.2 0-6.8-2.8-6.8-6.5 0-3.9 3.1-5.9 3.8-9.8 2.7 1.7 3.6 3.9 3.7 5.9 1-.8 1.7-2.1 1.8-3.5 2.3 1.9 4.3 4.5 4.3 7.5 0 3.6-2.6 6.4-6.8 6.4z"/></svg>Monthly streak</div><div class="vp-trk"><i></i><div class="vp-m"><span class="vp-dt">Day 7</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>10,000</span></div><div class="vp-m"><span class="vp-dt">Day 14</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>15,000</span></div><div class="vp-m"><span class="vp-dt">Day 30</span><span class="vp-rw"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span>28,000</span></div></div></div>
         <button class="vp-btn" id="vipBuy" type="button"><svg viewBox="0 0 24 24" class="vp-f"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>Unlock VIP · $3 / month</button>
         <div class="vp-fr"><div class="vp-fw" id="vipFrame"><span class="vp-av"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="12.4" r="5.6" fill="url(#avg)"/><path d="M5.5 30c.6-6.6 5-10.4 10.5-10.4S25.9 23.4 26.5 30z" fill="url(#avg)"/></svg></span></div><div class="vp-tx"><b>Exclusive VIP frame</b><span>Your profile photo gets this royal frame while VIP is active</span></div></div>
@@ -1601,6 +1602,162 @@ const VipFrame=(()=>{
  if(uid===MAINTENANCE_ADMIN_ID)VipFrame.attach($('.top .ava'),15)}
 /* VIP page: preview of the frame under the Unlock button */
 VipFrame.attach($('#vipFrame'),35);
+/* ---------- VIP daily chest: sapphire + platinum royal chest, lid ajar with light leaking out, Canvas 2D ----------
+   VipChest.attach(canvas): draws into a 74×66 css canvas that sits on the old 54×47 icon box via negative margins
+   (nothing moves). The chest itself is drawn once into a sprite; rays, seam light, rising sparks, a metal sweep and
+   twinkles animate on top, only while it is on screen and the bot is visible. Units: the chest lives in a 64×56 box. */
+const VipChest=(()=>{
+ const TAU=Math.PI*2,W=74,H=66,U=54/64,OX=10,OY=9.5,LX=-.6,LY=-.8;
+ const hash=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+ const rr=(g,x,y,w,h,r)=>{g.moveTo(x+r,y);g.lineTo(x+w-r,y);g.arcTo(x+w,y,x+w,y+r,r);g.lineTo(x+w,y+h-r);g.arcTo(x+w,y+h,x+w-r,y+h,r);
+   g.lineTo(x+r,y+h);g.arcTo(x,y+h,x,y+h-r,r);g.lineTo(x,y+r);g.arcTo(x,y,x+r,y,r);g.closePath()};
+ const lin=(g,x0,y0,x1,y1,st)=>{const l=g.createLinearGradient(x0,y0,x1,y1);st.forEach(([o,c])=>l.addColorStop(o,c));return l};
+ const PLAT=[[0,'#ffffff'],[.16,'#dcecfa'],[.4,'#86a5c3'],[.55,'#5b7895'],[.72,'#d3e6f6'],[1,'#8aa9c6']];
+ const EDGE='rgba(6,22,46,.9)';
+ const lidPath=g=>{g.beginPath();g.moveTo(8,25);g.lineTo(8,20.5);g.bezierCurveTo(8,12.4,14,9,22,9);g.lineTo(42,9);g.bezierCurveTo(50,9,56,12.4,56,20.5);g.lineTo(56,25);g.closePath()};
+ const lidArc=g=>{g.beginPath();g.moveTo(8,21.5);g.lineTo(8,20.5);g.bezierCurveTo(8,12.4,14,9,22,9);g.lineTo(42,9);g.bezierCurveTo(50,9,56,12.4,56,20.5);g.lineTo(56,21.5)};
+ const bodyPath=g=>{g.beginPath();rr(g,8,27.5,48,22.5,3)};
+
+ /* a platinum part: fill path with a banded metal gradient along (x0,y0)->(x1,y1), dark edge, light top lip */
+ function plat(g,path,x0,y0,x1,y1){path(g);g.fillStyle=lin(g,x0,y0,x1,y1,PLAT);g.fill();g.lineWidth=.55;g.strokeStyle=EDGE;g.stroke()}
+ const band=(x,y,w,h,r)=>g=>{g.beginPath();rr(g,x,y,w,h,r)};
+ function lip(g,x0,y,x1){g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.lineWidth=.45;g.strokeStyle='rgba(255,255,255,.85)';g.stroke()}
+ function rivet(g,x,y,r){const rg=g.createRadialGradient(x-r*.35,y-r*.4,r*.05,x,y,r);rg.addColorStop(0,'#ffffff');rg.addColorStop(.45,'#b9d1e6');rg.addColorStop(1,'#34506e');
+   g.fillStyle=rg;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()}
+ /* sapphire enamel with a fine engraved diamond lattice and cylinder shading */
+ function enamel(g,path,y0,y1,st){path(g);g.fillStyle=lin(g,0,y0,0,y1,st);g.fill();
+   g.save();path(g);g.clip();
+   g.lineWidth=.32;g.strokeStyle='rgba(170,222,255,.13)';g.beginPath();
+   for(let k=-60;k<80;k+=4.6){g.moveTo(k,y0-2);g.lineTo(k+(y1-y0)+4,y1+2);g.moveTo(k,y1+2);g.lineTo(k+(y1-y0)+4,y0-2)}g.stroke();
+   g.fillStyle=lin(g,8,0,56,0,[[0,'rgba(0,8,26,.62)'],[.17,'rgba(0,8,26,0)'],[.42,'rgba(190,230,255,.1)'],[.6,'rgba(0,0,0,0)'],[.84,'rgba(0,8,26,0)'],[1,'rgba(0,8,26,.66)']]);
+   g.fillRect(0,y0-2,64,y1-y0+4);g.restore()}
+ /* brilliant-cut ice diamond: octagon crown facets around a table, lit from the top-left */
+ function gem(g,cx,cy,r){const n=8,ro=r,rt=r*.52,P=(R,a)=>[cx+Math.cos(a)*R,cy+Math.sin(a)*R],off=-Math.PI/2+Math.PI/n;
+   const ramp=s=>{const C=[[8,46,110],[40,150,235],[150,225,255],[255,255,255]],t=Math.max(0,Math.min(.999,s))*3,i=Math.floor(t),f=t-i;
+     return `rgb(${C[i].map((v,k)=>Math.round(v+(C[i+1][k]-v)*f)).join(',')})`};
+   for(let i=0;i<n;i++){const a0=off+i/n*TAU,a1=off+(i+1)/n*TAU,am=(a0+a1)/2,nx=Math.cos(am),ny=Math.sin(am);
+     /* each crown facet split in two (star + upper girdle) for more sparkle */
+     const o0=P(ro,a0),o1=P(ro,a1),t0=P(rt,a0),t1=P(rt,a1),m=P(ro*.98,am),k=(nx*LX+ny*LY);
+     g.beginPath();g.moveTo(...o0);g.lineTo(...m);g.lineTo(...t1);g.lineTo(...t0);g.closePath();g.fillStyle=ramp(.5+k*.45+hash(i)*.12);g.fill();
+     g.beginPath();g.moveTo(...m);g.lineTo(...o1);g.lineTo(...t1);g.closePath();g.fillStyle=ramp(.38+k*.5-hash(i+9)*.1);g.fill()}
+   g.beginPath();for(let i=0;i<n;i++)g.lineTo(...P(rt,off+i/n*TAU));g.closePath();
+   const tg=g.createLinearGradient(cx-rt,cy-rt,cx+rt,cy+rt);tg.addColorStop(0,'#f2fdff');tg.addColorStop(.5,'#7fd0ff');tg.addColorStop(1,'#2a86da');g.fillStyle=tg;g.fill();
+   g.lineWidth=.22;g.strokeStyle='rgba(255,255,255,.55)';g.stroke();
+   g.beginPath();for(let i=0;i<n;i++)g.lineTo(...P(ro,off+i/n*TAU));g.closePath();g.lineWidth=.3;g.strokeStyle='rgba(4,30,70,.8)';g.stroke();
+   g.beginPath();g.moveTo(cx-rt*.7,cy-rt*.15);g.lineTo(cx-rt*.15,cy-rt*.7);g.lineWidth=.45;g.strokeStyle='rgba(255,255,255,.9)';g.lineCap='round';g.stroke()}
+
+ function crown(g,cx,cy){ /* platinum crown emblem on the lid */
+   const p=g=>{g.beginPath();g.moveTo(cx-5.6,cy+3.2);g.lineTo(cx-6.2,cy-2.6);g.lineTo(cx-3,cy+.2);g.lineTo(cx,cy-4.2);g.lineTo(cx+3,cy+.2);g.lineTo(cx+6.2,cy-2.6);g.lineTo(cx+5.6,cy+3.2);g.closePath()};
+   g.save();g.shadowColor='rgba(0,10,30,.6)';g.shadowBlur=1.2;g.shadowOffsetY=.5;p(g);g.fillStyle='#000';g.fill();g.restore();
+   plat(g,p,0,cy-4.5,0,cy+3.4);
+   plat(g,band(cx-6,cy+2.1,12,1.9,.6),0,cy+2.1,0,cy+4);lip(g,cx-5.6,cy+2.35,cx+5.6);
+   [[cx-6.2,cy-2.6],[cx+6.2,cy-2.6]].forEach(([x,y])=>rivet(g,x,y,.75));
+   gem(g,cx,cy-4.2,1.05);gem(g,cx,cy+.1,1.25)}
+
+ function chest(g){
+   /* ground shadow */
+   const sh=g.createRadialGradient(32,51.5,0,32,51.5,27);sh.addColorStop(0,'rgba(0,6,18,.55)');sh.addColorStop(1,'rgba(0,6,18,0)');
+   g.save();g.translate(0,51.5);g.scale(1,.16);g.translate(0,-51.5);g.fillStyle=sh;g.beginPath();g.arc(32,51.5,27,0,TAU);g.fill();g.restore();
+   /* body */
+   enamel(g,bodyPath,27.5,50,[[0,'#2c84d8'],[.35,'#13579f'],[1,'#051c3c']]);
+   /* inner glow where the light spills onto the body front */
+   g.save();bodyPath(g);g.clip();const ig=g.createLinearGradient(0,27.5,0,36);ig.addColorStop(0,'rgba(140,215,255,.45)');ig.addColorStop(1,'rgba(140,215,255,0)');g.fillStyle=ig;g.fillRect(8,27.5,48,9);g.restore();
+   /* side pillars */
+   plat(g,band(8,27.5,3.8,22.5,1.2),8,0,11.8,0);plat(g,band(52.2,27.5,3.8,22.5,1.2),52.2,0,56,0);
+   /* rims */
+   plat(g,band(7.4,27.3,49.2,3.3,1.1),0,27.3,0,30.6);lip(g,8.4,27.75,55.6);
+   plat(g,band(6.6,46.4,50.8,4.4,1.6),0,46.4,0,50.8);lip(g,7.8,46.85,56.2);
+   /* lock plate (shield) */
+   const sp=g=>{g.beginPath();g.moveTo(25.2,29.2);g.lineTo(38.8,29.2);g.lineTo(38.8,37.8);g.quadraticCurveTo(38.8,42.6,32,45.3);g.quadraticCurveTo(25.2,42.6,25.2,37.8);g.closePath()};
+   g.save();g.shadowColor='rgba(0,10,30,.7)';g.shadowBlur=1.6;g.shadowOffsetY=.6;sp(g);g.fillStyle='#000';g.fill();g.restore();
+   plat(g,sp,25.2,29.2,38.8,45.3);
+   g.save();g.translate(32,36.6);g.scale(.8,.8);g.translate(-32,-36.6);sp(g);g.restore();g.lineWidth=.35;g.strokeStyle='rgba(30,60,95,.55)';g.stroke();
+   /* gem bezel + gem */
+   const bz=g.createRadialGradient(31,34,0,32,35.2,5.4);bz.addColorStop(0,'#ffffff');bz.addColorStop(.6,'#9fbbd6');bz.addColorStop(1,'#3d5b7a');
+   g.fillStyle=bz;g.beginPath();g.arc(32,35.2,5.3,0,TAU);g.fill();g.lineWidth=.4;g.strokeStyle=EDGE;g.stroke();
+   for(let i=0;i<8;i++){const a=i/8*TAU+Math.PI/8;rivet(g,32+Math.cos(a)*5.1,35.2+Math.sin(a)*5.1,.42)}
+   gem(g,32,35.2,4.25);
+   /* keyhole */
+   g.fillStyle='#0e2742';g.beginPath();g.arc(32,41.2,.95,0,TAU);g.fill();g.beginPath();g.moveTo(31.45,41.6);g.lineTo(32.55,41.6);g.lineTo(32.85,43.3);g.lineTo(31.15,43.3);g.closePath();g.fill();
+   /* rivets */
+   [[9.9,34],[9.9,41],[54.1,34],[54.1,41]].forEach(([x,y])=>rivet(g,x,y,.75));
+   [13,20,44,51].forEach(x=>rivet(g,x,48.6,.7));
+   /* lid */
+   enamel(g,lidPath,9,25,[[0,'#56aef3'],[.42,'#1e6bc0'],[1,'#0a3876']]);
+   g.save();lidPath(g);g.clip();
+   plat(g,band(8,8,3.8,18,1.2),8,0,11.8,0);plat(g,band(52.2,8,3.8,18,1.2),52.2,0,56,0);
+   /* specular streak along the dome */
+   g.beginPath();g.moveTo(13,19);g.bezierCurveTo(13.5,14,17,11.6,23,11.4);g.lineTo(40,11.4);g.lineWidth=1.3;g.lineCap='round';
+   g.strokeStyle=lin(g,13,0,42,0,[[0,'rgba(255,255,255,0)'],[.3,'rgba(220,242,255,.5)'],[.7,'rgba(220,242,255,.3)'],[1,'rgba(255,255,255,0)']]);g.stroke();
+   g.restore();
+   /* dome trim */
+   lidArc(g);g.lineJoin='round';g.lineWidth=3.3;g.strokeStyle=EDGE;g.stroke();
+   lidArc(g);g.lineWidth=2.3;g.strokeStyle=lin(g,0,7.5,0,22,[[0,'#ffffff'],[.3,'#a9c4dd'],[.55,'#e4f2ff'],[1,'#7896b4']]);g.stroke();
+   g.beginPath();g.moveTo(9.1,19.5);g.bezierCurveTo(9.3,13,14.5,9.9,22,9.9);g.lineTo(41,9.9);g.lineWidth=.45;g.strokeStyle='rgba(255,255,255,.8)';g.stroke();
+   /* lid band */
+   plat(g,band(7.4,21.9,49.2,3.3,1.1),0,21.9,0,25.2);lip(g,8.4,22.35,55.6);
+   [14.5,21,43,49.5].forEach(x=>rivet(g,x,23.55,.65));
+   crown(g,32,15.6);
+ }
+
+ const sprites={};
+ function sprite(px,dpr){const k=px+'@'+dpr;if(sprites[k])return sprites[k];
+   const c=document.createElement('canvas');c.width=Math.ceil(W*px*dpr);c.height=Math.ceil(H*px*dpr);const g=c.getContext('2d');
+   g.setTransform(dpr*px*U,0,0,dpr*px*U,dpr*px*OX,dpr*px*OY);chest(g);return sprites[k]=c}
+
+ function star(g,x,y,r,al){if(al<=0)return;g.save();g.globalAlpha=al;g.globalCompositeOperation='lighter';
+   const rg=g.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,'rgba(255,255,255,.85)');rg.addColorStop(.35,'rgba(160,220,255,.3)');rg.addColorStop(1,'rgba(120,200,255,0)');
+   g.fillStyle=rg;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
+   g.fillStyle='#fff';const q=r*.1;g.beginPath();g.moveTo(x,y-r);g.quadraticCurveTo(x+q,y-q,x+r,y);g.quadraticCurveTo(x+q,y+q,x,y+r);g.quadraticCurveTo(x-q,y+q,x-r,y);g.quadraticCurveTo(x-q,y-q,x,y-r);g.fill();g.restore()}
+
+ /* one frame. px: css px per canvas css px (1 in the bot, bigger for previews) */
+ function frame(g,dpr,t,px){px=px||1;const c=sprite(px,dpr);
+   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,g.canvas.width,g.canvas.height);
+   const m=dpr*px*U;g.setTransform(m,0,0,m,dpr*px*OX,dpr*px*OY);
+   const pulse=.82+.18*Math.sin(t*2.1)+.05*Math.sin(t*7.3);
+   g.save();g.globalCompositeOperation='lighter';
+   /* halo behind the chest */
+   const hg=g.createRadialGradient(32,25,0,32,25,34);hg.addColorStop(0,`rgba(120,200,255,${.34*pulse})`);hg.addColorStop(.5,`rgba(80,170,255,${.12*pulse})`);hg.addColorStop(1,'rgba(80,170,255,0)');
+   g.fillStyle=hg;g.fillRect(-12,-12,88,80);
+   /* rays fanning out of the seam */
+   const N=13;for(let i=0;i<N;i++){const a=-Math.PI*(.06+.88*i/(N-1))+Math.sin(t*.6+i)*.03,w=.045+hash(i)*.035,L=(30+hash(i+3)*14)*(.85+.15*Math.sin(t*1.7+i*1.9)),
+     al=(.16+.14*hash(i+7))*(.7+.3*Math.sin(t*1.3+i*2.3))*pulse;
+     const rg=g.createRadialGradient(32,26,2,32,26,L);rg.addColorStop(0,`rgba(200,236,255,${al})`);rg.addColorStop(1,'rgba(120,200,255,0)');
+     g.fillStyle=rg;g.beginPath();g.moveTo(32,26);g.arc(32,26,L,a-w,a+w);g.closePath();g.fill()}
+   g.restore();
+   g.setTransform(1,0,0,1,0,0);g.drawImage(c,0,0);g.setTransform(m,0,0,m,dpr*px*OX,dpr*px*OY);
+   g.save();g.globalCompositeOperation='lighter';
+   /* light leaking from the seam between lid and body */
+   g.fillStyle=lin(g,8,0,56,0,[[0,`rgba(110,200,255,${.5*pulse})`],[.5,`rgba(235,250,255,${.95*pulse})`],[1,`rgba(110,200,255,${.5*pulse})`]]);g.fillRect(8.4,25.15,47.2,2.2);
+   g.save();g.translate(32,26.3);g.scale(1,.11);const fl=g.createRadialGradient(0,0,0,0,0,34);fl.addColorStop(0,`rgba(220,245,255,${.75*pulse})`);fl.addColorStop(.45,`rgba(120,200,255,${.35*pulse})`);fl.addColorStop(1,'rgba(120,200,255,0)');
+   g.fillStyle=fl;g.beginPath();g.arc(0,0,34,0,TAU);g.fill();g.restore();
+   /* gem glow */
+   const gg=g.createRadialGradient(32,35.2,0,32,35.2,7);gg.addColorStop(0,`rgba(170,230,255,${.28+.18*Math.sin(t*2.6)})`);gg.addColorStop(1,'rgba(120,200,255,0)');
+   g.fillStyle=gg;g.beginPath();g.arc(32,35.2,7,0,TAU);g.fill();
+   /* sparks rising from the seam */
+   for(let i=0;i<9;i++){const per=2.4+hash(i+20)*1.6,v=((t+hash(i+30)*per)%per)/per,x=12+hash(i+40)*40+Math.sin(v*5+i)*1.6,y=25.6-v*(22+hash(i+50)*10),
+     r=(.35+hash(i+60)*.45)*(1-v*.5),al=Math.sin(v*Math.PI)*.9;
+     const sg=g.createRadialGradient(x,y,0,x,y,r*3);sg.addColorStop(0,`rgba(255,255,255,${al})`);sg.addColorStop(.35,`rgba(150,220,255,${al*.5})`);sg.addColorStop(1,'rgba(120,200,255,0)');
+     g.fillStyle=sg;g.beginPath();g.arc(x,y,r*3,0,TAU);g.fill()}
+   /* metal + enamel sweep */
+   const P=4.6,u=(t%P)/P;if(u<.38){const x=-14+u/.38*92;g.save();lidPath(g);rr(g,6.6,27.3,50.8,23.5,2);g.clip();
+     g.fillStyle=lin(g,x-9,8,x+9,52,[[0,'rgba(255,255,255,0)'],[.45,'rgba(230,246,255,.0)'],[.5,'rgba(235,248,255,.42)'],[.55,'rgba(230,246,255,0)'],[1,'rgba(255,255,255,0)']]);
+     g.fillRect(-10,0,84,56);g.restore()}
+   g.restore();
+   /* twinkles */
+   [[30.3,33.4,3.4],[32,11.4,2.6],[55.2,27.6,2.4],[11,12.4,2.2],[7.4,46.8,2]].forEach(([x,y,r],i)=>{const per=2.8+i*.53,v=((t+i*1.31)%per)/per,al=v<.32?Math.sin(v/.32*Math.PI):0;
+     star(g,x,y,r*(.6+.4*al),al)})}
+
+ function attach(cv){const g=cv.getContext('2d');let vis=false,raf=0,t0=performance.now();
+   const dpr=Math.min(3,Math.max(2,devicePixelRatio||1));cv.width=Math.ceil(W*dpr);cv.height=Math.ceil(H*dpr);
+   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const loop=now=>{raf=0;if(!vis||document.hidden)return;frame(g,dpr,(now-t0)/1000);raf=requestAnimationFrame(loop)};
+   const kick=()=>{if(!still&&!raf&&vis&&!document.hidden)raf=requestAnimationFrame(loop)};
+   new IntersectionObserver(es=>{vis=es[es.length-1].isIntersecting;kick()}).observe(cv);
+   document.addEventListener('visibilitychange',kick);
+   frame(g,dpr,1.3);return cv}
+ return {attach,frame,W,H}})();
+VipChest.attach($('#vpChest'));
 /* ---------- reward toast (UI only): blue capsule · success badge · label · gold chip, drawn with Canvas 2D ----------
    Toast.show(label, '+250') drops it in under the top bar, holds ~2.5 s, then lifts it away. One at a time: a new one
    replaces the one on screen. Long labels are cut with … to fit the screen. */
