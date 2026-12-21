@@ -1058,19 +1058,19 @@ const Mascot={players:{},hold:false,
 window.Mascot=Mascot;
 /* stage centerpiece: animated space effect (anim/mining/effect.tgs, 3 s). It plays once in full when the bot opens
    and each time Earn is opened again from another tab (while mining runs it simply keeps looping).
-   It fades in from nothing and back out, so while mining is stopped it then rests on frame 90 (the full scene);
-   while mining it loops. It is Mascot's 'run' player. */
-{const c=$('#orb .mx'),REST=90;
+   After that it always loops: at full speed while mining, at half speed (IDLE) while mining is stopped,
+   so the stage stays alive but mining still looks different. It is Mascot's 'run' player. */
+{const c=$('#orb .mx'),IDLE=.5;
  if(c.dataset.lottie){const lib=()=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise(r=>addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true}));
   lib().then(L=>L.mount(c,c.dataset.lottie,{loop:true,autoplay:false})).then(async p=>{
     const loaded=new Promise(r=>p.addEventListener('load',r,{once:true}));if(!(await p.isLoaded))await loaded;
     let intro=false; /* the one-off run: mining state changes wait until it ends, except Start, which just keeps it looping */
     p.addEventListener('complete',async()=>{if(!intro)return;intro=false;await p.setLoop(true);
-      if(orb.dataset.s==='run'&&!Mascot.hold)p.play();else p.setFrame(REST)});
-    /* back on the full scene whenever mining stops, never on a faded-out frame */
-    Mascot.players.run={play:()=>{if(intro){intro=false;p.setLoop(true);return}p.play()},
-                        pause:()=>{if(intro)return;p.pause();if(orb.dataset.s==='idle')p.setFrame(REST)}};
-    Mascot.intro=async()=>{if(orb.dataset.s==='run')return;intro=true;await p.setLoop(false);await p.setFrame(0);await p.play()};
+      if(!Mascot.hold){await p.setSpeed(orb.dataset.s==='run'?1:IDLE);p.play()}});
+    /* pause() means either "mining stopped" (keep looping slowly) or Mascot.hold (tab hidden / left Earn: really pause) */
+    Mascot.players.run={play:()=>{p.setSpeed(1);if(intro){intro=false;p.setLoop(true);return}p.play()},
+                        pause:()=>{if(intro)return;if(Mascot.hold){p.pause();return}p.setSpeed(IDLE);p.play()}};
+    Mascot.intro=async()=>{if(orb.dataset.s==='run')return;intro=true;await p.setLoop(false);await p.setSpeed(1);await p.setFrame(0);await p.play()};
     await Mascot.intro();Mascot.set(orb.dataset.s)}).catch(e=>console.warn('[stage]',e))}}
 
 /* ---------- mining: 50 Gold per 10 min cycle, 5 cycles × 10 min, each cycle started by the user ----------
