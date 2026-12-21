@@ -40,6 +40,10 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .ava span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;background:linear-gradient(180deg,#33445a,#243142);border:2px solid var(--bg)}
 .ava svg{width:100%;height:100%;display:block}
 .ava.vf{position:relative;background:none}.ava.vf>span{border-color:transparent}
+.tst{position:absolute;z-index:60;left:4px;right:4px;top:calc(var(--st) + var(--tb) - 12px);pointer-events:none}
+.tst canvas{position:absolute;display:block;opacity:0;transform:translateY(-26px) scale(.9);transition:transform .42s cubic-bezier(.2,1.25,.35,1),opacity .22s}
+.tst canvas.on{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.tst canvas{transform:none;transition:opacity .2s}}
 .vf-cv{position:absolute;left:50%;top:50%;z-index:1;pointer-events:none}
 .pill{display:flex;align-items:center;gap:6px;height:31px;padding:0 12px 0 4px;border-radius:16px;background:#212b38;border:1px solid var(--line)}
 .usdtCoin{display:block;flex:none;width:23px;height:23px;border-radius:50%;background:url(usdt.png) center/contain no-repeat}
@@ -1533,6 +1537,90 @@ const VipFrame=(()=>{
  if(uid===MAINTENANCE_ADMIN_ID)VipFrame.attach($('.top .ava'),15)}
 /* VIP page: preview of the frame under the Unlock button */
 VipFrame.attach($('#vipFrame'),35);
+/* ---------- reward toast (UI only): blue capsule · success badge · label · gold chip, drawn with Canvas 2D ----------
+   Toast.show(label, '+250') drops it in under the top bar, holds ~2.5 s, then lifts it away. One at a time: a new one
+   replaces the one on screen. Long labels are cut with … to fit the screen. */
+const Toast=(()=>{const DPR=Math.min(3,Math.max(2,devicePixelRatio||1)),TAU=Math.PI*2,F='Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+ const rr=(g,x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+ const CROWN=new Path2D('M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z');
+ 
+ 
+ /* 3D gold coin with an embossed crown, seen slightly from above */
+ function coin(g,cx,cy,R){
+   const th=R*.16;
+   g.save();g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=R*.5;g.shadowOffsetY=R*.22;
+   g.fillStyle='#8a5600';g.beginPath();g.arc(cx,cy+th,R,0,TAU);g.fill();g.restore();
+   /* edge with reeding */
+   const eg=g.createLinearGradient(cx-R,0,cx+R,0);eg.addColorStop(0,'#a86a00');eg.addColorStop(.35,'#e9b23a');eg.addColorStop(.6,'#b47800');eg.addColorStop(1,'#7a4a00');
+   g.fillStyle=eg;g.beginPath();g.arc(cx,cy+th,R,0,Math.PI);g.lineTo(cx-R,cy);g.arc(cx,cy,R,Math.PI,0,true);g.closePath();g.fill();
+   g.save();g.beginPath();g.arc(cx,cy+th,R,0,Math.PI);g.lineTo(cx-R,cy);g.arc(cx,cy,R,Math.PI,0,true);g.closePath();g.clip();
+   g.strokeStyle='rgba(90,50,0,.45)';g.lineWidth=.6;for(let a=.08;a<Math.PI;a+=.16){const x=cx+Math.cos(a)*R;g.beginPath();g.moveTo(x,cy+Math.sin(a)*R*.2);g.lineTo(x,cy+th+Math.sin(a)*R);g.stroke()}g.restore();
+   /* face */
+   const fg=g.createRadialGradient(cx-R*.35,cy-R*.4,R*.1,cx,cy,R*1.05);fg.addColorStop(0,'#fff8d6');fg.addColorStop(.35,'#ffd84f');fg.addColorStop(.75,'#eaa812');fg.addColorStop(1,'#b47800');
+   g.fillStyle=fg;g.beginPath();g.arc(cx,cy,R,0,TAU);g.fill();
+   /* rim */
+   g.lineWidth=R*.1;g.strokeStyle='rgba(150,90,0,.55)';g.beginPath();g.arc(cx,cy,R*.8,0,TAU);g.stroke();
+   g.lineWidth=R*.04;g.strokeStyle='rgba(255,246,200,.75)';g.beginPath();g.arc(cx,cy,R*.86,Math.PI*1.05,Math.PI*1.75);g.stroke();
+   /* embossed crown */
+   const s=R*.062;g.save();g.translate(cx-12*s,cy-12.5*s);g.scale(s,s);
+   g.save();g.translate(.7,.9);g.fillStyle='rgba(255,246,205,.8)';g.fill(CROWN);g.restore();
+   g.fillStyle='#8a5a00';g.fill(CROWN);g.restore();
+   /* specular */
+   const sg=g.createRadialGradient(cx-R*.42,cy-R*.48,0,cx-R*.42,cy-R*.48,R*.55);sg.addColorStop(0,'rgba(255,255,255,.85)');sg.addColorStop(1,'rgba(255,255,255,0)');
+   g.fillStyle=sg;g.beginPath();g.arc(cx,cy,R,0,TAU);g.fill();
+ }
+ function sparkle(g,x,y,r,col='#fff',glow='rgba(255,240,190,.9)'){g.save();g.shadowColor=glow;g.shadowBlur=r*1.4;g.fillStyle=col;const q=r*.16;
+   g.beginPath();g.moveTo(x,y-r);g.quadraticCurveTo(x+q,y-q,x+r,y);g.quadraticCurveTo(x+q,y+q,x,y+r);g.quadraticCurveTo(x-q,y+q,x-r,y);g.quadraticCurveTo(x-q,y-q,x,y-r);g.fill();g.restore()}
+ function rays(g,cx,cy,r0,r1,n,rgb,al){g.save();const rg=g.createRadialGradient(cx,cy,r0,cx,cy,r1);rg.addColorStop(0,`rgba(${rgb},${al})`);rg.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=rg;
+   for(let i=0;i<n;i++){const a=i/n*TAU,w=TAU/n*.28;g.beginPath();g.moveTo(cx+Math.cos(a-w*.3)*r0,cy+Math.sin(a-w*.3)*r0);g.lineTo(cx+Math.cos(a-w)*r1,cy+Math.sin(a-w)*r1);g.lineTo(cx+Math.cos(a+w)*r1,cy+Math.sin(a+w)*r1);g.lineTo(cx+Math.cos(a+w*.3)*r0,cy+Math.sin(a+w*.3)*r0);g.fill()}g.restore()}
+ function capsule(label,amount,maxW){
+   const H=46,PAD=14,m=document.createElement('canvas').getContext('2d');
+   m.font=`900 14.5px ${F}`;const aw0=m.measureText(amount).width;m.font=`700 14px ${F}`;
+   /* a long label is cut with … so the capsule never gets wider than maxW */
+   const room=maxW-PAD*2-(6+34+10+12+aw0+36+6);if(m.measureText(label).width>room){while(label.length>1&&m.measureText(label+'…').width>room)label=label.slice(0,-1);label=label.trimEnd()+'…'}
+   const lw=m.measureText(label).width;m.font=`900 14.5px ${F}`;const aw=m.measureText(amount).width;
+   const chipW=aw+36,w=Math.ceil(6+34+10+lw+12+chipW+6),c=document.createElement('canvas'),CW=w+PAD*2,CH=H+PAD*2+6;
+   c.width=CW*DPR;c.height=CH*DPR;c.style.width=CW+'px';c.style.height=CH+'px';const g=c.getContext('2d');g.scale(DPR,DPR);
+   const x=PAD,y=PAD,r=H/2;
+   g.save();g.shadowColor='rgba(20,80,180,.5)';g.shadowBlur=18;g.shadowOffsetY=7;rr(g,x,y,w,H,r);g.fillStyle='#2f7fe0';g.fill();g.restore();
+   g.save();rr(g,x,y,w,H,r);g.clip();
+   const bg=g.createLinearGradient(x,y,x+w,y+H);bg.addColorStop(0,'#2563d1');bg.addColorStop(.55,'#3d9df2');bg.addColorStop(1,'#62c2ff');g.fillStyle=bg;g.fillRect(x,y,w,H);
+   const bx=x+6+17,by=y+H/2;
+   const b1=g.createRadialGradient(bx,by,0,bx,by,52);b1.addColorStop(0,'rgba(255,255,255,.28)');b1.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=b1;g.fillRect(x,y,w,H);
+   rays(g,bx,by,8,48,14,'255,255,255',.15);
+   const CF=[[.34,.2,'#ffd34d',.6],[.46,.86,'#ffffff',.45],[.58,.16,'#ff8fc7',.5],[.66,.84,'#9be7ff',.45]];
+   CF.forEach(([fx,fy,col,al],i)=>{g.save();g.globalAlpha=al;g.translate(x+w*fx,y+H*fy);g.rotate(i*1.1+.4);g.fillStyle=col;rr(g,-2.6,-1.1,5.2,2.2,1);g.fill();g.restore()});
+   const gs=g.createLinearGradient(0,y,0,y+H);gs.addColorStop(0,'rgba(255,255,255,.32)');gs.addColorStop(.46,'rgba(255,255,255,.07)');gs.addColorStop(.5,'rgba(255,255,255,0)');gs.addColorStop(1,'rgba(0,30,90,.2)');g.fillStyle=gs;g.fillRect(x,y,w,H);
+   g.restore();
+   rr(g,x+.5,y+.5,w-1,H-1,r-.5);g.lineWidth=1;g.strokeStyle='rgba(215,238,255,.7)';g.stroke();
+   /* badge */
+   g.save();g.shadowColor='rgba(0,40,120,.45)';g.shadowBlur=8;g.shadowOffsetY=2;const wg=g.createLinearGradient(0,by-17,0,by+17);wg.addColorStop(0,'#fff');wg.addColorStop(1,'#d6eaff');
+   g.fillStyle=wg;g.beginPath();g.arc(bx,by,17,0,TAU);g.fill();g.restore();
+   g.lineWidth=1.8;g.strokeStyle='rgba(61,157,242,.35)';g.beginPath();g.arc(bx,by,13.6,0,TAU);g.stroke();
+   g.strokeStyle='#2563d1';g.lineWidth=3.2;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(bx-6.5,by+.5);g.lineTo(bx-1.8,by+5.2);g.lineTo(bx+7,by-4.6);g.stroke();
+   sparkle(g,bx+15,y+7,3.2,'#fff','rgba(255,255,255,.95)');
+   /* label */
+   g.save();g.shadowColor='rgba(0,40,120,.35)';g.shadowBlur=4;g.shadowOffsetY=1;g.font=`700 14px ${F}`;g.fillStyle='#fff';g.fillText(label,x+6+34+10,by+5);g.restore();
+   /* gold chip */
+   const ph=30,px=x+w-6-chipW,py=by-ph/2;
+   g.save();g.shadowColor='#8a5400';g.shadowOffsetY=2;rr(g,px,py,chipW,ph,ph/2);const pg=g.createLinearGradient(0,py,0,py+ph);pg.addColorStop(0,'#fff0a0');pg.addColorStop(.5,'#f7c531');pg.addColorStop(1,'#e09a00');g.fillStyle=pg;g.fill();g.restore();
+   g.save();g.shadowColor='rgba(255,190,40,.5)';g.shadowBlur=12;rr(g,px,py,chipW,ph,ph/2);g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=1;g.stroke();g.restore();
+   coin(g,px+15,py+ph/2-1,10.5);g.font=`900 14.5px ${F}`;g.fillStyle='#3a2400';g.fillText(amount,px+29,by+5.2);
+   return c}
+ 
+ const box=document.createElement('div');box.className='tst';box.setAttribute('role','status');box.setAttribute('aria-live','polite');$('#phone').appendChild(box);
+ let cur=null,tm=0;
+ const hide=c=>{c.classList.remove('on');setTimeout(()=>c.remove(),420)};
+ function show(label,amount){if(cur){clearTimeout(tm);hide(cur)}
+   const c=capsule(label,amount,box.clientWidth||$('#phone').clientWidth);c.setAttribute('aria-label',label+' '+amount+' Gold');c.style.left='50%';c.style.marginLeft=-parseFloat(c.style.width)/2+'px';box.appendChild(c);cur=c;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.add('on')));
+   try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}
+   tm=setTimeout(()=>{if(cur===c){hide(c);cur=null}},2600)}
+ return {show}})();
+window.Toast=Toast;
+/* Daily streak: Claim shows the reward toast (UI only — the backend pays the reward and advances the day) */
+$('#dsClaim').addEventListener('click',e=>{const t=e.currentTarget.textContent,d=(t.match(/day\s*(\d+)/i)||[])[1],a=(t.match(/\+[\d,]+/)||['+25'])[0];
+ Toast.show('Daily streak'+(d?' · Day '+d:''),a)});
 /* ---------- Daily Lock (Canvas 2D). UI only — the backend checks the code and pays the reward ----------
    Icon: animated 🔐 (anim/icons/lock.tgs) — rests on its first frame, plays once (opens and closes) on every Unlock press.
    Dials: 3 steel cylinders with knurled (zigzag) rims, digits 0–9 around each. Drag a dial up/down (it follows the finger,
