@@ -1084,8 +1084,8 @@ const Mascot={players:{},hold:false,
 window.Mascot=Mascot;
 /* stage centerpiece: animated space effect (anim/mining/effect.tgs, 3 s). It plays once in full when the bot opens
    and each time Earn is opened again from another tab (while mining runs it simply keeps looping).
-   After that it always loops: at full speed while mining, at half speed (IDLE) while mining is stopped,
-   so the stage stays alive but mining still looks different. It is Mascot's 'run' player. */
+   It always loops at half speed (IDLE) while mining is stopped, the one-off run included,
+   and at full speed only while mining, so the stage stays alive but mining still looks different. It is Mascot's 'run' player. */
 {const c=$('#orb .mx'),IDLE=.5;
  if(c.dataset.lottie){const lib=()=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise(r=>addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true}));
   lib().then(L=>L.mount(c,c.dataset.lottie,{loop:true,autoplay:false})).then(async p=>{
@@ -1096,7 +1096,7 @@ window.Mascot=Mascot;
     /* pause() means either "mining stopped" (keep looping slowly) or Mascot.hold (tab hidden / left Earn: really pause) */
     Mascot.players.run={play:()=>{p.setSpeed(1);if(intro){intro=false;p.setLoop(true);return}p.play()},
                         pause:()=>{if(intro)return;if(Mascot.hold){p.pause();return}p.setSpeed(IDLE);p.play()}};
-    Mascot.intro=async()=>{if(orb.dataset.s==='run')return;intro=true;await p.setLoop(false);await p.setSpeed(1);await p.setFrame(0);await p.play()};
+    Mascot.intro=async()=>{if(orb.dataset.s==='run')return;intro=true;await p.setLoop(false);await p.setSpeed(IDLE);await p.setFrame(0);await p.play()};
     await Mascot.intro();Mascot.set(orb.dataset.s)}).catch(e=>console.warn('[stage]',e))}}
 
 /* ---------- mining: 50 Gold per 10 min cycle, 5 cycles × 10 min, each cycle started by the user ----------
