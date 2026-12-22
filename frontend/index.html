@@ -114,10 +114,8 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 @media (max-height:614px){.pf-hero{margin-bottom:8px}.ws-pf.vip .pf-aw{width:80px;height:80px}.pf-av{width:50px;height:50px}.ws-pf:not(.vip) .pf-aw{width:56px;height:56px;margin:10px 0 8px}
  .pf-us{margin-bottom:5px}.pf-ms{margin-top:4px}.pf-c{padding:5px 2px 4px}.pf-c .pf-ic{margin-bottom:3px}.pf-row{min-height:36px;padding:4px 12px}.pf-id{margin-top:6px}}
 .ws-pp .ws-back{display:none}.ws-pp.from-pf .ws-back{display:grid}
-/* Language: slides in from the right as the profile leaves to the left, at the profile's height. Flags: one picture (img/flags.webp),
+/* Language: slides in from the right over the profile, at the profile's height. Flags: one picture (img/flags.webp),
    21 round flags in list order, from circle-flags (MIT License, Copyright (c) HatScripts) */
-.pf-bg{display:none;position:absolute;left:0;right:0;bottom:0;height:var(--lg-h);border-radius:24px 24px 0 0;background:#17202b;border-top:1px solid rgba(255,255,255,.08);box-shadow:0 -12px 40px rgba(0,0,0,.45)}.mv>.pf-bg{display:block}
-.ws-pf .ws-sheet{will-change:transform}.ws.mv .ws-sheet{transition:none;box-shadow:none}
 .ws-lg{overflow:hidden}.ws-lg .ws-dim{background:none}
 .ws-lg .ws-sheet{height:var(--lg-h,auto);transform:translateX(100%);will-change:transform}.ws-lg.on .ws-sheet{transform:none}.ws-lg.dn:not(.on) .ws-sheet{transform:translateY(100%)}
 /* always-visible scroll bar on the right (phones hide their own): shows there are more languages, can be dragged */
@@ -1162,7 +1160,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
     </div></div>
   <!-- Profile sheet (UI only — name, username and ID come from Telegram; the stats, join date and VIP days are sample values
        until the backend serves them). Opens from the avatar in the top bar. -->
-  <div class="ws ws-pf" id="wsPf" hidden><div class="ws-dim" data-ws-close></div><i class="pf-bg"></i>
+  <div class="ws ws-pf" id="wsPf" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="pfName"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="pf-hero"><div class="pf-aw" id="pfAw"><span class="pf-av" id="pfAv"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="12.4" r="5.6" fill="url(#avg)"/><path d="M5.5 30c.6-6.6 5-10.4 10.5-10.4S25.9 23.4 26.5 30z" fill="url(#avg)"/></svg></span></div>
         <b class="pf-nm" id="pfName">Player</b><span class="pf-us" id="pfUser"></span>
@@ -1455,7 +1453,7 @@ document.querySelectorAll('.ck-step').forEach(b=>b.addEventListener('click',()=>
    if(anim)w.querySelector('.ws-p'+n).animate([{transform:`translateX(${n===2?40:-40}px)`,opacity:0},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
    w.querySelectorAll('.ws-stp span')[1].classList.toggle('on',n===2);w.querySelector('[data-ws-n]').textContent=n;w.querySelector('.ws-sheet').scrollTop=0};
  const open=w=>{step(w,1);w.hidden=false;w.offsetHeight;w.classList.add('on')};
- const close=w=>{w.classList.remove('on');document.activeElement?.blur?.();setTimeout(()=>{if(!w.classList.contains('on'))w.hidden=true},w.id==='wsLg'?900:300)};
+ const close=w=>{w.classList.remove('on');document.activeElement?.blur?.();setTimeout(()=>{if(!w.classList.contains('on'))w.hidden=true},300)};
  document.querySelectorAll('.ws').forEach(w=>{w.querySelectorAll('[data-ws-close]').forEach(b=>b.addEventListener('click',()=>close(w)));
    w.querySelector('[data-ws-back]')?.addEventListener('click',()=>step(w,1))});
  /* amount field: digits and one dot, at most 2 decimals */
@@ -2182,17 +2180,9 @@ window.Toast=Toast;window.VipFrame=VipFrame;
   ['tr','Türkçe','Turkish'],['pt-BR','Português','Portuguese'],['es','Español','Spanish'],['fil','Filipino','Filipino'],['bn','বাংলা','Bengali'],['th','ไทย','Thai'],['my','မြန်မာ','Burmese'],['fr','Français','French'],
   ['zh-Hans','中文','Chinese'],['de','Deutsch','German'],['pl','Polski','Polish'],['it','Italiano','Italian'],['fa','فارسی','Persian'],['ar','العربية','Arabic']];
  $('#lgList').innerHTML=LANGS.map(([c,n,e],i)=>`<button class="lg-r" type="button" role="radio" aria-checked="${!i}"><i class="lg-f" style="--i:${i}"></i><span class="lg-t"><b lang="${c}">${n}</b><span>${e}</span></span><span class="lg-c"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span></button>`).join('');
- /* the two sheets move side by side like pages: the profile leaves to the left as Language comes in, and back again.
-    Both run on one clock over a still panel of the same colour (.pf-bg), so the page behind never shows between them.
-    Once covered, the profile waits in place under Language, so a swipe down uncovers it where it was */
- let mv=null;const push=out=>{const p=w.querySelector('.ws-sheet'),l=lg.querySelector('.ws-sheet'),W=p.offsetWidth,x=mv?new DOMMatrix(getComputedStyle(p).transform).m41:out?0:-W,to=out?-W:0;
-  if(mv)mv.forEach(a=>{a.onfinish=null;a.cancel()});[w,lg].forEach(e=>e.classList.add('mv'));
-  const go=(e,d)=>e.animate([{transform:`translateX(${x+d}px)`},{transform:`translateX(${to+d}px)`}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
-  mv=[go(p,0),go(l,W)];mv[1].onfinish=()=>{if(!out)lg.hidden=true;mv.forEach(a=>a.cancel());mv=null;l.offsetWidth;[w,lg].forEach(e=>e.classList.remove('mv'))}};
- lg.querySelectorAll('[data-ws-close]').forEach(b=>b.addEventListener('click',()=>{if(!lg.classList.contains('dn'))push(0)}));
- $('#pfLang').addEventListener('click',()=>{const h=lg.querySelector('.ws-sheet');[w,lg].forEach(e=>e.style.setProperty('--lg-h',w.querySelector('.ws-sheet').offsetHeight+'px'));lg.classList.remove('dn');
+ $('#pfLang').addEventListener('click',()=>{const h=lg.querySelector('.ws-sheet');h.style.setProperty('--lg-h',w.querySelector('.ws-sheet').offsetHeight+'px');lg.classList.remove('dn');
   /* drawn off screen first, with its flags ready, and only then slides in: nothing appears late during the slide */
-  Promise.race([flags(),new Promise(r=>setTimeout(r,250))]).then(()=>{lg.hidden=false;h.scrollTop=0;lgBar();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(w.classList.contains('on')){push(1);lg.classList.add('on')}else lg.hidden=true}))})});
+  Promise.race([flags(),new Promise(r=>setTimeout(r,250))]).then(()=>{lg.hidden=false;h.scrollTop=0;lgBar();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(w.classList.contains('on'))lg.classList.add('on');else lg.hidden=true}))})});
  {const h=lg.querySelector('.ws-sheet'),t=$('#lgBar span'),i=$('#lgBar i');let off=0;
   const max=()=>Math.max(1,h.scrollHeight-h.clientHeight),room=()=>t.clientHeight-i.offsetHeight;
   lgBar=()=>{i.style.setProperty('--th',Math.min(100,h.clientHeight/h.scrollHeight*100)+'%');i.style.transform=`translateY(${Math.min(1,Math.max(0,h.scrollTop/max()))*room()}px)`};
