@@ -52,8 +52,8 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 /* ---------- loading screen: shown for 4 s while the app starts underneath (progress is only for show) ---------- */
 .ld{position:absolute;inset:0;z-index:900;overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 50%,#59d2ff 0,#1f95f5 34%,#0f55cf 68%,#082a86 100%);transition:opacity .38s ease}
 .ld.out{opacity:0;pointer-events:none}
-/* slowly turning sun rays, then comic dots that grow toward the top and bottom */
-.ld-ry{position:absolute;left:50%;top:50%;width:max(126vh,1000px);aspect-ratio:1;margin:calc(max(126vh,1000px)/-2) 0 0 calc(max(126vh,1000px)/-2);border-radius:50%;background:repeating-conic-gradient(rgba(214,242,255,.36) 0 9.8deg,rgba(214,242,255,0) 10.1deg 19.7deg,rgba(214,242,255,.36) 20deg);-webkit-mask:radial-gradient(circle closest-side,#000 10%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.28));mask:radial-gradient(circle closest-side,#000 10%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.28));animation:ldRy 48s linear infinite}
+/* sun rays (still), then comic dots that grow toward the top and bottom */
+.ld-ry{position:absolute;left:50%;top:50%;width:max(126vh,1000px);aspect-ratio:1;margin:calc(max(126vh,1000px)/-2) 0 0 calc(max(126vh,1000px)/-2);border-radius:50%;background:repeating-conic-gradient(rgba(214,242,255,.36) 0 9.8deg,rgba(214,242,255,0) 10.1deg 19.7deg,rgba(214,242,255,.36) 20deg);-webkit-mask:radial-gradient(circle closest-side,#000 10%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.28));mask:radial-gradient(circle closest-side,#000 10%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.28))}
 .ld-dt{position:absolute;left:0;right:0;height:32%;background:radial-gradient(circle,rgba(4,24,100,.36) 1.9px,transparent 2.4px) 0 0/11px 11px,radial-gradient(circle,rgba(4,24,100,.36) 1.9px,transparent 2.4px) 5.5px 5.5px/11px 11px}
 .ld-dt.a{top:0;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent)}
 .ld-dt.b{bottom:0;-webkit-mask:linear-gradient(transparent,#000);mask:linear-gradient(transparent,#000)}
@@ -67,7 +67,6 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .ld-p{width:200px;height:12px;margin-top:18px;border-radius:6px;overflow:hidden;background:#07287a;box-shadow:0 0 0 2px #fff,0 5px 12px rgba(3,20,90,.35)}
 .ld-p i{display:block;height:100%;border-radius:6px;transform:translateX(-100%);background:linear-gradient(180deg,#ffe68a,#ffc21f 50%,#f29a00)}
 .ld-t{margin-top:12px;font:700 12.5px/1 var(--font);color:#fff;text-shadow:0 1px 2px #06308a;font-variant-numeric:tabular-nums}
-@keyframes ldRy{to{transform:rotate(360deg)}}
 @keyframes ldGl{from{opacity:.6;transform:scale(.94)}to{opacity:1;transform:scale(1.05)}}
 @keyframes ldFl{from{transform:translateY(4px)}to{transform:translateY(-4px)}}
 @keyframes ldCn{from{transform:translateY(-6px) rotate(var(--r))}to{transform:translateY(7px) rotate(calc(var(--r) + 14deg))}}
