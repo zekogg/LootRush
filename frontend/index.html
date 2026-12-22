@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Loot Rush</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preload" as="image" href="img/logo-loading.webp" type="image/webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Monoton&display=swap">
@@ -44,6 +45,28 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .tst canvas{position:absolute;display:block;opacity:0;transform:translateY(-26px) scale(.9);transition:transform .42s cubic-bezier(.2,1.25,.35,1),opacity .22s}
 .tst canvas.on{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.tst canvas{transform:none;transition:opacity .2s}}
+/* bot logo next to the avatar. When large balances leave no room for it, it wraps below the clipped line and is simply not shown */
+.top-l{flex:1;min-width:0;height:38px;margin-right:8px;overflow:hidden;display:flex;flex-wrap:wrap;align-content:flex-start}
+.top-l::before{content:"";width:1px;height:38px}
+.top-l img{display:block;width:36px;height:36px;margin:1px 0 1px 10px;border-radius:10px}
+/* ---------- loading screen: shown for 4 s while the app starts underneath (progress is only for show) ---------- */
+.ld{position:absolute;inset:0;z-index:900;overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 50%,rgba(98,38,232,.6) 0,rgba(52,24,176,.44) 32%,rgba(14,16,92,.3) 58%,transparent 78%),radial-gradient(70% 34% at 12% 14%,rgba(92,30,190,.34),transparent),radial-gradient(76% 34% at 92% 88%,rgba(24,58,214,.34),transparent),#000826;transition:opacity .38s ease}
+.ld.out{opacity:0;pointer-events:none}
+.ld-st{position:absolute;inset:0;background:radial-gradient(1.4px 1.4px at 22px 34px,#fff,transparent),radial-gradient(1px 1px at 96px 88px,#b9c8ff,transparent),radial-gradient(1.6px 1.6px at 148px 20px,#cfd8ff,transparent),radial-gradient(1px 1px at 61px 142px,#fff,transparent),radial-gradient(1.2px 1.2px at 168px 128px,#d9b8ff,transparent);background-size:187px 173px;opacity:.75}
+.ld-st.b{background-size:241px 229px;background-position:70px 40px;animation:ldTw 1.9s ease-in-out infinite alternate}
+.ld-lg{position:absolute;left:50%;top:50%;width:min(66%,270px,40vh);aspect-ratio:1;transform:translate(-50%,-50%)}
+.ld-lg::before{content:"";position:absolute;inset:-22%;border-radius:50%;background:radial-gradient(circle,rgba(255,176,40,.3),rgba(120,50,240,.2) 48%,transparent 70%);animation:ldGl 1.6s ease-in-out infinite alternate}
+.ld-lg img{position:relative;display:block;width:100%;height:100%;animation:ldFl 2s ease-in-out infinite alternate}
+.ld-b{position:absolute;left:0;right:0;top:calc(50% + min(33vw,135px,20vh) + 22px);display:flex;flex-direction:column;align-items:center}
+@media (min-width:440px){.ld-b{top:calc(50% + min(135px,20vh) + 22px)}}
+.ld-n{font:800 28px/1 var(--font);letter-spacing:.05em;text-transform:uppercase;background:linear-gradient(180deg,#fff3c4,#ffd043 48%,#f09a00);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ld-p{width:196px;height:10px;margin-top:18px;border-radius:5px;overflow:hidden;background:rgba(6,8,40,.7);box-shadow:0 0 0 1.5px rgba(150,140,255,.32)}
+.ld-p i{display:block;height:100%;border-radius:5px;transform:translateX(-100%);background:linear-gradient(180deg,#ffe68a,#ffc21f 50%,#f29a00)}
+.ld-t{margin-top:10px;font:700 12.5px/1 var(--font);color:#b7bdf0;font-variant-numeric:tabular-nums}
+@keyframes ldTw{from{opacity:.15}to{opacity:.9}}
+@keyframes ldGl{from{opacity:.55;transform:scale(.94)}to{opacity:1;transform:scale(1.05)}}
+@keyframes ldFl{from{transform:translateY(4px)}to{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.ld *,.ld *::before{animation:none!important}}
 /* Profile sheet */
 .ava{cursor:pointer}
 .ws-pf .ws-sheet{padding-top:6px}
@@ -855,9 +878,26 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 
 <div class="stagewrap"><div class="phone" id="phone">
 
+  <!-- Loading screen: 4 s, then it fades out and is removed. Its own small script, so it always closes even if the app fails to start -->
+  <div class="ld" id="ld" role="status" aria-label="Loading Loot Rush">
+    <div class="ld-st"></div><div class="ld-st b"></div>
+    <div class="ld-lg"><img src="img/logo-loading.webp" alt="" fetchpriority="high"></div>
+    <div class="ld-b" aria-hidden="true"><div class="ld-n">Loot Rush</div><div class="ld-p"><i></i></div><div class="ld-t">Loading… 0%</div></div>
+  </div>
+  <script>
+  (function(){var LOAD_MS=4000,el=document.getElementById('ld'),bar=el.querySelector('.ld-p i'),tx=el.querySelector('.ld-t'),t0=performance.now(),iv;
+   var K=[[0,0],[.18,.27],[.32,.38],[.55,.71],[.72,.82],[.93,1],[1,1]]; /* [part of the time, part of the bar] */
+   var at=function(t){for(var i=1;i<K.length;i++)if(t<=K[i][0]){var a=K[i-1],b=K[i];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0])}return 1};
+   if(bar.animate)bar.animate(K.map(function(k){return{offset:k[0],transform:'translateX('+(k[1]*100-100)+'%)'}}),{duration:LOAD_MS,fill:'forwards'});
+   iv=setInterval(function(){tx.textContent='Loading… '+Math.round(at((performance.now()-t0)/LOAD_MS)*100)+'%'},60);
+   window.closeLoading=function(now){if(!el)return;var e=el;el=null;clearInterval(iv);e.classList.add('out');setTimeout(function(){e.remove()},now?0:400);window.dispatchEvent(new Event('loading-done'))};
+   setTimeout(function(){window.closeLoading()},LOAD_MS)})();
+  </script>
+
   <div id="sky" aria-hidden="true"></div>
   <header class="top">
     <div class="ava" aria-label="Your profile"><span><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="avg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb4cf"/><stop offset="1" stop-color="#6f86a6"/></linearGradient></defs><circle cx="16" cy="12.4" r="5.6" fill="url(#avg)"/><path d="M5.5 30c.6-6.6 5-10.4 10.5-10.4S25.9 23.4 26.5 30z" fill="url(#avg)"/></svg></span></div>
+    <div class="top-l"><img src="img/logo-top.webp" alt="Loot Rush" width="36" height="36"></div>
     <div class="pills">
       <div class="pill" id="goldPill"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span><span class="v"><b id="goldBal">0</b></span></div>
       <div class="pill" id="usdtPill"><span class="usdtCoin"></span><span class="v"><b id="usdtBal">0.000</b></span></div>
@@ -1164,7 +1204,7 @@ var MAINTENANCE_ADMIN_ID = 1018495986;
     if (tw && tw.initDataUnsafe && tw.initDataUnsafe.user) userId = tw.initDataUnsafe.user.id;
   }catch(e){}
   if (MAINTENANCE_MODE && userId !== MAINTENANCE_ADMIN_ID){
-    document.getElementById('maintenance-screen').classList.add('on');
+    document.getElementById('maintenance-screen').classList.add('on');if(window.closeLoading)closeLoading(true);
   }
 })();
 </script>
@@ -1197,7 +1237,7 @@ window.Mascot=Mascot;
     Mascot.players.run={play:()=>{p.setSpeed(1);p.play()},
                         pause:()=>{if(Mascot.hold){p.pause();return}p.setSpeed(IDLE);p.play()}};
     Mascot.intro=()=>{if(orb.dataset.s!=='run')p.setFrame(0)};
-    await Mascot.intro();Mascot.set(orb.dataset.s)}).catch(e=>console.warn('[stage]',e))}}
+    await Mascot.intro();Mascot.set(orb.dataset.s);if($('#ld'))addEventListener('loading-done',()=>{if(cur==='earn')Mascot.intro()},{once:true})}).catch(e=>console.warn('[stage]',e))}}
 
 /* ---------- mining: 50 Gold per 10 min cycle, 5 cycles × 10 min, each cycle started by the user ----------
   button modes: start → mining (disabled, "Collect in MM:SS") → collect ("Collect Rewards") → start … → done */
