@@ -114,7 +114,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 @media (max-height:614px){.pf-hero{margin-bottom:8px}.ws-pf.vip .pf-aw{width:80px;height:80px}.pf-av{width:50px;height:50px}.ws-pf:not(.vip) .pf-aw{width:56px;height:56px;margin:10px 0 8px}
  .pf-us{margin-bottom:5px}.pf-ms{margin-top:4px}.pf-c{padding:5px 2px 4px}.pf-c .pf-ic{margin-bottom:3px}.pf-row{min-height:36px;padding:4px 12px}.pf-id{margin-top:6px}}
 .ws-pp .ws-back{display:none}.ws-pp.from-pf .ws-back{display:grid}
-/* Language: slides in from the right over the profile, at the profile's height. Flags: one picture (img/flags.webp),
+/* Language: slides in from the right as the profile leaves to the left, at the profile's height. Flags: one picture (img/flags.webp),
    21 round flags in list order, from circle-flags (MIT License, Copyright (c) HatScripts) */
 .ws-lg{overflow:hidden}.ws-lg .ws-dim{background:none}
 .ws-lg .ws-sheet{height:var(--lg-h,auto);transform:translateX(100%);will-change:transform}.ws-lg.on .ws-sheet{transform:none}.ws-lg.dn:not(.on) .ws-sheet{transform:translateY(100%)}
@@ -2180,9 +2180,14 @@ window.Toast=Toast;window.VipFrame=VipFrame;
   ['tr','Türkçe','Turkish'],['pt-BR','Português','Portuguese'],['es','Español','Spanish'],['fil','Filipino','Filipino'],['bn','বাংলা','Bengali'],['th','ไทย','Thai'],['my','မြန်မာ','Burmese'],['fr','Français','French'],
   ['zh-Hans','中文','Chinese'],['de','Deutsch','German'],['pl','Polski','Polish'],['it','Italiano','Italian'],['fa','فارسی','Persian'],['ar','العربية','Arabic']];
  $('#lgList').innerHTML=LANGS.map(([c,n,e],i)=>`<button class="lg-r" type="button" role="radio" aria-checked="${!i}"><i class="lg-f" style="--i:${i}"></i><span class="lg-t"><b lang="${c}">${n}</b><span>${e}</span></span><span class="lg-c"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span></button>`).join('');
+ /* the two sheets move side by side like pages: the profile leaves to the left as Language comes in, and back again.
+    Once covered it waits in place under Language, so a swipe down uncovers it where it was */
+ let pa=null;const push=out=>{const p=w.querySelector('.ws-sheet'),L='translateX(-100%)',at=pa&&pa.playState==='running'?getComputedStyle(p).transform:out?'none':L;pa&&pa.cancel();
+  const a=pa=p.animate([{transform:at},{transform:out?L:'none'}],{duration:300,endDelay:out?60:0,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});a.onfinish=()=>a.cancel()};
+ lg.querySelectorAll('[data-ws-close]').forEach(b=>b.addEventListener('click',()=>{if(!lg.classList.contains('dn'))push(0)}));
  $('#pfLang').addEventListener('click',()=>{const h=lg.querySelector('.ws-sheet');h.style.setProperty('--lg-h',w.querySelector('.ws-sheet').offsetHeight+'px');lg.classList.remove('dn');
   /* drawn off screen first, with its flags ready, and only then slides in: nothing appears late during the slide */
-  Promise.race([flags(),new Promise(r=>setTimeout(r,250))]).then(()=>{lg.hidden=false;h.scrollTop=0;lgBar();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(w.classList.contains('on'))lg.classList.add('on');else lg.hidden=true}))})});
+  Promise.race([flags(),new Promise(r=>setTimeout(r,250))]).then(()=>{lg.hidden=false;h.scrollTop=0;lgBar();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(w.classList.contains('on')){lg.classList.add('on');push(1)}else lg.hidden=true}))})});
  {const h=lg.querySelector('.ws-sheet'),t=$('#lgBar span'),i=$('#lgBar i');let off=0;
   const max=()=>Math.max(1,h.scrollHeight-h.clientHeight),room=()=>t.clientHeight-i.offsetHeight;
   lgBar=()=>{i.style.setProperty('--th',Math.min(100,h.clientHeight/h.scrollHeight*100)+'%');i.style.transform=`translateY(${Math.min(1,Math.max(0,h.scrollTop/max()))*room()}px)`};
