@@ -114,6 +114,17 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 @media (max-height:614px){.pf-hero{margin-bottom:8px}.ws-pf.vip .pf-aw{width:80px;height:80px}.pf-av{width:50px;height:50px}.ws-pf:not(.vip) .pf-aw{width:56px;height:56px;margin:10px 0 8px}
  .pf-us{margin-bottom:5px}.pf-ms{margin-top:4px}.pf-c{padding:5px 2px 4px}.pf-c .pf-ic{margin-bottom:3px}.pf-row{min-height:36px;padding:4px 12px}.pf-id{margin-top:6px}}
 .ws-pp .ws-back{display:none}.ws-pp.from-pf .ws-back{display:grid}
+/* Language: slides in from the right over the profile, at the profile's height. Flags: one picture (img/flags.webp),
+   21 round flags in list order, from circle-flags (MIT License, Copyright (c) HatScripts) */
+.ws-lg{overflow:hidden}.ws-lg .ws-dim{background:none}
+.ws-lg .ws-sheet{height:var(--lg-h,auto);transform:translateX(100%)}.ws-lg.on .ws-sheet{transform:none}.ws-lg.dn:not(.on) .ws-sheet{transform:translateY(100%)}
+.lg-l{margin-top:8px;border-radius:18px;background:#1f2935;overflow:hidden}
+.lg-r{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 14px 7px 12px;border-top:1px solid rgba(255,255,255,.05);text-align:left}.lg-r:first-child{border-top:0}
+.lg-r:active{background:rgba(255,255,255,.03)}.lg-r[aria-checked="true"]{background:rgba(40,140,255,.12)}
+.lg-f{flex:none;width:28px;height:28px;border-radius:50%;background:url(img/flags.webp) calc(var(--i)*-28px) 0/588px 28px no-repeat}
+.lg-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.lg-t b{font:700 14px/1.3 var(--font)}.lg-t span{color:var(--hint);font:600 11.5px/1.3 var(--font)}
+.lg-c{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 2px #3a4658;color:#fff}.lg-c svg{width:13px;height:13px;stroke-width:3.4!important;opacity:0}
+.lg-r[aria-checked="true"] .lg-c{background:linear-gradient(135deg,#3dc9ff,#1463ff);box-shadow:none}.lg-r[aria-checked="true"] .lg-c svg{opacity:1}
 /* How Loot Rush works: opened from the logo in the top bar */
 .hw-hero{display:flex;flex-direction:column;align-items:center;margin:8px 0 14px;text-align:center}
 .hw-hero img{width:84px;height:84px;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
@@ -1165,7 +1176,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       <div class="pf-lst">
         <div class="pf-row" style="--c:#5ec4f3"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg></span><span class="pf-t">My invite link</span><button class="pf-cp" id="pfInv" type="button"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></svg><span>Copy</span></button></div>
         <button class="pf-row" id="pfProof" type="button" style="--c:#3fd08a"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/></svg></span><span class="pf-t">Payout proof</span><svg viewBox="0 0 24 24" class="pf-s pf-ch" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-        <button class="pf-row" type="button" style="--c:#4f9cff"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg></span><span class="pf-t">Language</span><span class="pf-v">English</span><svg viewBox="0 0 24 24" class="pf-s pf-ch" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button class="pf-row" id="pfLang" type="button" style="--c:#4f9cff"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg></span><span class="pf-t">Language</span><span class="pf-v" id="pfLangV">English</span><svg viewBox="0 0 24 24" class="pf-s pf-ch" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
         <div class="pf-row" style="--c:#ff72ba"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><span class="pf-t" id="pfAnimT">Animation</span><button class="pf-sw" id="pfAnim" type="button" role="switch" aria-checked="true" aria-labelledby="pfAnimT"></button></div>
         <button class="pf-row" type="button" style="--c:#ff8a3d"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg></span><span class="pf-t">Support</span><svg viewBox="0 0 24 24" class="pf-s pf-ch" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
       </div>
@@ -1184,6 +1195,12 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 <div class="hs-it"><span class="hs-ic hs-w"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M5 4h14"/></svg></span><span class="hs-t"><b>Withdraw</b><span>18:20 · UQAa…91pQ</span></span><span class="hs-r"><b class="hs-neg">−1.00 USDT</b><span class="hs-st hs-ok">Completed</span></span></div>
 <div class="hs-it"><span class="hs-ic hs-w"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M5 4h14"/></svg></span><span class="hs-t"><b>Withdraw</b><span>11:02 · UQAa…91pQ</span></span><span class="hs-r"><b class="hs-neg">−0.80 USDT</b><span class="hs-st hs-no">Rejected</span></span></div>
 </div>
+    </div></div>
+  <!-- Language sheet (UI only: the choice moves the tick, the texts stay in English until translations exist) -->
+  <div class="ws ws-lg" id="wsLg" hidden><div class="ws-dim" data-ws-close></div>
+    <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="wsLgT">
+      <div class="ws-hd"><i class="ws-grab"></i><button class="ws-back" type="button" data-ws-close aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="ws-ht"><span class="ws-hi ws-bl"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg></span><b id="wsLgT">Language</b></div></div>
+      <div class="lg-l" id="lgList" role="radiogroup" aria-labelledby="wsLgT"></div>
     </div></div>
   <!-- How Loot Rush works (Channel and Support have no links yet) -->
   <div class="ws" id="wsHw" hidden><div class="ws-dim" data-ws-close></div>
@@ -1524,7 +1541,7 @@ tkRefresh();
 {const sheets=[...document.querySelectorAll('.ws')];
  const closeOrBack=w=>{const back=w.dataset.step==='2'&&w.querySelector('.ws-back');(back||w.querySelector('[data-ws-close]')).click()};
  sheets.forEach(w=>{const sh=w.querySelector('.ws-sheet'),dim=w.querySelector('.ws-dim');let y0=0,t0=0,dy=0,drag=null;
-   const release=close=>{sh.style.transition=sh.style.transform=dim.style.transition=dim.style.opacity='';if(close)w.querySelector('[data-ws-close]').click()};
+   const release=close=>{sh.style.transition=sh.style.transform=dim.style.transition=dim.style.opacity='';if(close){w.classList.add('dn');w.querySelector('[data-ws-close]').click()}};
    sh.addEventListener('touchstart',e=>{drag=e.touches.length===1&&!e.target.closest('input,textarea')?null:false;y0=e.touches[0].clientY;dy=0},{passive:true});
    sh.addEventListener('touchmove',e=>{if(drag===false)return;const d=e.touches[0].clientY-y0;
      if(drag===null){if(Math.abs(d)<6)return;drag=d>0&&sh.scrollTop<=0;if(!drag)return;y0+=d;t0=e.timeStamp}
@@ -1537,7 +1554,7 @@ tkRefresh();
    if(v('6.1'))open?tg.BackButton.show():tg.BackButton.hide();
    if(v('7.7'))open?tg.disableVerticalSwipes():tg.enableVerticalSwipes()};
  const mo=new MutationObserver(sync);sheets.forEach(w=>mo.observe(w,{attributes:true,attributeFilter:['class']}));
- if(v('6.1'))tg.BackButton.onClick(()=>{const w=sheets.find(x=>x.classList.contains('on'));if(w)closeOrBack(w)})}
+ if(v('6.1'))tg.BackButton.onClick(()=>{const w=sheets.filter(x=>x.classList.contains('on')).pop();if(w)closeOrBack(w)})}
 
 /* ---------- Canvas 2D art (planet + moon), drawn at 3x+ for crisp edges ---------- */
 /* hi-res Canvas 2D art: drawSaturn(canvas), drawMoon(canvas). Canvas CSS size is read from width/height attrs. */
@@ -2152,6 +2169,15 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  $('#pfProof').addEventListener('click',()=>{shut();setTimeout(()=>{fromPf=true;pp.classList.add('from-pf');$('#wlPp').click()},280)});
  pp.querySelectorAll('[data-ws-close]').forEach(b=>b.addEventListener('click',()=>{if(!fromPf)return;fromPf=false;open();
    setTimeout(()=>{if(!fromPf)pp.classList.remove('from-pf')},320)}));
+ /* Language: opens over the profile, so closing it in any way leaves the profile there */
+ const lg=$('#wsLg'),LANGS=[['en','English','English'],['ru','Русский','Russian'],['uk','Українська','Ukrainian'],['uz','Oʻzbekcha','Uzbek'],['id','Bahasa Indonesia','Indonesian'],['vi','Tiếng Việt','Vietnamese'],['hi','हिन्दी','Hindi'],
+  ['tr','Türkçe','Turkish'],['pt-BR','Português','Portuguese'],['es','Español','Spanish'],['fil','Filipino','Filipino'],['bn','বাংলা','Bengali'],['th','ไทย','Thai'],['my','မြန်မာ','Burmese'],['fr','Français','French'],
+  ['zh-Hans','中文','Chinese'],['de','Deutsch','German'],['pl','Polski','Polish'],['it','Italiano','Italian'],['fa','فارسی','Persian'],['ar','العربية','Arabic']];
+ $('#lgList').innerHTML=LANGS.map(([c,n,e],i)=>`<button class="lg-r" type="button" role="radio" aria-checked="${!i}"><i class="lg-f" style="--i:${i}"></i><span class="lg-t"><b lang="${c}">${n}</b><span>${e}</span></span><span class="lg-c"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span></button>`).join('');
+ $('#pfLang').addEventListener('click',()=>{const h=lg.querySelector('.ws-sheet');h.style.setProperty('--lg-h',w.querySelector('.ws-sheet').offsetHeight+'px');lg.classList.remove('dn');lg.hidden=false;h.scrollTop=0;lg.offsetHeight;lg.classList.add('on')});
+ $('#lgList').addEventListener('click',e=>{const r=e.target.closest('.lg-r');if(!r)return;const all=[...e.currentTarget.children];
+  all.forEach(x=>x.setAttribute('aria-checked',x===r));$('#pfLangV').textContent=LANGS[all.indexOf(r)][1];
+  try{if(tg&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.selectionChanged()}catch(_){}});
  $('#pfAnim').addEventListener('click',e=>{const b=e.currentTarget;b.setAttribute('aria-checked',b.getAttribute('aria-checked')==='true'?'false':'true')})}
 /* Daily streak: Claim shows the reward toast (UI only — the backend pays the reward and advances the day) */
 $('#dsClaim').addEventListener('click',e=>{Toast.show((e.currentTarget.textContent.match(/\+[\d,]+/)||['+25'])[0])});
