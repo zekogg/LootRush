@@ -255,6 +255,8 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 #walletIcon::before{content:none}#walletIcon>canvas{left:-10%;top:-10%;width:120%;height:120%}
 /* Tasks: the money bag is drawn 30% larger than its 72px box (negative margins) — the most that clears the title above, nothing moves */
 #tasksIcon>canvas{left:-15%;top:-15%;width:130%;height:130%}
+/* VIP: the crown gets the same size as the money bag, the same way */
+#vipIcon>canvas{left:-15%;top:-15%;width:130%;height:130%}
 .view[data-v="wallet"] .ne-h{margin:6px 0 12px}
 .view:not([data-v="wallet"]) .ne-h+.sx-icon{margin-top:-12px}
 .scroll[data-v="wallet"],.scroll[data-v="friends"]{padding-bottom:118px}
@@ -1018,7 +1020,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
     </section>
     <section class="view" data-v="vip"><div class="ne-h" style="--c:#f5b400"><h1>VIP</h1></div>
       <div class="sx-icon" id="vipIcon" style="--g:#f5b400">
-        <canvas data-lottie="anim/icons/crown.tgs" data-still="anim/icons/crown.webp" role="img" aria-label="Crown"></canvas>
+        <canvas data-lottie="anim/icons/vip.tgs" data-still="anim/icons/vip.webp" role="img" aria-label="Crown"></canvas>
       </div>
       <!-- VIP (UI only, not wired yet): monthly pass, 7 locked daily tasks, daily chest, streak milestones -->
       <div class="vp" id="vip">
