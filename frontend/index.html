@@ -50,22 +50,27 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .top-l::before{content:"";width:1px;height:38px}
 .top-l img{display:block;width:36px;height:36px;margin:1px 0 1px 10px;border-radius:10px}
 /* ---------- loading screen: shown for 4 s while the app starts underneath (progress is only for show) ---------- */
-.ld{position:absolute;inset:0;z-index:900;overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 50%,rgba(98,38,232,.6) 0,rgba(52,24,176,.44) 32%,rgba(14,16,92,.3) 58%,transparent 78%),radial-gradient(70% 34% at 12% 14%,rgba(92,30,190,.34),transparent),radial-gradient(76% 34% at 92% 88%,rgba(24,58,214,.34),transparent),#000826;transition:opacity .38s ease}
+.ld{position:absolute;inset:0;z-index:900;overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 50%,#59d2ff 0,#1f95f5 34%,#0f55cf 68%,#082a86 100%);transition:opacity .38s ease}
 .ld.out{opacity:0;pointer-events:none}
-.ld-st{position:absolute;inset:0;background:radial-gradient(1.4px 1.4px at 22px 34px,#fff,transparent),radial-gradient(1px 1px at 96px 88px,#b9c8ff,transparent),radial-gradient(1.6px 1.6px at 148px 20px,#cfd8ff,transparent),radial-gradient(1px 1px at 61px 142px,#fff,transparent),radial-gradient(1.2px 1.2px at 168px 128px,#d9b8ff,transparent);background-size:187px 173px;opacity:.75}
-.ld-st.b{background-size:241px 229px;background-position:70px 40px;animation:ldTw 1.9s ease-in-out infinite alternate}
-.ld-lg{position:absolute;left:50%;top:50%;width:min(66%,270px,40vh);aspect-ratio:1;transform:translate(-50%,-50%)}
-.ld-lg::before{content:"";position:absolute;inset:-22%;border-radius:50%;background:radial-gradient(circle,rgba(255,176,40,.3),rgba(120,50,240,.2) 48%,transparent 70%);animation:ldGl 1.6s ease-in-out infinite alternate}
-.ld-lg img{position:relative;display:block;width:100%;height:100%;animation:ldFl 2s ease-in-out infinite alternate}
-.ld-b{position:absolute;left:0;right:0;top:calc(50% + min(33vw,135px,20vh) + 22px);display:flex;flex-direction:column;align-items:center}
-@media (min-width:440px){.ld-b{top:calc(50% + min(135px,20vh) + 22px)}}
-.ld-n{font:800 28px/1 var(--font);letter-spacing:.05em;text-transform:uppercase;background:linear-gradient(180deg,#fff3c4,#ffd043 48%,#f09a00);-webkit-background-clip:text;background-clip:text;color:transparent}
-.ld-p{width:196px;height:10px;margin-top:18px;border-radius:5px;overflow:hidden;background:rgba(6,8,40,.7);box-shadow:0 0 0 1.5px rgba(150,140,255,.32)}
-.ld-p i{display:block;height:100%;border-radius:5px;transform:translateX(-100%);background:linear-gradient(180deg,#ffe68a,#ffc21f 50%,#f29a00)}
-.ld-t{margin-top:10px;font:700 12.5px/1 var(--font);color:#b7bdf0;font-variant-numeric:tabular-nums}
-@keyframes ldTw{from{opacity:.15}to{opacity:.9}}
-@keyframes ldGl{from{opacity:.55;transform:scale(.94)}to{opacity:1;transform:scale(1.05)}}
+/* slowly turning sun rays, then comic dots that grow toward the top and bottom */
+.ld-ry{position:absolute;left:50%;top:50%;width:max(126vh,1000px);aspect-ratio:1;margin:calc(max(126vh,1000px)/-2) 0 0 calc(max(126vh,1000px)/-2);border-radius:50%;background:repeating-conic-gradient(rgba(214,242,255,.36) 0 9.8deg,rgba(214,242,255,0) 10.1deg 19.7deg,rgba(214,242,255,.36) 20deg);-webkit-mask:radial-gradient(circle closest-side,#000 10%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.28));mask:radial-gradient(circle closest-side,#000 10%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.28));animation:ldRy 48s linear infinite}
+.ld-dt{position:absolute;left:0;right:0;height:32%;background:radial-gradient(circle,rgba(4,24,100,.36) 1.9px,transparent 2.4px) 0 0/11px 11px,radial-gradient(circle,rgba(4,24,100,.36) 1.9px,transparent 2.4px) 5.5px 5.5px/11px 11px}
+.ld-dt.a{top:0;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent)}
+.ld-dt.b{bottom:0;-webkit-mask:linear-gradient(transparent,#000);mask:linear-gradient(transparent,#000)}
+.ld-cn{position:absolute;width:var(--w);transform:rotate(var(--r));animation:ldCn 2.2s ease-in-out var(--d,0s) infinite alternate}
+.ld-cn svg{display:block;width:100%;overflow:visible}
+.ld-lg{position:absolute;left:50%;top:50%;width:min(75%,300px,42vh);aspect-ratio:1;transform:translate(-50%,-50%)}
+.ld-lg::before{content:"";position:absolute;inset:-20%;border-radius:50%;background:radial-gradient(circle,rgba(255,250,214,.85),rgba(255,250,214,.3) 45%,rgba(255,250,214,0) 70%);animation:ldGl 1.6s ease-in-out infinite alternate}
+.ld-lg img{position:relative;display:block;width:100%;height:100%;filter:drop-shadow(0 9px 12px rgba(4,24,100,.4));animation:ldFl 2s ease-in-out infinite alternate}
+.ld-b{position:absolute;left:0;right:0;top:calc(50% + min(37.5vw,150px,21vh) + 14px);display:flex;flex-direction:column;align-items:center}
+.ld-n{font:800 30px/1 var(--font);letter-spacing:.05em;text-transform:uppercase;color:#fff;text-shadow:0 2px 0 #0a3a9c,0 3px 0 #0a3a9c,0 5px 14px rgba(3,20,90,.55)}
+.ld-p{width:200px;height:12px;margin-top:18px;border-radius:6px;overflow:hidden;background:#07287a;box-shadow:0 0 0 2px #fff,0 5px 12px rgba(3,20,90,.35)}
+.ld-p i{display:block;height:100%;border-radius:6px;transform:translateX(-100%);background:linear-gradient(180deg,#ffe68a,#ffc21f 50%,#f29a00)}
+.ld-t{margin-top:12px;font:700 12.5px/1 var(--font);color:#fff;text-shadow:0 1px 2px #06308a;font-variant-numeric:tabular-nums}
+@keyframes ldRy{to{transform:rotate(360deg)}}
+@keyframes ldGl{from{opacity:.6;transform:scale(.94)}to{opacity:1;transform:scale(1.05)}}
 @keyframes ldFl{from{transform:translateY(4px)}to{transform:translateY(-4px)}}
+@keyframes ldCn{from{transform:translateY(-6px) rotate(var(--r))}to{transform:translateY(7px) rotate(calc(var(--r) + 14deg))}}
 @media (prefers-reduced-motion:reduce){.ld *,.ld *::before{animation:none!important}}
 /* Profile sheet */
 .ava{cursor:pointer}
@@ -880,7 +885,9 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 
   <!-- Loading screen: 4 s, then it fades out and is removed. Its own small script, so it always closes even if the app fails to start -->
   <div class="ld" id="ld" role="status" aria-label="Loading Loot Rush">
-    <div class="ld-st"></div><div class="ld-st b"></div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="ldG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".45" stop-color="#ffc822"/><stop offset="1" stop-color="#ee9400"/></linearGradient><g id="ldC"><ellipse cx="22" cy="18.6" rx="21" ry="14" fill="#b96a00"/><ellipse cx="22" cy="14.6" rx="21" ry="14" fill="url(#ldG)"/><ellipse cx="22" cy="14.6" rx="14.6" ry="9.6" fill="none" stroke="#be6e00" stroke-opacity=".75" stroke-width="1.8"/></g></defs></svg>
+    <div class="ld-ry"></div><div class="ld-dt a"></div><div class="ld-dt b"></div>
+    <div aria-hidden="true"><i class="ld-cn" style="left:calc(12% - 17px);top:11.8%;--w:34px;--r:28deg;--d:0s"><svg viewBox="0 0 44 34"><use href="#ldC"/></svg></i><i class="ld-cn" style="left:calc(86.5% - 22px);top:18%;--w:44px;--r:-34deg;--d:-0.7s"><svg viewBox="0 0 44 34"><use href="#ldC"/></svg></i><i class="ld-cn" style="left:calc(26.5% - 9px);top:26%;--w:18px;--r:17deg;--d:-1.3s"><svg viewBox="0 0 44 34"><use href="#ldC"/></svg></i><i class="ld-cn" style="left:calc(72.5% - 11px);top:7.6%;--w:22px;--r:52deg;--d:-1.7s"><svg viewBox="0 0 44 34"><use href="#ldC"/></svg></i><i class="ld-cn" style="left:calc(91.5% - 24px);top:83.5%;--w:48px;--r:28deg;--d:-0.4s"><svg viewBox="0 0 44 34"><use href="#ldC"/></svg></i><i class="ld-cn" style="left:calc(10% - 19px);top:88.5%;--w:38px;--r:-28deg;--d:-1.1s"><svg viewBox="0 0 44 34"><use href="#ldC"/></svg></i><i class="ld-cn" style="left:calc(29% - 10px);top:95%;--w:20px;--r:34deg;--d:-1.9s"><svg viewBox="0 0 44 34"><use href="#ldC"/></svg></i><i class="ld-cn" style="left:calc(69.5% - 12px);top:93.3%;--w:24px;--r:-17deg;--d:-0.9s"><svg viewBox="0 0 44 34"><use href="#ldC"/></svg></i></div>
     <div class="ld-lg"><img src="img/logo-loading.webp" alt="" fetchpriority="high"></div>
     <div class="ld-b" aria-hidden="true"><div class="ld-n">Loot Rush</div><div class="ld-p"><i></i></div><div class="ld-t">Loading… 0%</div></div>
   </div>
