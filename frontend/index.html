@@ -555,6 +555,10 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 /* chest opening overlay */
 .cx{position:absolute;inset:0;z-index:700;opacity:0;transition:opacity .25s;background:radial-gradient(90% 60% at 50% 58%,#1b4a78 0%,#0f2540 45%,#0a121d 100%);touch-action:none;user-select:none;-webkit-user-select:none}.cx.on{opacity:1}
 .cx canvas{position:absolute;inset:0;width:100%;height:100%}
+.cx .cx-r{inset:auto;opacity:.12;transition:opacity .4s}.cx .cx-l{opacity:0;transition:opacity .4s}.cx.open .cx-r{opacity:.6}.cx.open .cx-l{opacity:1}
+.cx-f{position:absolute;inset:0;opacity:0;pointer-events:none}
+/* page behind the opened chest: moved out of view so all its animations freeze (nothing is laid out again) */
+.phone.cx-on>#scroll,.phone.cx-on>.top,.phone.cx-on>.nav{transform:translateX(-200vw)!important}
 .cx-h{position:absolute;left:0;right:0;top:calc(var(--st) + max(22px,7%));text-align:center;pointer-events:none}.cx-h b{display:block;font:900 26px/1.1 var(--font);color:#fff;text-shadow:0 2px 14px rgba(61,157,242,.6)}.cx-h span{display:block;margin-top:5px;color:#9ab8d6;font:700 13px var(--font)}
 .cx.won .cx-h{animation:cx-p .4s cubic-bezier(.2,1.5,.4,1)}@keyframes cx-p{from{transform:scale(.7);opacity:0}}
 .cx-b{position:absolute;left:50%;bottom:calc(max(22px,5%) + env(safe-area-inset-bottom,0px));width:min(260px,72%);height:50px;border-radius:16px;color:#3a2400;font:900 17px var(--font);background:linear-gradient(180deg,#ffe07a,#f5b400 55%,#e79a00);box-shadow:0 4px 0 #a86a00,0 0 24px rgba(255,190,40,.35),inset 0 1px 0 rgba(255,255,255,.55);opacity:0;transform:translate(-50%,16px);transition:opacity .25s,transform .25s}
@@ -1708,8 +1712,8 @@ const Vip={on:false,left:0,d:null,show(d){const n=v=>v.toLocaleString('en-US'),d
 $('#vipBuy').addEventListener('click',()=>{Vip.show({left:30,streak:1,tasks:['ok',[2,3],[3,3],'ok','ok',[6,10],[1,5]]});$('#scroll').scrollTo({top:0,behavior:'smooth'})});
 /* demo: Go finishes a task on the spot, Claim takes its reward; with all 7 claimed the chest can be opened */
 $('#vipTasks').addEventListener('click',e=>{const b=e.target.closest('button.vp-act');if(!b)return;const r=b.closest('.vp-it'),i=[...r.parentNode.children].indexOf(r),T=Vip.d.tasks,t=T[i];
- if(t[0]<t[1])t[0]=t[1];else{T[i]='ok';Toast.show(r.querySelector('.vp-nm').firstChild.textContent,r.querySelector('.vp-rw').textContent.trim())}Vip.show(Vip.d)});
-$('#vipOpen').addEventListener('click',()=>{if($('.cx'))return;const w=ChestOpen.pick();ChestOpen.play(w,()=>{Vip.d.won=w;Vip.show(Vip.d);Toast.show('Daily chest','+'+w.toLocaleString('en-US'))})});
+ if(t[0]<t[1])t[0]=t[1];else{T[i]='ok';Toast.show(r.querySelector('.vp-rw').textContent.trim())}Vip.show(Vip.d)});
+$('#vipOpen').addEventListener('click',()=>{if($('.cx'))return;const w=ChestOpen.pick();ChestOpen.play(w,()=>{Vip.d.won=w;Vip.show(Vip.d);Toast.show('+'+w.toLocaleString('en-US'))})});
 /* ---------- VIP daily chest: sapphire + platinum royal chest, lid ajar with light leaking out, Canvas 2D ----------
    VipChest.attach(canvas): draws into a 74×66 css canvas that sits on the old 54×47 icon box via negative margins
    (nothing moves). The chest itself is drawn once into a sprite; rays, seam light, rising sparks, a metal sweep and
@@ -1867,9 +1871,9 @@ const VipChest=(()=>{
  return {attach,art:{body,lid,rr,lin,star}}})();
 VipChest.attach($('#vpChest'));
 /* ---------- reward toast (UI only): blue capsule · success badge · label · gold chip, drawn with Canvas 2D ----------
-   Toast.show(label, '+250') drops it in under the top bar, holds ~2.5 s, then lifts it away. One at a time: a new one
-   replaces the one on screen. Long labels are cut with … to fit the screen. */
-const Toast=(()=>{const DPR=Math.min(3,Math.max(2,devicePixelRatio||1)),TAU=Math.PI*2,F='Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+   Toast.show('+250') drops it in under the top bar, holds ~2.5 s, then lifts it away. One at a time: a new one
+   replaces the one on screen. The text is always "You got" and the capsule always WIDTH px wide (fits up to +28,000). */
+const Toast=(()=>{const LABEL='You got',WIDTH=220,DPR=Math.min(3,Math.max(2,devicePixelRatio||1)),TAU=Math.PI*2,F='Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
  const rr=(g,x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
  const CROWN=new Path2D('M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z');
  
@@ -1902,13 +1906,10 @@ const Toast=(()=>{const DPR=Math.min(3,Math.max(2,devicePixelRatio||1)),TAU=Math
    g.beginPath();g.moveTo(x,y-r);g.quadraticCurveTo(x+q,y-q,x+r,y);g.quadraticCurveTo(x+q,y+q,x,y+r);g.quadraticCurveTo(x-q,y+q,x-r,y);g.quadraticCurveTo(x-q,y-q,x,y-r);g.fill();g.restore()}
  function rays(g,cx,cy,r0,r1,n,rgb,al){g.save();const rg=g.createRadialGradient(cx,cy,r0,cx,cy,r1);rg.addColorStop(0,`rgba(${rgb},${al})`);rg.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=rg;
    for(let i=0;i<n;i++){const a=i/n*TAU,w=TAU/n*.28;g.beginPath();g.moveTo(cx+Math.cos(a-w*.3)*r0,cy+Math.sin(a-w*.3)*r0);g.lineTo(cx+Math.cos(a-w)*r1,cy+Math.sin(a-w)*r1);g.lineTo(cx+Math.cos(a+w)*r1,cy+Math.sin(a+w)*r1);g.lineTo(cx+Math.cos(a+w*.3)*r0,cy+Math.sin(a+w*.3)*r0);g.fill()}g.restore()}
- function capsule(label,amount,maxW){
+ function capsule(label,amount){
    const H=46,PAD=14,m=document.createElement('canvas').getContext('2d');
    m.font=`900 14.5px ${F}`;const aw0=m.measureText(amount).width;m.font=`700 14px ${F}`;
-   /* a long label is cut with … so the capsule never gets wider than maxW */
-   const room=maxW-PAD*2-(6+34+10+12+aw0+36+6);if(m.measureText(label).width>room){while(label.length>1&&m.measureText(label+'…').width>room)label=label.slice(0,-1);label=label.trimEnd()+'…'}
-   const lw=m.measureText(label).width;m.font=`900 14.5px ${F}`;const aw=m.measureText(amount).width;
-   const chipW=aw+36,w=Math.ceil(6+34+10+lw+12+chipW+6),c=document.createElement('canvas'),CW=w+PAD*2,CH=H+PAD*2+6;
+   const chipW=aw0+36,w=Math.max(WIDTH,Math.ceil(6+34+10+m.measureText(label).width+12+chipW+6)),c=document.createElement('canvas'),CW=w+PAD*2,CH=H+PAD*2+6;
    c.width=CW*DPR;c.height=CH*DPR;c.style.width=CW+'px';c.style.height=CH+'px';const g=c.getContext('2d');g.scale(DPR,DPR);
    const x=PAD,y=PAD,r=H/2;
    g.save();g.shadowColor='rgba(20,80,180,.5)';g.shadowBlur=18;g.shadowOffsetY=7;rr(g,x,y,w,H,r);g.fillStyle='#2f7fe0';g.fill();g.restore();
@@ -1940,8 +1941,8 @@ const Toast=(()=>{const DPR=Math.min(3,Math.max(2,devicePixelRatio||1)),TAU=Math
  const box=document.createElement('div');box.className='tst';box.setAttribute('role','status');box.setAttribute('aria-live','polite');$('#phone').appendChild(box);
  let cur=null,tm=0;
  const hide=c=>{c.classList.remove('on');setTimeout(()=>c.remove(),420)};
- function show(label,amount){if(cur){clearTimeout(tm);hide(cur)}
-   const c=capsule(label,amount,box.clientWidth||$('#phone').clientWidth);c.setAttribute('aria-label',label+' '+amount+' Gold');c.style.left='50%';c.style.marginLeft=-parseFloat(c.style.width)/2+'px';box.appendChild(c);cur=c;
+ function show(amount){if(cur){clearTimeout(tm);hide(cur)}
+   const c=capsule(LABEL,amount);c.setAttribute('aria-label',LABEL+' '+amount+' Gold');c.style.left='50%';c.style.marginLeft=-parseFloat(c.style.width)/2+'px';box.appendChild(c);cur=c;
    requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.add('on')));
    try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}
    tm=setTimeout(()=>{if(cur===c){hide(c);cur=null}},2600)}
@@ -1950,14 +1951,17 @@ const Toast=(()=>{const DPR=Math.min(3,Math.max(2,devicePixelRatio||1)),TAU=Math
    ChestOpen.play(prize, done): the chest shakes, the lid swings back, a strip of prize cards runs out of the light, slows
    down and stops on prize; Collect closes it and calls done(). The prize is decided before the animation starts (by the
    backend once it exists; ChestOpen.pick() draws one with the same odds for the demo) — the strip only reveals it.
-   A tap skips to the result. Nothing runs before Open is pressed, and everything is released on close. */
+   A tap skips to the result; once the prize shows, a double tap anywhere closes it like Collect. Nothing runs before Open
+   is pressed, and everything is released on close. Kept light for phones: the rays, light column and flash are still
+   layers that only fade, shadows and glows are drawn once, the page behind is moved away (its animations freeze), and the
+   clock is real time, so a slow phone drops frames instead of playing in slow motion. */
 const ChestOpen=(()=>{
  /* prize, chance % — averages 869 a day, which is what the VIP plan's $3.10 a month counts on */
  const ODDS=[[600,13],[700,14],[800,20],[900,21],[1000,20],[1200,12]],TOP=1200;
  const pick=()=>{let r=Math.random()*100;for(const [v,p] of ODDS)if((r-=p)<0)return v;return ODDS[0][0]};
  const TAU=Math.PI*2,A=VipChest.art,FN='Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',fmt=n=>n.toLocaleString('en-US');
  const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),out=(t,p=3)=>1-(1-cl(t))**p,back=(t,s=1.7)=>{t=cl(t)-1;return 1+(s+1)*t*t*t+s*t*t};
- const S={shake:.35,open:1.1,reel:1.35,stop:4.9,win:5.2},END=30; /* seconds; END = card index that wins */
+ const S={shake:.3,open:.95,reel:1.15,stop:4.4,win:4.65},END=30; /* seconds; END = card index that wins */
  const buzz=f=>{try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))f(tg.HapticFeedback)}catch(_){}};
  const make=(w,h,d,f)=>{const c=document.createElement('canvas');c.width=Math.ceil(w*d);c.height=Math.ceil(h*d);const g=c.getContext('2d');g.scale(d,d);f(g);return c};
  const box=(g,x,y,w,h,r)=>{g.beginPath();A.rr(g,x,y,w,h,r)};
@@ -1983,14 +1987,21 @@ const ChestOpen=(()=>{
 
  function play(prize,done){
    const root=document.createElement('div');root.className='cx';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Daily chest');
-   root.innerHTML='<canvas aria-hidden="true"></canvas><div class="cx-h"><b>Daily chest</b><span>Good luck!</span></div><p class="cx-sr" aria-live="polite"></p><button class="cx-b" type="button" disabled>Collect</button>';
-   $('.phone').append(root);const cv=root.firstChild,g=cv.getContext('2d'),hd=root.children[1],bt=root.lastChild,big=prize>=TOP;
-   const W=root.clientWidth,H=root.clientHeight,D=Math.min(2.5,Math.max(1.5,devicePixelRatio||1));cv.width=Math.round(W*D);cv.height=Math.round(H*D);
+   root.innerHTML='<div class="cx-f"></div><canvas class="cx-c" aria-hidden="true"></canvas><div class="cx-h"><b>Daily chest</b><span>Good luck!</span></div><p class="cx-sr" aria-live="polite"></p><button class="cx-b" type="button" disabled>Collect</button>';
+   const ph=$('.phone');ph.append(root);const cv=root.querySelector('.cx-c'),hd=root.querySelector('.cx-h'),sr=root.querySelector('.cx-sr'),bt=root.lastChild,big=prize>=TOP;let g=cv.getContext('2d');
+   const W=root.clientWidth,H=root.clientHeight,D=Math.min(2,Math.max(1.5,devicePixelRatio||1));cv.width=Math.round(W*D);cv.height=Math.round(H*D);
    /* layout: u = px per chest unit (the chest is a 64×56 drawing), rim = the chest's opening, ry = the strip's middle */
    const u=Math.min(W*.6,H*.33,270)/50,cx=W/2,rim=H*.645,cw=Math.min(W*.255,H*.15,108),ch=cw*1.24,ry=Math.min(H*.35,rim-23*u-ch*.56),step=cw+9,cR=Math.min(cw*.56,58);
    const bodyS=make(64*u,58*u,D,q=>{q.scale(u,u);A.body(q)}),lidS=make(64*u,58*u,D,q=>{q.scale(u,u);A.lid(q)}),cards={};ODDS.forEach(([v])=>cards[v]=make(cw+24,ch+24,D*1.15,q=>card(q,cw,ch,v)));
    const coinS=make(cR*3.4,cR*3.4,D*1.2,q=>Toast.coin(q,cR*1.7,cR*1.6,cR)),mini=make(34,34,D,q=>Toast.coin(q,17,16,10));
    const rayS=make(H*.9,H*.9,.6,q=>{const c=H*.45;for(let i=0;i<18;i++){const a=i/18*TAU,w=i%2?.055:.085,rg=q.createRadialGradient(c,c,10,c,c,c);rg.addColorStop(0,'rgba(190,230,255,.5)');rg.addColorStop(1,'rgba(120,195,255,0)');q.fillStyle=rg;q.beginPath();q.moveTo(c,c);q.arc(c,c,c,a-w,a+w);q.closePath();q.fill()}});
+   /* still layers behind the chest: rays and the column of light (faded in by CSS when the lid opens) */
+   const beamS=make(W,H,.75,q=>{q.globalCompositeOperation='lighter';const top=ry-ch;for(const [w0,w1,k] of [[20,34,.55],[13,20,.9]]){q.fillStyle=A.lin(q,0,rim,0,top,[[0,`rgba(215,242,255,${.44*k})`],[.55,`rgba(110,195,255,${.18*k})`],[1,'rgba(110,195,255,0)']]);q.beginPath();q.moveTo(cx-w0*u,rim);q.lineTo(cx-w1*u,top);q.lineTo(cx+w1*u,top);q.lineTo(cx+w0*u,rim);q.closePath();q.fill()}});
+   rayS.className='cx-r';rayS.style.cssText=`width:${H*.9}px;height:${H*.9}px;left:${cx-H*.45}px;top:${rim-6*u-H*.45}px`;beamS.className='cx-l';root.prepend(rayS,beamS);root.querySelector('.cx-f').style.background=`radial-gradient(circle ${H*.6}px at 50% ${rim}px,rgba(235,250,255,.6),rgba(160,220,255,0))`;
+   /* glows, drawn once */
+   const dot=k=>make(24,24,D,q=>{const rg=q.createRadialGradient(12,12,0,12,12,12);rg.addColorStop(0,'#fff');rg.addColorStop(.35,k==='gold'?'rgba(255,205,80,.8)':'rgba(140,215,255,.7)');rg.addColorStop(1,'rgba(120,200,255,0)');q.fillStyle=rg;q.fillRect(0,0,24,24)}),dots={spark:dot('spark'),gold:dot('gold')};
+   const haloS=make(200,200,1,q=>{const hg=q.createRadialGradient(100,100,0,100,100,100);hg.addColorStop(0,'rgba(255,205,80,.5)');hg.addColorStop(1,'rgba(255,180,40,0)');q.fillStyle=hg;q.fillRect(0,0,200,200)});
+   const ptrS=make(46,40,D,q=>{q.beginPath();q.moveTo(14,14);q.lineTo(32,14);q.lineTo(23,25);q.closePath();q.shadowColor='rgba(120,210,255,.9)';q.shadowBlur=10*D;q.fillStyle=A.lin(q,0,25,0,14,[[0,'#ffffff'],[.5,'#a8d4f5'],[1,'#5f8fb8']]);q.fill();q.shadowBlur=0;q.lineWidth=1;q.strokeStyle='rgba(6,22,46,.7)';q.stroke()});
    const items=strip(prize),off=(Math.random()-.5)*.62;let t=0,last=0,raf=0,idx=0,kick=0,tick=0,shakeN=0,ps=[],f={},dead=false;
    const pos=()=>t<S.reel?0:t<S.stop?(END+off)*out((t-S.reel)/(S.stop-S.reel),3.3):END+off*(1-out((t-S.stop)/(S.win-S.stop),2));
    const burst=(n,x,y,sp,kind)=>{for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-.5)*(kind==='coin'?2.5:2.1),v=sp*(.45+Math.random()*.75);ps.push({k:kind,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:0,m:kind==='coin'?1.5+Math.random()*.8:.6+Math.random()*.9,s:kind==='coin'?.55+Math.random()*.6:1+Math.random()*2.2,r:Math.random()*TAU,w:4+Math.random()*7})}};
@@ -2010,8 +2021,7 @@ const ChestOpen=(()=>{
      const gg=g.createRadialGradient(32,35.2,0,32,35.2,9);gg.addColorStop(0,`rgba(190,238,255,${.25+sh*.6})`);gg.addColorStop(1,'rgba(120,200,255,0)');g.save();g.globalCompositeOperation='lighter';g.fillStyle=gg;g.beginPath();g.arc(32,35.2,9,0,TAU);g.fill();g.restore()}
 
    function pointer(){const k=out((t-S.reel-.15)/.3)*(1-cl((t-S.win)/.2));if(k<=0)return;g.save();g.globalAlpha=k;const hh=ch*.56+7+kick*3;
-     for(const d of [-1,1]){const y=ry+d*hh;g.beginPath();g.moveTo(cx-9,y+d*11);g.lineTo(cx+9,y+d*11);g.lineTo(cx,y);g.closePath();g.shadowColor='rgba(120,210,255,.9)';g.shadowBlur=10*D;
-       g.fillStyle=A.lin(g,0,y,0,y+d*11,[[0,'#ffffff'],[.5,'#a8d4f5'],[1,'#5f8fb8']]);g.fill();g.shadowBlur=0;g.lineWidth=1;g.strokeStyle='rgba(6,22,46,.7)';g.stroke()}g.restore()}
+     for(const d of [-1,1]){g.save();g.translate(cx,ry+d*hh);if(d>0)g.scale(1,-1);g.drawImage(ptrS,-23,-25,46,40);g.restore()}g.restore()}
 
    function reel(){if(t<S.reel-.05)return;const p=pos(),e=back((t-S.reel+.05)/.42,1.1),w=cl((t-S.win)/.55),y0=rim+(ry-rim)*e;
      const L=[];for(let i=Math.max(0,Math.floor(p-3));i<=Math.min(items.length-1,Math.ceil(p+3));i++)L.push(i);L.sort((a,b)=>Math.abs(b-p)-Math.abs(a-p));
@@ -2021,7 +2031,7 @@ const ChestOpen=(()=>{
      g.globalAlpha=1}
 
    function result(){const k=(t-S.win-.3)/.45;if(k<=0)return;const b=back(k,2),y=ry-cR*.35,fl=1+.03*Math.sin(t*2.4),s=cR*3.4*b*fl;
-     g.save();g.globalCompositeOperation='lighter';const hg=g.createRadialGradient(cx,y,0,cx,y,cR*3.2);hg.addColorStop(0,`rgba(255,205,80,${.5*cl(k)})`);hg.addColorStop(1,'rgba(255,180,40,0)');g.fillStyle=hg;g.beginPath();g.arc(cx,y,cR*3.2,0,TAU);g.fill();g.restore();
+     g.save();g.globalCompositeOperation='lighter';g.globalAlpha=cl(k);g.drawImage(haloS,cx-cR*3.2,y-cR*3.2,cR*6.4,cR*6.4);g.restore();
      g.drawImage(coinS,cx-s/2,y-s*.47,s,s);
      const n=Math.round(prize*out((t-S.win-.35)/.9,3)),fs=Math.min(46,W*.118),ty=y+cR+fs*1.22,pop=t<S.win+1.25?1:1+.12*Math.max(0,1-(t-S.win-1.25)/.25);
      g.save();g.globalAlpha=cl(k*1.4);g.translate(cx,ty);g.scale(pop,pop);g.font=`900 ${fs}px ${FN}`;g.textAlign='center';g.textBaseline='alphabetic';g.lineJoin='round';
@@ -2030,34 +2040,34 @@ const ChestOpen=(()=>{
 
    function parts(dt){for(const p of ps){p.l+=dt;p.vy+=(p.k==='coin'?620:260)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=1-.6*dt}ps=ps.filter(p=>p.l<p.m&&p.y<H+40);
      for(const p of ps){const a=cl((1-p.l/p.m)*2.2);if(p.k==='coin'){const s=30*p.s,sx=Math.cos(p.r+p.l*p.w);g.save();g.globalAlpha=a;g.translate(p.x,p.y);g.scale(Math.max(.12,Math.abs(sx)),1);g.drawImage(mini,-s/2,-s/2,s,s);g.restore()}
-       else{g.save();g.globalAlpha=a;g.globalCompositeOperation='lighter';const r=p.s*3,rg=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r);rg.addColorStop(0,'#fff');rg.addColorStop(.35,p.k==='gold'?'rgba(255,205,80,.8)':'rgba(140,215,255,.7)');rg.addColorStop(1,'rgba(120,200,255,0)');g.fillStyle=rg;g.beginPath();g.arc(p.x,p.y,r,0,TAU);g.fill();g.restore()}}}
+       else{g.save();g.globalAlpha=a;g.globalCompositeOperation='lighter';const r=p.s*3;g.drawImage(dots[p.k],p.x-r,p.y-r,r*2,r*2);g.restore()}}}
 
    function events(){const once=(k,at,fn)=>{if(!f[k]&&t>=at){f[k]=1;if(t-at<.3)fn()}};
      if(t>=S.shake&&t<S.open){const n=Math.floor((t-S.shake)/.15);if(n!==shakeN){shakeN=n;buzz(h=>h.impactOccurred(n>2?'medium':'light'))}}
-     once('open',S.open,()=>{buzz(h=>h.impactOccurred('heavy'));burst(46,cx,rim,430,'spark')});
+     if(t>=S.open)root.classList.add('open');
+     once('open',S.open,()=>{const fl=root.querySelector('.cx-f');fl.animate&&fl.animate([{opacity:1},{opacity:0}],350);buzz(h=>h.impactOccurred('heavy'));burst(46,cx,rim,430,'spark')});
      if(t>=S.reel&&t<S.win){const i=Math.round(pos());if(i!==idx){idx=i;kick=1;if(t-tick>.045){tick=t;buzz(h=>h.selectionChanged())}}}
      if(!f.win&&t>=S.win){f.win=1;buzz(h=>h.notificationOccurred('success'));burst(big?44:24,cx,ry,big?520:430,'coin');burst(big?50:26,cx,ry,big?460:360,'gold');
-       hd.firstChild.textContent=big?'Top prize!':'You won!';hd.lastChild.textContent='Daily chest';root.classList.add('won');root.children[2].textContent=`You won ${fmt(prize)} Gold`;
+       hd.firstChild.textContent=big?'Top prize!':'You won!';hd.lastChild.textContent='Daily chest';root.classList.add('won');sr.textContent=`You won ${fmt(prize)} Gold`;
        setTimeout(()=>{if(!dead){bt.disabled=false;bt.classList.add('on');bt.focus({preventScroll:true})}},650)}
      if(big)once('win2',S.win+.55,()=>{buzz(h=>h.impactOccurred('heavy'));burst(34,cx,rim,620,'coin')})}
 
    function draw(dt){g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,H);const inn=back(t/.35,1.3),op=cl((t-S.open)/.4),sh=t<S.open?cl((t-S.shake)/(S.open-S.shake)):0;
-     /* turning rays and the column of light */
-     const ry0=t<S.win?rim-6*u:rim-6*u+(ry-rim+6*u)*out((t-S.win)/.5);g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.12+.5*op;g.translate(cx,ry0);g.rotate(t*.14);g.drawImage(rayS,-H*.45,-H*.45,H*.9,H*.9);g.restore();
-     if(op>0){g.save();g.globalCompositeOperation='lighter';const top=ry-ch,al=op*(.42+.05*Math.sin(t*5));for(const [w0,w1,k] of [[20,34,.55],[13,20,.9]]){g.fillStyle=A.lin(g,0,rim,0,top,[[0,`rgba(215,242,255,${al*k})`],[.55,`rgba(110,195,255,${al*k*.4})`],[1,'rgba(110,195,255,0)']]);g.beginPath();g.moveTo(cx-w0*u,rim);g.lineTo(cx-w1*u,top);g.lineTo(cx+w1*u,top);g.lineTo(cx+w0*u,rim);g.closePath();g.fill()}g.restore()}
      const jx=Math.sin(t*52)*3.4*sh,sq=op>0?1-.07*Math.sin(op*Math.PI):1+.02*sh*Math.sin(t*40);
-     g.save();g.translate(cx+jx,rim+23*u);g.rotate(Math.sin(t*43)*.022*sh);g.scale(u*inn*(2-sq),u*inn*sq);g.translate(-32,-50.5);chest(sh);g.restore();
+     g.save();g.translate(cx+jx,rim+23*u);g.rotate(Math.sin(t*43)*.022*sh);g.scale(u*inn*(2-sq),u*inn*sq);g.translate(-32,-50.5);if(t>=S.open+.55)g.drawImage(openS,0,0,64,58);else chest(sh);g.restore();
      reel();pointer();result();parts(dt);
-     const fl=t>=S.open?1-(t-S.open)/.35:0;if(fl>0){const rg=g.createRadialGradient(cx,rim,0,cx,rim,H*.6);rg.addColorStop(0,`rgba(235,250,255,${.6*fl})`);rg.addColorStop(1,'rgba(160,220,255,0)');g.fillStyle=rg;g.fillRect(0,0,W,H)}
      kick=Math.max(0,kick-dt*9)}
 
-   const loop=now=>{if(dead)return;const dt=last?Math.min(.05,(now-last)/1000):0;last=now;t+=dt;events();draw(dt);raf=requestAnimationFrame(loop)};
+   /* the open chest no longer changes: one picture from then on */
+   const openS=make(64*u,58*u,D,q=>{const g0=g,t0=t;g=q;t=99;q.scale(u,u);chest(0);g=g0;t=t0});
+   const loop=now=>{if(dead)return;const dt=last?Math.min(.25,(now-last)/1000):0;last=now;t+=dt;events();draw(dt);raf=requestAnimationFrame(loop)};
    const v77=!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('7.7'));if(v77)tg.disableVerticalSwipes();
-   root.addEventListener('click',e=>{if(e.target!==bt&&t>S.shake&&t<S.win)t=S.win});
-   bt.addEventListener('click',()=>{if(dead)return;dead=true;cancelAnimationFrame(raf);if(v77)tg.enableVerticalSwipes();root.classList.remove('on');done&&done();
-     setTimeout(()=>{root.remove();[cv,bodyS,lidS,coinS,mini,rayS,...Object.values(cards)].forEach(c=>c.width=c.height=0)},260)});
+   let tap=0;root.addEventListener('click',e=>{if(e.target===bt)return;if(t<S.win){if(t>S.shake)t=S.win;return}
+     if(bt.disabled)return;const n=performance.now();if(n-tap<450)bt.click();else tap=n});
+   bt.addEventListener('click',()=>{if(dead)return;dead=true;cancelAnimationFrame(raf);clearTimeout(away);ph.classList.remove('cx-on');wakeIcons(cur);if(v77)tg.enableVerticalSwipes();root.classList.remove('on');done&&done();
+     setTimeout(()=>{root.remove();[cv,bodyS,lidS,openS,coinS,mini,rayS,beamS,haloS,ptrS,dots.spark,dots.gold,...Object.values(cards)].forEach(c=>c.width=c.height=0)},260)});
    if(matchMedia('(prefers-reduced-motion: reduce)').matches)t=S.win;
-   root.offsetHeight;root.classList.add('on');raf=requestAnimationFrame(loop)}
+   root.offsetHeight;root.classList.add('on');const away=setTimeout(()=>ph.classList.add('cx-on'),280);raf=requestAnimationFrame(loop)}
  return {play,pick}})();
 window.Toast=Toast;window.VipFrame=VipFrame;
 /* ---------- Profile sheet (UI only): opens from the top-bar avatar ----------
@@ -2089,8 +2099,7 @@ window.Toast=Toast;window.VipFrame=VipFrame;
    setTimeout(()=>{if(!fromPf)pp.classList.remove('from-pf')},320)}));
  $('#pfAnim').addEventListener('click',e=>{const b=e.currentTarget;b.setAttribute('aria-checked',b.getAttribute('aria-checked')==='true'?'false':'true')})}
 /* Daily streak: Claim shows the reward toast (UI only — the backend pays the reward and advances the day) */
-$('#dsClaim').addEventListener('click',e=>{const t=e.currentTarget.textContent,d=(t.match(/day\s*(\d+)/i)||[])[1],a=(t.match(/\+[\d,]+/)||['+25'])[0];
- Toast.show('Daily streak'+(d?' · Day '+d:''),a)});
+$('#dsClaim').addEventListener('click',e=>{Toast.show((e.currentTarget.textContent.match(/\+[\d,]+/)||['+25'])[0])});
 /* ---------- Daily Lock (Canvas 2D). UI only — the backend checks the code and pays the reward ----------
    Icon: animated 🔐 (anim/icons/lock.tgs) — rests on its first frame, plays once (opens and closes) on every Unlock press.
    Dials: 3 steel cylinders with knurled (zigzag) rims, digits 0–9 around each. Drag a dial up/down (it follows the finger,
