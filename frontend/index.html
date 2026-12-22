@@ -46,9 +46,9 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .tst canvas.on{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.tst canvas{transform:none;transition:opacity .2s}}
 /* bot logo next to the avatar. When large balances leave no room for it, it wraps below the clipped line and is simply not shown */
-.top-l{flex:1;min-width:0;height:38px;margin-right:8px;overflow:hidden;display:flex;flex-wrap:wrap;align-content:flex-start}
-.top-l::before{content:"";width:1px;height:38px}
-.top-l img{display:block;width:36px;height:36px;margin:1px 0 1px 10px;border-radius:10px}
+.top-l{flex:1;min-width:0;height:42px;margin-right:8px;overflow:hidden;display:flex;flex-wrap:wrap;align-content:flex-start}
+.top-l::before{content:"";width:1px;height:42px}
+.top-l img{display:block;width:42px;height:42px;margin-left:8px}
 /* ---------- loading screen: shown for 4 s while the app starts underneath (progress is only for show) ---------- */
 .ld{position:absolute;inset:0;z-index:900;overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 50%,#59d2ff 0,#1f95f5 34%,#0f55cf 68%,#082a86 100%);transition:opacity .38s ease}
 .ld.out{opacity:0;pointer-events:none}
@@ -903,7 +903,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
   <div id="sky" aria-hidden="true"></div>
   <header class="top">
     <div class="ava" aria-label="Your profile"><span><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="avg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb4cf"/><stop offset="1" stop-color="#6f86a6"/></linearGradient></defs><circle cx="16" cy="12.4" r="5.6" fill="url(#avg)"/><path d="M5.5 30c.6-6.6 5-10.4 10.5-10.4S25.9 23.4 26.5 30z" fill="url(#avg)"/></svg></span></div>
-    <div class="top-l"><img src="img/logo-top.webp" alt="Loot Rush" width="36" height="36"></div>
+    <div class="top-l"><img src="img/logo-top.webp" alt="Loot Rush" width="42" height="42"></div>
     <div class="pills">
       <div class="pill" id="goldPill"><span class="goldCoin"><svg viewBox="0 0 24 24" fill="#8a5a00"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg></span><span class="v"><b id="goldBal">0</b></span></div>
       <div class="pill" id="usdtPill"><span class="usdtCoin"></span><span class="v"><b id="usdtBal">0.000</b></span></div>
