@@ -118,6 +118,10 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
    21 round flags in list order, from circle-flags (MIT License, Copyright (c) HatScripts) */
 .ws-lg{overflow:hidden}.ws-lg .ws-dim{background:none}
 .ws-lg .ws-sheet{height:var(--lg-h,auto);transform:translateX(100%);will-change:transform}.ws-lg.on .ws-sheet{transform:none}.ws-lg.dn:not(.on) .ws-sheet{transform:translateY(100%)}
+/* always-visible scroll bar on the right (phones hide their own): shows there are more languages, can be dragged */
+.lg-sb{position:sticky;top:52px;z-index:4;height:0}.lg-sb>span{position:absolute;right:-16px;top:0;width:22px;height:calc(var(--lg-h) - 76px);touch-action:none;cursor:pointer}
+.lg-sb>span::before{content:"";position:absolute;right:5px;top:0;bottom:0;width:5px;border-radius:3px;background:rgba(255,255,255,.08)}
+.lg-sb i{position:absolute;right:5px;top:0;width:5px;height:var(--th,40%);border-radius:3px;background:linear-gradient(180deg,#3dc9ff,#1f74ff);will-change:transform}
 .lg-l{margin-top:8px;border-radius:18px;background:#1f2935;overflow:hidden}
 .lg-r{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 14px 7px 12px;border-top:1px solid rgba(255,255,255,.05);text-align:left}.lg-r:first-child{border-top:0}
 .lg-r:active{background:rgba(255,255,255,.03)}.lg-r[aria-checked="true"]{background:rgba(40,140,255,.12)}
@@ -1200,6 +1204,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
   <div class="ws ws-lg" id="wsLg" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="wsLgT">
       <div class="ws-hd"><i class="ws-grab"></i><button class="ws-back" type="button" data-ws-close aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="ws-ht"><span class="ws-hi ws-bl"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg></span><b id="wsLgT">Language</b></div></div>
+      <div class="lg-sb" id="lgBar" aria-hidden="true"><span><i></i></span></div>
       <div class="lg-l" id="lgList" role="radiogroup" aria-labelledby="wsLgT"></div>
     </div></div>
   <!-- How Loot Rush works (Channel and Support have no links yet) -->
@@ -2171,13 +2176,21 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  pp.querySelectorAll('[data-ws-close]').forEach(b=>b.addEventListener('click',()=>{if(!fromPf)return;fromPf=false;open();
    setTimeout(()=>{if(!fromPf)pp.classList.remove('from-pf')},320)}));
  /* Language: opens over the profile, so closing it in any way leaves the profile there */
- const lg=$('#wsLg'),LANGS=[['en','English','English'],['ru','Русский','Russian'],['uk','Українська','Ukrainian'],['uz','Oʻzbekcha','Uzbek'],['id','Bahasa Indonesia','Indonesian'],['vi','Tiếng Việt','Vietnamese'],['hi','हिन्दी','Hindi'],
+ let lgBar;const lg=$('#wsLg'),LANGS=[['en','English','English'],['ru','Русский','Russian'],['uk','Українська','Ukrainian'],['uz','Oʻzbekcha','Uzbek'],['id','Bahasa Indonesia','Indonesian'],['vi','Tiếng Việt','Vietnamese'],['hi','हिन्दी','Hindi'],
   ['tr','Türkçe','Turkish'],['pt-BR','Português','Portuguese'],['es','Español','Spanish'],['fil','Filipino','Filipino'],['bn','বাংলা','Bengali'],['th','ไทย','Thai'],['my','မြန်မာ','Burmese'],['fr','Français','French'],
   ['zh-Hans','中文','Chinese'],['de','Deutsch','German'],['pl','Polski','Polish'],['it','Italiano','Italian'],['fa','فارسی','Persian'],['ar','العربية','Arabic']];
  $('#lgList').innerHTML=LANGS.map(([c,n,e],i)=>`<button class="lg-r" type="button" role="radio" aria-checked="${!i}"><i class="lg-f" style="--i:${i}"></i><span class="lg-t"><b lang="${c}">${n}</b><span>${e}</span></span><span class="lg-c"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span></button>`).join('');
  $('#pfLang').addEventListener('click',()=>{const h=lg.querySelector('.ws-sheet');h.style.setProperty('--lg-h',w.querySelector('.ws-sheet').offsetHeight+'px');lg.classList.remove('dn');
   /* drawn off screen first, with its flags ready, and only then slides in: nothing appears late during the slide */
-  Promise.race([flags(),new Promise(r=>setTimeout(r,250))]).then(()=>{lg.hidden=false;h.scrollTop=0;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(w.classList.contains('on'))lg.classList.add('on');else lg.hidden=true}))})});
+  Promise.race([flags(),new Promise(r=>setTimeout(r,250))]).then(()=>{lg.hidden=false;h.scrollTop=0;lgBar();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(w.classList.contains('on'))lg.classList.add('on');else lg.hidden=true}))})});
+ {const h=lg.querySelector('.ws-sheet'),t=$('#lgBar span'),i=$('#lgBar i');let off=0;
+  const max=()=>Math.max(1,h.scrollHeight-h.clientHeight),room=()=>t.clientHeight-i.offsetHeight;
+  lgBar=()=>{i.style.setProperty('--th',Math.min(100,h.clientHeight/h.scrollHeight*100)+'%');i.style.transform=`translateY(${Math.min(1,Math.max(0,h.scrollTop/max()))*room()}px)`};
+  h.addEventListener('scroll',lgBar,{passive:true});
+  const to=e=>{h.scrollTop=(e.clientY-t.getBoundingClientRect().top-off)/Math.max(1,room())*max()};
+  t.addEventListener('pointerdown',e=>{const r=i.getBoundingClientRect();off=e.clientY>=r.top&&e.clientY<=r.bottom?e.clientY-r.top:r.height/2;t.setPointerCapture(e.pointerId);to(e)});
+  t.addEventListener('pointermove',e=>{if(t.hasPointerCapture(e.pointerId))to(e)});
+  ['touchstart','touchmove','touchend','touchcancel'].forEach(k=>t.addEventListener(k,e=>e.stopPropagation(),{passive:true}))} /* not a swipe-to-close */
  $('#lgList').addEventListener('click',e=>{const r=e.target.closest('.lg-r');if(!r)return;const all=[...e.currentTarget.children];
   all.forEach(x=>x.setAttribute('aria-checked',x===r));$('#pfLangV').textContent=LANGS[all.indexOf(r)][1];
   try{if(tg&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.selectionChanged()}catch(_){}});
