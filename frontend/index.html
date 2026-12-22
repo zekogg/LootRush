@@ -117,7 +117,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 /* Language: slides in from the right over the profile, at the profile's height. Flags: one picture (img/flags.webp),
    21 round flags in list order, from circle-flags (MIT License, Copyright (c) HatScripts) */
 .ws-lg{overflow:hidden}.ws-lg .ws-dim{background:none}
-.ws-lg .ws-sheet{height:var(--lg-h,auto);transform:translateX(100%)}.ws-lg.on .ws-sheet{transform:none}.ws-lg.dn:not(.on) .ws-sheet{transform:translateY(100%)}
+.ws-lg .ws-sheet{height:var(--lg-h,auto);transform:translateX(100%);will-change:transform}.ws-lg.on .ws-sheet{transform:none}.ws-lg.dn:not(.on) .ws-sheet{transform:translateY(100%)}
 .lg-l{margin-top:8px;border-radius:18px;background:#1f2935;overflow:hidden}
 .lg-r{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 14px 7px 12px;border-top:1px solid rgba(255,255,255,.05);text-align:left}.lg-r:first-child{border-top:0}
 .lg-r:active{background:rgba(255,255,255,.03)}.lg-r[aria-checked="true"]{background:rgba(40,140,255,.12)}
@@ -2150,7 +2150,8 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  $('#pfUser').textContent=u.username?'@'+u.username:'';if(u.id)$('#pfIdV').textContent=u.id;
  if(u.photo_url){const im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onload=()=>$('#pfAv').replaceChildren(im);im.src=u.photo_url}
  let fa=0,fc=null;
- const open=()=>{w.classList.toggle('vip',Vip.on);if(Vip.on)$('#pfVipDays').textContent=Vip.left;
+ let fl=null;const flags=()=>{if(!fl){fl=new Image();fl.src='img/flags.webp'}return fl.decode().catch(()=>{fl=null})}; /* flags of the Language sheet, fetched when the profile opens */
+ const open=()=>{flags();w.classList.toggle('vip',Vip.on);if(Vip.on)$('#pfVipDays').textContent=Vip.left;
    w.querySelector('.ws-sheet').scrollTop=0;w.hidden=false;w.offsetHeight;w.classList.add('on');
    const a=matchMedia('(max-height:614px)').matches?25:28; /* frame radius follows the avatar size (smaller on short screens) */
    if(Vip.on&&fa!==a){fc&&fc.remove();fa=a;fc=VipFrame.attach($('#pfAw'),a)}};
@@ -2174,7 +2175,9 @@ window.Toast=Toast;window.VipFrame=VipFrame;
   ['tr','Türkçe','Turkish'],['pt-BR','Português','Portuguese'],['es','Español','Spanish'],['fil','Filipino','Filipino'],['bn','বাংলা','Bengali'],['th','ไทย','Thai'],['my','မြန်မာ','Burmese'],['fr','Français','French'],
   ['zh-Hans','中文','Chinese'],['de','Deutsch','German'],['pl','Polski','Polish'],['it','Italiano','Italian'],['fa','فارسی','Persian'],['ar','العربية','Arabic']];
  $('#lgList').innerHTML=LANGS.map(([c,n,e],i)=>`<button class="lg-r" type="button" role="radio" aria-checked="${!i}"><i class="lg-f" style="--i:${i}"></i><span class="lg-t"><b lang="${c}">${n}</b><span>${e}</span></span><span class="lg-c"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span></button>`).join('');
- $('#pfLang').addEventListener('click',()=>{const h=lg.querySelector('.ws-sheet');h.style.setProperty('--lg-h',w.querySelector('.ws-sheet').offsetHeight+'px');lg.classList.remove('dn');lg.hidden=false;h.scrollTop=0;lg.offsetHeight;lg.classList.add('on')});
+ $('#pfLang').addEventListener('click',()=>{const h=lg.querySelector('.ws-sheet');h.style.setProperty('--lg-h',w.querySelector('.ws-sheet').offsetHeight+'px');lg.classList.remove('dn');
+  /* drawn off screen first, with its flags ready, and only then slides in: nothing appears late during the slide */
+  Promise.race([flags(),new Promise(r=>setTimeout(r,250))]).then(()=>{lg.hidden=false;h.scrollTop=0;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(w.classList.contains('on'))lg.classList.add('on');else lg.hidden=true}))})});
  $('#lgList').addEventListener('click',e=>{const r=e.target.closest('.lg-r');if(!r)return;const all=[...e.currentTarget.children];
   all.forEach(x=>x.setAttribute('aria-checked',x===r));$('#pfLangV').textContent=LANGS[all.indexOf(r)][1];
   try{if(tg&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.selectionChanged()}catch(_){}});
