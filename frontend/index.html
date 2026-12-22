@@ -1230,17 +1230,18 @@ const tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand()}
 const Coin=(()=>{const TAU=Math.PI*2;
  const lin=(g,x0,y0,x1,y1,s)=>{const q=g.createLinearGradient(x0,y0,x1,y1);for(const [o,c] of s)q.addColorStop(o,c);return q},rad=(g,x,y,r0,r1,s)=>{const q=g.createRadialGradient(x,y,r0,x,y,r1);for(const [o,c] of s)q.addColorStop(o,c);return q};
  const disc=(g,x,y,r)=>{g.beginPath();g.arc(x,y,r,0,TAU)};
- const body=g=>{g.beginPath();g.moveTo(-.5,-.1);g.quadraticCurveTo(-.47,-.165,-.405,-.125);g.lineTo(-.228,-.012);g.lineTo(-.066,-.3);g.lineTo(.066,-.3);g.lineTo(.248,-.034);g.lineTo(.445,-.175);g.quadraticCurveTo(.52,-.205,.53,-.13);g.lineTo(.436,.285);g.quadraticCurveTo(.428,.318,.392,.312);g.quadraticCurveTo(.03,.19,-.335,.335);g.quadraticCurveTo(-.375,.345,-.385,.31);g.closePath()};
- const BALLS=[[-.475,-.175,.102],[.01,-.395,.12],[.52,-.24,.102]];
+ const body=g=>{g.beginPath();g.moveTo(-.52,-.1);g.quadraticCurveTo(-.51,-.185,-.43,-.145);g.lineTo(-.238,-.015);g.lineTo(-.066,-.3);g.lineTo(.066,-.3);g.lineTo(.238,-.015);g.lineTo(.43,-.145);g.quadraticCurveTo(.51,-.185,.52,-.1);
+  g.lineTo(.415,.295);g.quadraticCurveTo(.405,.33,.368,.324);g.quadraticCurveTo(0,.22,-.368,.324);g.quadraticCurveTo(-.405,.33,-.415,.295);g.closePath()};
+ const BALLS=[[-.5,-.205,.102],[0,-.395,.12],[.5,-.205,.102]];
  function draw(g,cx,cy,R,px=0){if(!px){const m=g.getTransform();px=R*Math.hypot(m.a,m.b)}const big=px>=44,tiny=px<26;
   g.save();g.translate(cx,cy+R*.05);g.scale(R*1.05,R*1.05);g.lineJoin='round';g.lineCap='round';
   /* soft shadow on the ground */
-  disc(g,.03,.1,.98);g.fillStyle=rad(g,.03,.1,.8,1.0,[[0,'rgba(40,16,0,.5)'],[1,'rgba(40,16,0,0)']]);g.fill();
-  /* edge: the coin's thickness, seen at the lower right */
-  const ex=.05,ey=.065,r=.925;
+  disc(g,0,.1,.98);g.fillStyle=rad(g,0,.1,.8,1.0,[[0,'rgba(40,16,0,.5)'],[1,'rgba(40,16,0,0)']]);g.fill();
+  /* edge: the coin's thickness, seen evenly underneath */
+  const ex=0,ey=.05,r=.925;
   g.beginPath();for(let i=0;i<=8;i++){const t=i/8;g.moveTo(-ex+2*ex*t+r,-ey+2*ey*t);g.arc(-ex+2*ex*t,-ey+2*ey*t,r,0,TAU)}
-  g.fillStyle=lin(g,-.6,.8,.9,-.5,[[0,'#d97800'],[.18,'#ffd23a'],[.34,'#c96400'],[.5,'#ffb31a'],[.62,'#a84e00'],[.78,'#ffc52e'],[1,'#b55a00']]);g.fill();
-  if(big){g.lineWidth=.016;g.strokeStyle='rgba(255,240,150,.95)';g.beginPath();g.arc(ex,ey,r-.008,-.62,2.35);g.stroke()}
+  g.fillStyle=lin(g,-r,0,r,0,[[0,'#a84e00'],[.2,'#d97800'],[.36,'#ffc52e'],[.5,'#e08a00'],[.64,'#ffc52e'],[.8,'#d97800'],[1,'#a84e00']]);g.fill();
+  if(big){g.lineWidth=.016;g.strokeStyle='rgba(255,240,150,.95)';g.beginPath();g.arc(ex,ey,r-.008,.06,Math.PI-.06);g.stroke()}
   g.translate(-ex,-ey);
   /* rim: polished band with soft light and dark turns */
   disc(g,0,0,r);g.fillStyle='#ffc21c';g.fill();
@@ -1255,7 +1256,7 @@ const Coin=(()=>{const TAU=Math.PI*2;
   g.lineWidth=.16;g.strokeStyle=lin(g,0,-w,0,w*.2,[[0,'rgba(140,58,0,.75)'],[1,'rgba(140,58,0,0)']]);disc(g,.0,.05,w+.06);g.stroke();
   /* crown: cast shadow, dark outline, body, balls */
   const all=()=>{body(g);for(const [x,y,q] of BALLS){g.moveTo(x+q,y);g.arc(x,y,q,0,TAU)}},S=tiny?1.2:big?1:1.08;g.translate(0,.045);g.scale(S,S);
-  g.save();g.translate(.03,.055);all();g.fillStyle='rgba(120,42,0,.6)';g.fill();g.lineWidth=.05;g.strokeStyle='rgba(120,42,0,.35)';g.stroke();g.restore();
+  g.save();g.translate(0,.06);all();g.fillStyle='rgba(120,42,0,.6)';g.fill();g.lineWidth=.05;g.strokeStyle='rgba(120,42,0,.35)';g.stroke();g.restore();
   all();g.lineWidth=tiny?.12:.06;g.strokeStyle=tiny?'#8a3a00':'#a04600';g.stroke();
   g.save();g.translate(0,.022);body(g);g.fillStyle='#c96600';g.fill();g.restore();
   body(g);g.fillStyle=lin(g,-.5,.1,.52,0,[[0,'#ffd02c'],[.3,'#ffc414'],[.44,'#fff27a'],[.56,'#ffe75a'],[.7,'#ffbe10'],[1,'#ffd63a']]);g.fill();
@@ -1266,7 +1267,7 @@ const Coin=(()=>{const TAU=Math.PI*2;
   if(px>=60)for(const [a,s] of [[-2.32,1],[-.38,.8],[.72,.6]]){const x=Math.cos(a)*(a<-1?r-.03:w+.06),y=Math.sin(a)*(a<-1?r-.03:w+.06),q=.17*s;g.fillStyle=rad(g,x,y,0,q*1.1,[[0,'rgba(255,255,255,.95)'],[.3,'rgba(255,252,200,.6)'],[1,'rgba(255,240,120,0)']]);disc(g,x,y,q*1.1);g.fill();
    g.fillStyle='#fff';const n=q*.12;g.beginPath();g.moveTo(x,y-q);g.quadraticCurveTo(x+n,y-n,x+q,y);g.quadraticCurveTo(x+n,y+n,x,y+q);g.quadraticCurveTo(x-n,y+n,x-q,y);g.quadraticCurveTo(x-n,y-n,x,y-q);g.fill()}
   g.restore()}
- for(const [name,n,lod] of [['--coin',96,40],['--coin-s',60,20]]){const c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n*.495,n*.475,n*.46,lod);
+ for(const [name,n,lod] of [['--coin',96,40],['--coin-s',60,20]]){const c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n*.5,n*.47,n*.47,lod);
   document.documentElement.style.setProperty(name,`url(${c.toDataURL()})`)}
  return {draw}})();
 /* animated icons: where the Lottie player cannot run (iOS before 16.4, old WebViews), a canvas with data-still shows that image instead */
