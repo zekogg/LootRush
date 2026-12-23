@@ -157,6 +157,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .pill{display:flex;align-items:center;gap:6px;height:31px;padding:0 12px 0 4px;border-radius:16px;background:#212b38;border:1px solid var(--line)}
 .usdtCoin{display:block;flex:none;width:23px;height:23px;border-radius:50%;background:url(usdt.png) center/contain no-repeat}
 .pills{display:flex;align-items:center;gap:8px}
+.pill[role=button]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}.pill[role=button]:active{background:#2c394a}.pill[role=button]:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 .goldCoin,.fly{background:var(--coin) center/100% 100% no-repeat}
 .pf-c .goldCoin,.wl-bal .goldCoin,.rw .goldCoin,.vp-rw .goldCoin,.lb-pz .goldCoin,.dl-st .goldCoin,.ws-rate .goldCoin,.f3 .fx-v2 .goldCoin,.f3 .fx-ea-v .goldCoin{background-image:var(--coin-s)}
 .goldCoin{display:block;width:23px;height:23px;border-radius:50%}
@@ -1478,6 +1479,9 @@ function go(k){if(k===cur)return;const prev=cur;cur=k;$('#scroll').dataset.v=k;b
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.dataset.v===k));$('#scroll').scrollTop=0;if(k==='wallet')fitWallet();wakeIcons(k);
   if(k==='earn'){Mascot.resume();Mascot.intro&&Mascot.intro()}else{Mascot.pause();document.getElementById('sky').replaceChildren()}Vault.sync()}
 tabs.forEach(t=>t.addEventListener('click',()=>go(t.dataset.k)));earn.addEventListener('click',()=>go('earn'));
+/* both top balances open the Wallet */
+[['goldPill','Gold'],['usdtPill','USDT']].forEach(([i,n])=>{const p=document.getElementById(i);p.setAttribute('role','button');p.setAttribute('aria-description',n+', opens Wallet');p.tabIndex=0;
+  p.addEventListener('click',()=>go('wallet'));p.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go('wallet')}})});
 addEventListener('resize',shape);shape();
 /* admin only: the button in Wallet and the empty pages of the admin panel (.pg: full page, no swipe down); its code (admin.js) is loaded on the first tap.
    Hiding it is only looks: the server must check the admin on every request */
@@ -1657,7 +1661,7 @@ tkRefresh();
    if(v('6.1'))open?tg.BackButton.show():tg.BackButton.hide();
    if(v('7.7'))open?tg.disableVerticalSwipes():tg.enableVerticalSwipes()};
  const mo=new MutationObserver(sync);sheets.forEach(w=>mo.observe(w,{attributes:true,attributeFilter:['class']}));
- if(v('6.1'))tg.BackButton.onClick(()=>{if(window.LRBlocked&&LRBlocked.preview)return LRBlocked.close();const w=sheets.filter(x=>x.classList.contains('on')).pop();if(w)closeOrBack(w)})}
+ if(v('6.1'))tg.BackButton.onClick(()=>{const w=sheets.filter(x=>x.classList.contains('on')).pop();if(w)closeOrBack(w)})}
 
 /* ---------- Blocked account: 'ban' or 'link' full screen (UI only — see blocked.js); loaded when first needed ---------- */
 window.blockedScreen=(kind,data)=>{if(window.LRBlocked)return LRBlocked.show(kind,data);const s=document.createElement('script');s.src='blocked.js';s.onload=()=>LRBlocked.show(kind,data);s.onerror=()=>s.remove();document.head.appendChild(s)};
