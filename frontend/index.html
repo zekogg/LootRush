@@ -264,10 +264,10 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 
 /* ---------- wallet ---------- */
 /* big money icon: animated 💸 (anim/icons/money.tgs) on a canvas inside #walletIcon, looping while Wallet is open; size and glow stay */
-.wl-bal{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#1f2935;border-radius:18px;padding:13px 15px 14px}
+.wl-bal{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:0 8px;background:#1f2935;border-radius:18px;padding:13px 15px 14px}
 .wl-bal .wl-l{display:flex;align-items:center;gap:6px;color:var(--hint);font:500 13px var(--font)}
 .wl-bal .goldCoin,.wl-bal .usdtCoin{width:18px;height:18px}
-.wl-bal>div:last-child{text-align:right}.wl-bal>div:last-child .wl-l{justify-content:flex-end}
+.wl-g{grid-area:1/1}.wl-u{grid-area:1/3;text-align:right}.wl-u .wl-l{justify-content:flex-end}
 .wl-bal b{display:block;margin-top:6px;font:800 21px var(--font);letter-spacing:.01em;font-variant-numeric:tabular-nums}
 .wl-acts{display:flex;justify-content:space-around;margin:12px 6px 10px}
 .wl-act{display:flex;flex-direction:column;align-items:center;gap:6px;color:#4ea6e8;font:600 13px var(--font)}
@@ -310,7 +310,11 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 @media (max-height:690px){.view[data-v="wallet"] .ne-h{margin:2px 0 8px}#walletIcon{width:58px;height:58px;margin-bottom:8px}.wl-acts{margin:10px 6px 8px}.wl-bal{padding-top:10px;padding-bottom:11px}}
 
 /* wallet: "Assets" header + payout proof */
-.wl-hd{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:5px;margin:-2px 0 -2px;color:#dfe6ef;font:700 12.5px var(--font);letter-spacing:.02em}
+.wl-cn{grid-column:1/-1;position:relative;display:flex;align-items:center;height:24px;margin-top:6px;padding:0 9px;border-radius:9px;background:rgba(40,140,255,.1);color:var(--hint);font:600 11.5px var(--font);white-space:nowrap}
+/* what the Gold is worth: starts under the A of Assets (--x, set by the script, which also shrinks a long amount to fit) */
+.wl-cn em{position:absolute;left:var(--x,50%);display:flex;align-items:center;gap:5px;color:#fff;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}.wl-cn.no em{color:var(--hint)}
+.wl-cn svg{flex:none;width:12px;height:12px;fill:none;stroke:#5cb2f9;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.wl-hd{grid-area:1/2;align-self:start;display:flex;flex-direction:column;align-items:center;gap:5px;color:#dfe6ef;font:700 12.5px var(--font);letter-spacing:.02em}
 .wl-hd i{width:18px;height:2px;border-radius:1px;background:#1f5fc4}
 .wl-proof{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:40px;margin-top:10px;border-radius:14px;overflow:hidden;color:#fff;font:700 14px var(--font);
   background:repeating-linear-gradient(115deg,rgba(255,255,255,.06) 0 1px,transparent 1px 13px),linear-gradient(90deg,rgba(61,157,242,.26),rgba(157,123,255,.22) 50%,rgba(255,79,139,.26));
@@ -1084,14 +1088,15 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       </div>
     </section>
     <section class="view" data-v="wallet">
-      <div class="ne-h" style="--c:#ff4f8b"><h1>Wallet</h1><p>About $0.000 in total</p></div>
+      <div class="ne-h" style="--c:#ff4f8b"><h1>Wallet</h1><p id="wlTot">About $0.000 in total</p></div>
       <div class="sx-icon" id="walletIcon">
         <canvas data-lottie="anim/icons/money.tgs" data-still="anim/icons/money.webp" role="img" aria-label="Flying money"></canvas>
       </div>
       <div class="wl-bal">
-        <div class="wl-hd">Assets<i></i></div>
-        <div><span class="wl-l"><span class="goldCoin"></span>Gold</span><b id="walletGold">0</b></div>
-        <div><span class="wl-l"><span class="usdtCoin"></span>USDT</span><b id="walletUsdt">0.000</b></div>
+        <div class="wl-hd"><span id="wlAs">Assets</span><i></i></div>
+        <div class="wl-g"><span class="wl-l"><span class="goldCoin"></span>Gold</span><b id="walletGold">0</b></div>
+        <div class="wl-u"><span class="wl-l"><span class="usdtCoin"></span>USDT</span><b id="walletUsdt">0.000</b></div>
+        <div class="wl-cn no" id="wlCan">You can convert<em>From 1,000 Gold</em></div>
       </div>
       <div class="wl-acts">
         <button class="wl-act" id="wlDep" type="button"><i><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 8.5V18h9.5"/></svg></i>Deposit</button>
@@ -1454,7 +1459,13 @@ if(tg?.initDataUnsafe?.user?.id===MAINTENANCE_ADMIN_ID){
   $('.view[data-v="wallet"] .ne-h').insertAdjacentHTML('beforeend','<button class="adm" id="admBtn" type="button" aria-label="Admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.7c0 4.7 3.2 8.4 7.5 9.9 4.3-1.5 7.5-5.2 7.5-9.9V5.6z"/><circle cx="12" cy="9.6" r="2.3"/><path d="M8.2 16.4c.5-2.2 2-3.3 3.8-3.3s3.3 1.1 3.8 3.3"/></svg></button>');
   $('#wsLb').insertAdjacentHTML('afterend',[['wsAd','Admin'],['wsAb','Broadcast'],['wsAt','Add A Task']].map(([id,t])=>`<div class="ws ad${id==='wsAt'?'':' pg'}" id="${id}" hidden><div class="ws-dim" data-ws-close></div><div class="ws-sheet" role="dialog" aria-modal="true" aria-label="${t}"><div class="ws-hd"><i class="ws-grab"></i><button class="ws-back" type="button" data-ws-close aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button><div class="ws-ht"><b>${t}</b><span class="ad-demo">DEMO</span></div></div><div class="ad-in"></div></div></div>`).join(''));
   $('#admBtn').addEventListener('click',()=>{if(window.LRAdmin)return LRAdmin.open();if($('#admJs'))return;const s=document.createElement('script');s.id='admJs';s.src='admin.js';s.onload=()=>LRAdmin.open();s.onerror=()=>s.remove();document.head.appendChild(s)})}
-function fitWallet(){if(cur!=='wallet')return;const ic=$('#walletIcon'),pf=$('.wl-proof'),sc=$('#scroll'),vw=pf.closest('.view');
+/* Wallet balances, refreshed each time the section opens; 10,000 Gold = 0.1 USDT, minimum 1,000 Gold, as in the Convert sheet */
+function fillWallet(){const g=Math.floor(st.goldBal),ok=g>=1000,c=$('#wlCan'),e=c.querySelector('em');
+  $('#walletGold').textContent=fmtGold(g);$('#walletUsdt').textContent=st.usdtBal.toFixed(3);$('#wlTot').textContent=`About $${(g/1e5+st.usdtBal).toFixed(3)} in total`;
+  c.classList.toggle('no',!ok);e.innerHTML=ok?`${fmtGold(g)} Gold<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>${(Math.floor(g/100)/1e3).toFixed(3)} USDT`:'From 1,000 Gold';
+  c.style.setProperty('--x',$('#wlAs').getBoundingClientRect().left-c.getBoundingClientRect().left+'px');
+  for(let f=11.5;f>=8;f-=.5){e.style.fontSize=f+'px';if(e.offsetLeft+e.offsetWidth<=c.offsetWidth-7)break}}
+function fitWallet(){if(cur!=='wallet')return;fillWallet();const ic=$('#walletIcon'),pf=$('.wl-proof'),sc=$('#scroll'),vw=pf.closest('.view');
   /* measured against the view itself so its slide-in animation doesn't skew the result */
   const bottom=sc.getBoundingClientRect().top+vw.offsetTop-sc.scrollTop+pf.getBoundingClientRect().bottom-vw.getBoundingClientRect().top,target=nav.getBoundingClientRect().top-43;
   const sz=Math.round(Math.max(58,Math.min(132,ic.offsetHeight+target-bottom)));ic.style.width=ic.style.height=sz+'px'}
