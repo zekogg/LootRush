@@ -1,5 +1,5 @@
-/* Admin panel: styles, screens and code. index.html loads this file only when the admin opens the panel; the empty sheets
-   (#wsAd panel, #wsAb Broadcast, #wsAt task editor) are added there, for the admin only, so swipe, Back and the dimming work as in every sheet.
+/* Admin panel: styles, screens and code. index.html loads this file only when the admin opens the panel; the empty pages #wsAd (panel)
+   and #wsAb (Broadcast) and the task editor sheet #wsAt are added there, for the admin only, so Telegram's Back closes them like every sheet.
    UI ONLY for now: api() below answers from sample data kept in memory. When the backend is ready, api() becomes a fetch that
    sends initData, and the server must check the admin on every request (hiding the button protects nothing). */
 (function(){
@@ -13,7 +13,10 @@ const BOT='https://t.me/Loot_RushBot',APP=BOT+'?startapp',TRK=BOT+'?startapp=trk
 /* ---------- styles (all classes prefixed ad-) ---------- */
 const css=document.createElement('style');css.textContent=`
 .ad .ws-sheet{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
-#wsAd .ws-sheet,#wsAb .ws-sheet{height:calc(100% - 24px - var(--kb,0px))}#wsAd .ws-sheet{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+/* panel and Broadcast are full pages, not sheets: they cover the whole app and slide in from the right */
+.ad.pg .ws-dim,.ad.pg .ws-grab{display:none}.ad.pg .ws-ht{margin-top:8px}
+.ad.pg .ws-sheet{height:calc(100% - var(--kb,0px));max-height:none;box-sizing:border-box;border:0;border-radius:0;box-shadow:none;transform:translateX(100%)}.ad.pg.on .ws-sheet{transform:none}
+#wsAd .ws-sheet{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 .ad-demo{height:18px;padding:0 7px;border-radius:9px;background:rgba(255,184,77,.14);box-shadow:inset 0 0 0 1px rgba(255,184,77,.4);color:#ffb84d;font:800 9.5px/18px var(--font);letter-spacing:.06em}
 .ad-c{margin-top:12px;padding:14px;border-radius:18px;background:#1f2935}
 .ad-h{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:800 15.5px var(--font)}
@@ -131,7 +134,7 @@ $('#wsAd .ad-in').innerHTML=`
 <section class="ad-c">${head('find','#5ec4f3','Find User')}
  <div class="ad-f">${inp('adFind','Telegram ID',NUM+' aria-label="Telegram ID"')}${btn('find','Search')}</div>
  <div class="ad-res" id="adRes" hidden><div class="ad-nm" id="adName">—</div>
-  ${lab('Gold (Exchangeable)','adGold')}${inp('adGold','',DEC)}${lab('USDT','adUsdt')}${inp('adUsdt','',DEC)}${lab('Locked USDT (Deposited)','adLock')}${inp('adLock','',DEC)}
+  ${lab('Gold (Exchangeable)','adGold')}${inp('adGold','',DEC)}${lab('Locked USDT (Deposited)','adLock')}${inp('adLock','',DEC)}${lab('USDT','adUsdt')}${inp('adUsdt','',DEC)}
   <div class="ad-r"><span>Total USDT</span><span id="adTot">0</span></div>${btn('save','Save Balance')}
   <div id="adInfo" style="margin-top:14px"></div>
   <span class="ad-l">Linked Accounts</span><div id="adLinked"></div>${btn('banlinked','Ban All Linked','r','id="adBanL"')}</div></section>
