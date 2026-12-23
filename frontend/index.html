@@ -1659,6 +1659,9 @@ tkRefresh();
  const mo=new MutationObserver(sync);sheets.forEach(w=>mo.observe(w,{attributes:true,attributeFilter:['class']}));
  if(v('6.1'))tg.BackButton.onClick(()=>{const w=sheets.filter(x=>x.classList.contains('on')).pop();if(w)closeOrBack(w)})}
 
+/* ---------- Welcome gift: first open only (UI only — see welcome.js); loads behind the loading screen, not while maintenance hides the app ---------- */
+try{if(!localStorage.getItem('lr_welcome')&&!(MAINTENANCE_MODE&&tg?.initDataUnsafe?.user?.id!==MAINTENANCE_ADMIN_ID)){const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}}catch(_){}
+
 /* ---------- Canvas 2D art (planet + moon), drawn at 3x+ for crisp edges ---------- */
 /* hi-res Canvas 2D art: drawSaturn(canvas), drawMoon(canvas). Canvas CSS size is read from width/height attrs. */
 function hiDPI(c){const w=+c.getAttribute('width'),h=+c.getAttribute('height'),k=Math.max(3,Math.ceil(devicePixelRatio||1));
