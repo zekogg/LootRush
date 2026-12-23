@@ -585,6 +585,15 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .vp-btn{height:46px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:8px;font:800 15.5px var(--font);color:#3a2400;background:linear-gradient(180deg,#ffe07a,#f5b400 55%,#e79a00);box-shadow:0 4px 0 #a86a00,inset 0 1px 0 rgba(255,255,255,.55);transition:transform .1s,box-shadow .1s}
 .vp-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #a86a00,inset 0 1px 0 rgba(255,255,255,.55)}
 .vp-btn svg{width:19px;height:19px}
+/* Unlock VIP sheet: paid from the USDT balance (prefix vb-); .low = the balance is too small */
+.vb-h{position:relative;display:flex;flex-direction:column;align-items:center;margin:10px 0 16px;text-align:center}.vb-h::before{content:"";position:absolute;top:-34px;width:230px;height:170px;background:radial-gradient(closest-side,rgba(255,190,40,.28),transparent);pointer-events:none}.vb-h>*{position:relative}
+.vb-h img{width:84px;height:84px;display:block}.vb-h b{margin-top:6px;font:800 22px var(--font)}.vb-h span{margin-top:4px;color:#ffcf4a;font:700 13px var(--font)}
+.vb-l{border-radius:18px;background:#1f2935;padding:2px 14px;margin-bottom:16px}.vb-l div{display:flex;justify-content:space-between;align-items:center;gap:10px;height:46px;color:#aab5c4;font:600 13.5px var(--font)}.vb-l div+div{border-top:1px solid rgba(255,255,255,.06)}
+.vb-l b{display:flex;align-items:center;gap:7px;color:#fff;font:800 15px var(--font);font-variant-numeric:tabular-nums}.vb-l .usdtCoin{width:19px;height:19px}.vb-l .vb-m b{color:#ff8e98}
+.vb-l .vb-t{height:54px}.vb-t>span{color:#fff;font-weight:700}.vb-l .vb-t b{color:#3ddc96;font-size:18px}.low .vb-l .vb-m b{color:#fff}.low .vb-l .vb-t b{color:#ff7b88}
+.ws-btn.vb-pay{color:#3a2400;background:linear-gradient(180deg,#ffe07a,#f5b400 55%,#e79a00);box-shadow:0 4px 0 #a86a00,inset 0 1px 0 rgba(255,255,255,.55)}.ws-btn.vb-pay:active{transform:translateY(3px);box-shadow:0 1px 0 #a86a00,inset 0 1px 0 rgba(255,255,255,.55)}
+.ws-vb.low .vb-pay,.ws-vb:not(.low) .vb-dep{display:none}
+.vb-n{margin:13px 0 0;text-align:center;color:var(--hint);font:500 12px var(--font)}
 /* VIP page after purchase: .vp.on (parts that belong to one state only are hidden in the other) */
 .vp:not(.on) :is(#vipGot,.vp-on,.vp-bar,.vp-dts,.vp-of,.vp-cb,.vp-sd,.vp-fl,.vp-eq),.vp.on :is(.vp-mo,.vp-pk,.vp-lk,.vp-btn){display:none}
 .vp-on{display:flex;align-items:center;gap:5px;padding:3px 8px 3px 7px;border-radius:8px;background:#0f7a45;color:#eafff3;font:800 9.5px var(--font);letter-spacing:.14em;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}.vp-on i{width:6px;height:6px;border-radius:50%;background:#7dffb8;box-shadow:0 0 6px #7dffb8}
@@ -1202,6 +1211,12 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
     </div></div>
   <!-- Profile sheet (UI only — name, username and ID come from Telegram; the stats, join date and VIP days are sample values
        until the backend serves them). Opens from the avatar in the top bar. -->
+  <div class="ws ws-vb" id="wsVb" hidden><div class="ws-dim" data-ws-close></div>
+    <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="vbT"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="vb-h"><img src="anim/icons/vip.webp" alt=""><b id="vbT">Unlock VIP</b><span>30 days of VIP rewards</span></div>
+      <div class="vb-l"><div><span>Your USDT balance</span><b><span class="usdtCoin"></span><span id="vbBal"></span></b></div><div class="vb-m"><span>VIP Pass · 30 days</span><b id="vbPr"></b></div><div class="vb-t"><span id="vbTl"></span><b><span class="usdtCoin"></span><span id="vbTo"></span></b></div></div>
+      <button class="ws-btn vb-pay" id="vbPay" type="button">Pay 3 USDT</button><button class="ws-btn ws-bb vb-dep" id="vbDep" type="button">Deposit USDT</button>
+      <p class="vb-n" id="vbN"></p></div></div>
   <div class="ws ws-pf" id="wsPf" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="pfName"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="pf-hero"><div class="pf-aw" id="pfAw"><span class="pf-av" id="pfAv"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="12.4" r="5.6" fill="url(#avg)"/><path d="M5.5 30c.6-6.6 5-10.4 10.5-10.4S25.9 23.4 26.5 30z" fill="url(#avg)"/></svg></span></div>
@@ -1539,6 +1554,19 @@ document.querySelectorAll('.ck-step').forEach(b=>b.addEventListener('click',()=>
  const wD=$('#wsDep'),dA=$('#depAmt'),dN=$('#depNext');
  dA.addEventListener('input',()=>{dA.value=num(dA.value);dN.disabled=!(+dA.value>=1)});
  dN.addEventListener('click',()=>{$('#depShow').textContent=f2(dA.value)+' USDT';step(wD,2)});
+ /* Unlock VIP: 3 USDT from the balance for 30 days, no automatic renewal (UI only: the backend checks the balance, takes the payment
+    and only then turns VIP on). Demo until then: the first opening shows the real balance, the next ones a sample of 5.250;
+    Pay opens the subscribed page with sample data and no balance changes. */
+ const wV=$('#wsVb'),VIP_USDT=3;let vSeen=0,vNeed=0;
+ $('#vipBuy').addEventListener('click',()=>{const b=st.usdtBal>=VIP_USDT||!vSeen++?st.usdtBal:5.25,low=b<VIP_USDT;vNeed=VIP_USDT-b;wV.classList.toggle('low',low);
+   $('#vbBal').textContent=b.toFixed(3);$('#vbPr').textContent=(low?'':'− ')+VIP_USDT.toFixed(3);$('#vbTl').textContent=low?'You need more':'Balance after payment';$('#vbTo').textContent=Math.abs(b-VIP_USDT).toFixed(3);
+   $('#vbN').textContent=low?'Add USDT first, then come back to unlock VIP.':'One payment for 30 days. No automatic renewal.';
+   wV.querySelector('.ws-sheet').scrollTop=0;wV.hidden=false;wV.offsetHeight;wV.classList.add('on')});
+ $('#vbPay').addEventListener('click',()=>{if(!wV.classList.contains('on'))return;close(wV);
+   try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}
+   Vip.show({left:30,streak:1,tasks:['ok',[2,3],[3,3],'ok','ok',[6,10],[1,5]]});$('#scroll').scrollTo({top:0,behavior:'smooth'})});
+ /* too little USDT: Deposit opens with the missing amount filled in (at least its 1 USDT minimum) */
+ $('#vbDep').addEventListener('click',()=>{if(!wV.classList.contains('on'))return;close(wV);dA.value=f2(Math.max(1,Math.ceil(vNeed*100-1e-6)/100));dN.disabled=false;open(wD)});
  /* withdraw: minimum 0.1 USDT, 5% fee */
  const wW=$('#wsWd'),wA=$('#wdAmt'),wR=$('#wdAddr'),wN=$('#wdNext'),pc=[...wW.querySelectorAll('.ws-pct button')];
  const wUpd=()=>{const a=+wA.value||0;$('#wdGet').textContent=f2(a*.95);wN.disabled=!(a>=.1&&wR.value.trim().length>0)};
@@ -1896,7 +1924,7 @@ const VipFrame=(()=>{
 VipFrame.attach($('#vipFrame'),35);
 /* ---------- VIP state (UI only) ----------
    Vip.show(d) switches the VIP page to its subscribed state, puts the frame on the top-bar photo and lets the profile sheet
-   show the VIP badge. Unlock VIP calls it with sample data as a demo: nothing is saved, so reopening the bot undoes it.
+   show the VIP badge. Paying in the Unlock VIP sheet calls it with sample data as a demo: nothing is saved, so reopening the bot undoes it.
    The backend will call it with real data once the payment is confirmed.
    d: left (days left), streak (days), tasks: progress [done, goal] per row, or 'ok' when the reward was already claimed,
    won: what today's chest gave (once opened) */
@@ -1919,7 +1947,6 @@ const Vip={on:false,left:0,d:null,show(d){const n=v=>v.toLocaleString('en-US'),d
  chest(ok,all){const w=this.d.won,tx=$('#vipChTx');$('#vipCh').dataset.st=w?'won':ok===all?'ready':'';$('#vipChBar').style.width=ok/all*100+'%';clearInterval(this.iv);
   if(!w){tx.textContent=ok===all?'Ready · up to 1,200':`${ok} / ${all} tasks done`;return}
   $('#vipWon').textContent='+'+w.toLocaleString('en-US');const left=()=>{const m=Math.ceil((864e5-Date.now()%864e5)/6e4);tx.textContent=`Next chest in ${m/60|0}h ${m%60}m`};left();this.iv=setInterval(left,3e4)}};
-$('#vipBuy').addEventListener('click',()=>{Vip.show({left:30,streak:1,tasks:['ok',[2,3],[3,3],'ok','ok',[6,10],[1,5]]});$('#scroll').scrollTo({top:0,behavior:'smooth'})});
 /* demo: Go finishes a task on the spot, Claim takes its reward; with all 7 claimed the chest can be opened */
 $('#vipTasks').addEventListener('click',e=>{const b=e.target.closest('button.vp-act');if(!b)return;const r=b.closest('.vp-it'),i=[...r.parentNode.children].indexOf(r),T=Vip.d.tasks,t=T[i];
  if(t[0]<t[1])t[0]=t[1];else{T[i]='ok';Toast.show(r.querySelector('.vp-rw').textContent.trim())}Vip.show(Vip.d)});
