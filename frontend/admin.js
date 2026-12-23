@@ -1,0 +1,268 @@
+/* Admin panel: styles, screens and code. index.html loads this file only when the admin opens the panel; the empty pages #wsAd (panel)
+   and #wsAb (Broadcast) and the task editor sheet #wsAt are added there, for the admin only, so Telegram's Back closes them like every sheet.
+   UI ONLY for now: api() below answers from sample data kept in memory. When the backend is ready, api() becomes a fetch that
+   sends initData, and the server must check the admin on every request (hiding the button protects nothing). */
+(function(){
+const $=s=>document.querySelector(s),tg=window.Telegram&&window.Telegram.WebApp;
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=n=>Math.round(+n||0).toLocaleString('en-US');
+const val=id=>$('#'+id).value.trim(),set=(id,t)=>{$('#'+id).textContent=t},show=(id,on)=>{$('#'+id).hidden=!on};
+const day=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+const BOT='https://t.me/Loot_RushBot',APP=BOT+'?startapp',TRK=BOT+'?startapp=trk_';
+
+/* ---------- styles (all classes prefixed ad-) ---------- */
+const css=document.createElement('style');css.textContent=`
+.ad .ws-sheet{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+/* panel and Broadcast are full pages, not sheets: they cover the whole app and slide in from the right */
+.ad.pg .ws-dim,.ad.pg .ws-grab{display:none}.ad.pg .ws-ht{margin-top:8px}
+.ad.pg .ws-sheet{height:calc(100% - var(--kb,0px));max-height:none;box-sizing:border-box;border:0;border-radius:0;box-shadow:none;transform:translateX(100%)}.ad.pg.on .ws-sheet{transform:none}
+#wsAd .ws-sheet{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+.ad-demo{height:18px;padding:0 7px;border-radius:9px;background:rgba(255,184,77,.14);box-shadow:inset 0 0 0 1px rgba(255,184,77,.4);color:#ffb84d;font:800 9.5px/18px var(--font);letter-spacing:.06em}
+.ad-c{margin-top:12px;padding:14px;border-radius:18px;background:#1f2935}
+.ad-h{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:800 15.5px var(--font)}
+.ad-h i{flex:none;width:32px;height:32px;border-radius:11px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 26%,transparent)}.ad-h svg{width:17px;height:17px}
+.ad svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ad-l{display:block;margin:12px 2px 6px;color:var(--hint);font:700 11.5px var(--font);letter-spacing:.02em}.ad-h+.ad-l,.ad-g .ad-l,.ad-f1{margin-top:0}
+.ad-i{display:block;box-sizing:border-box;width:100%;height:44px;padding:0 12px;border:1px solid #2c3747;border-radius:13px;outline:0;background:#0f141b;color:#fff;font:600 14px var(--font);-webkit-appearance:none;appearance:none;transition:border-color .15s}
+.ad-i::placeholder{color:#5d6a7c}.ad-i:focus{border-color:#2f88e6}
+select.ad-i{padding-right:34px;background:#0f141b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa6b6' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5 12 15l6-5.5'/%3E%3C/svg%3E") right 11px center/16px no-repeat}
+.ad-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}.ad-g>div{align-self:end}.ad-f{display:flex;gap:9px;align-items:center}.ad-f>.ad-i{flex:1;min-width:0}
+.ad-b{display:flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;width:100%;min-height:42px;margin-top:12px;padding:0 14px;border-radius:13px;color:#fff;font:800 14px var(--font);background:linear-gradient(180deg,#5cb2f9,#2f88e6);box-shadow:0 3px 0 #1c5fa8,inset 0 1px 0 rgba(255,255,255,.4);transition:transform .1s,box-shadow .1s}
+.ad-b:active{transform:translateY(2px);box-shadow:0 1px 0 #1c5fa8}.ad-b:disabled{filter:saturate(.55);opacity:.5;pointer-events:none}
+.ad-b.o{color:#d5deea;background:#273242;box-shadow:0 3px 0 #111923,inset 0 1px 0 rgba(255,255,255,.08)}.ad-b.o:active{box-shadow:0 1px 0 #111923}
+.ad-b.r{background:linear-gradient(180deg,#ff7b88,#e0364a);box-shadow:0 3px 0 #97202f,inset 0 1px 0 rgba(255,255,255,.35)}.ad-b.r:active{box-shadow:0 1px 0 #97202f}
+.ad-b.g{background:linear-gradient(180deg,#3ddc96,#14a466);box-shadow:0 3px 0 #0c7046,inset 0 1px 0 rgba(255,255,255,.42)}.ad-b.g:active{box-shadow:0 1px 0 #0c7046}
+.ad-f>.ad-b,.ad-g>.ad-b{margin-top:0}.ad-f>.ad-b{flex:none;width:auto}
+.ad-res{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)}.ad-nm{font:800 15px var(--font)}
+.ad-r{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.06);font:600 12.5px var(--font)}.ad-r:last-child{border-bottom:0}
+.ad-r span:first-child{color:var(--hint);min-width:0}.ad-r span:last-child{min-width:0;text-align:right;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.ad-lk span:first-child{color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ad-lk span:last-child{flex:none;color:var(--hint)}
+.ad .ad-u{color:#7fc4ff;text-decoration:underline;cursor:pointer}.ad .ad-ok{color:#3ddc96}.ad .ad-no{color:#ff7b88}.ad .ad-wt{color:#ffb84d}
+.ad-n{margin:0;color:var(--hint);font:500 12.5px/1.45 var(--font)}.ad-n+.ad-n,.ad-b+.ad-n,.ad-p .ad-n{margin-top:8px}.ad-e{padding:10px 0 4px;text-align:center}
+.ad-tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:#141c26}.ad-tabs button{flex:1;height:32px;border-radius:10px;color:var(--hint);font:700 12.5px var(--font);transition:background .15s,color .15s}.ad-tabs .on{background:#2f88e6;color:#fff}
+.ad-list{margin-top:12px}.ad-tabs+.ad-list{margin-top:10px}
+.ad-t{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:9px 10px;border-radius:14px;background:#18212c;border:1px solid rgba(255,255,255,.05);text-align:left}.ad-t+.ad-t,.ad-p+.ad-p{margin-top:8px}
+.ad-t>div{flex:1;min-width:0}.ad-t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 13.5px var(--font)}.ad-t div span{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--hint);font:600 11px var(--font)}
+#adS-links span+span{white-space:normal;line-height:1.4}.ad-t>img,.ad-t>i{flex:none;width:36px;height:36px;border-radius:11px;object-fit:cover;background:#273242;display:grid;place-items:center;color:#7f8da0}.ad-t>i svg{width:18px;height:18px}
+.ad-t>.ad-a{display:flex;gap:6px;flex:none}.ad-a button,.ad-del{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#273242;color:#aab5c4;transition:transform .12s}.ad-a button:active,.ad-del:active{transform:scale(.9)}.ad-a svg,.ad-del svg{width:16px;height:16px}.ad-a .on{color:#ffcf4a;background:rgba(255,207,74,.14)}.ad-a .x,.ad-del{color:#ff7b88;background:rgba(255,90,106,.12)}
+.ad-del{flex:none;width:44px;height:44px;border-radius:13px}
+.ad-p{padding:11px 12px 12px;border-radius:14px;background:#18212c;border:1px solid rgba(255,255,255,.05)}.ad-ph{display:flex;justify-content:space-between;gap:8px;color:var(--hint);font:600 11px var(--font)}.ad-ph span:last-child{text-align:right}
+.ad-p b.t{display:block;margin-top:7px;font:800 14px/1.3 var(--font);overflow-wrap:anywhere}.ad-p p{margin:3px 0 0;color:#aab5c4;font:500 12.5px/1.4 var(--font);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.ad-ln{display:block;margin-top:6px;color:#7fc4ff;font:600 12px/1.4 var(--font);overflow-wrap:anywhere;text-align:left}.ad-m{margin-top:7px;color:var(--hint);font:600 11.5px var(--font)}.ad-m b{color:#fff}
+.ad-p .ad-g{margin-top:11px}.ad-p .ad-i{margin-top:11px}.ad-p .ad-b{min-height:38px;font-size:13px}
+.ad-up{display:flex;align-items:center;gap:10px}.ad-pv{flex:none;width:56px;height:56px;border-radius:16px;border:1.5px dashed #3a4658;box-sizing:border-box;background:center/cover no-repeat;display:grid;place-items:center;color:#5d6a7c}.ad-pv svg{width:22px;height:22px}.ad-pv.has{border-style:solid}.ad-pv.has svg{display:none}.ad-up .ad-b{margin-top:0;cursor:pointer}
+.ad-bb{padding:10px;border-radius:14px;background:#18212c;margin-bottom:9px}.ad-bb>.ad-i{margin-top:8px}
+.ad-add{height:36px;padding:0 15px;border-radius:18px;background:#273242;color:#d5deea;font:700 13px var(--font)}.ad-add:active{transform:scale(.97)}
+.ad-ck{display:flex;align-items:center;gap:9px;margin-top:14px;font:600 13px var(--font);cursor:pointer}.ad-ck input{width:20px;height:20px;margin:0;accent-color:#2f88e6}
+.ad-bar{height:6px;margin:2px 0 6px;border-radius:3px;background:#2a3544;overflow:hidden}.ad-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#3dc9ff,#1463ff)}
+.ad-top{position:absolute;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(180deg,#5cb2f9,#2f88e6);box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.4);opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s,transform .2s,visibility .2s}.ws.on .ad-top.on{opacity:1;visibility:visible;transform:none}.ad-top svg{width:21px;height:21px;stroke-width:2.8}
+.ad-toast{position:absolute;left:50%;top:14px;z-index:720;max-width:calc(100% - 32px);box-sizing:border-box;padding:11px 16px;border-radius:15px;background:#2a3646;box-shadow:0 10px 28px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.09);color:#fff;font:700 13px/1.35 var(--font);text-align:center;width:max-content;pointer-events:none;opacity:0;transform:translate(-50%,-14px);transition:opacity .2s,transform .25s}.ad-toast.on{opacity:1;transform:translate(-50%,0)}
+.ad [hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.ad-toast,.ad-top{transition:none}}`;document.head.appendChild(css);
+
+/* ---------- small helpers ---------- */
+const P={find:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',ban:'<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',tasks:'<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/>',
+ promo:'<path d="M3.5 11.5V5A1.5 1.5 0 0 1 5 3.5h6.5L20.5 12a1.8 1.8 0 0 1 0 2.5l-6 6a1.8 1.8 0 0 1-2.5 0z"/><circle cx="8" cy="8" r="1.2"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+ wd:'<path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M5 4h14"/>',orders:'<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12.5h5"/>',cast:'<path d="M4 10v4a1 1 0 0 0 1 1h3l8 4.5v-15L8 9H5a1 1 0 0 0-1 1z"/><path d="M19.5 9.5a4 4 0 0 1 0 5"/>',
+ pin:'<path d="M12 16v5M8 3.5h8l-1 6 3 3.5v3H6v-3l3-3.5z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',del:'<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',copy:'<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.6"/><path d="M15.5 8.5V6.6A2.6 2.6 0 0 0 12.9 4H6.6A2.6 2.6 0 0 0 4 6.6v6.3a2.6 2.6 0 0 0 2.6 2.6h1.9"/>',
+ img:'<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 3-2.5 4 3.5"/>',up:'<path d="M12 20V4M5 11l7-7 7 7"/>',ads:'<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.6-.9-1.6-1.2-2.8-1.2-1.6 0-2.7.8-2.7 2s1.1 1.7 2.7 2 2.8.8 2.8 2-1.2 2-2.8 2c-1.3 0-2.3-.4-2.9-1.3M12 6.3v11.4"/>'};
+const ic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
+const head=(k,c,t)=>`<h2 class="ad-h" style="--c:${c}"><i>${ic(k)}</i>${t}</h2>`;
+const btn=(a,t,c='',x='')=>`<button class="ad-b ${c}" type="button" data-a="${a}" ${x}>${t}</button>`;
+const inp=(id,ph='',x='')=>`<input class="ad-i" id="${id}" placeholder="${ph}" autocomplete="off" ${x}>`;
+const lab=(t,id)=>`<label class="ad-l" for="${id}">${t}</label>`;
+const row=(l,v,c='')=>`<div class="ad-r"><span>${l}</span><span class="${c}">${v}</span></div>`;
+const none=t=>`<p class="ad-n ad-e">${t}</p>`;
+const NUM='inputmode="numeric"',DEC='inputmode="decimal"';
+const toastEl=document.createElement('div');toastEl.className='ad-toast';toastEl.setAttribute('role','status');$('#phone').appendChild(toastEl);let toastT;
+const toast=t=>{toastEl.textContent=t;toastEl.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('on'),2400)};
+const ask=(t,yes)=>{if(tg&&tg.showConfirm&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.2'))tg.showConfirm(t,ok=>{if(ok)yes()});else if(confirm(t))yes()};
+const openLink=u=>{if(!/^https:\/\//i.test(u||''))return;if(/^https:\/\/(t|telegram)\.me\//i.test(u)&&tg&&tg.openTelegramLink)tg.openTelegramLink(u);else if(tg&&tg.openLink)tg.openLink(u);else window.open(u,'_blank')};
+const openWs=w=>{w.querySelector('.ws-sheet').scrollTop=0;w.hidden=false;w.offsetHeight;w.classList.add('on')},closeWs=w=>w.querySelector('[data-ws-close]').click();
+const who=u=>u.username?'@'+esc(u.username):'Player '+u.telegram_id;
+
+/* ---------- sample data: the only "server" until the backend exists; a reload brings it back ---------- */
+const NOW=Date.now(),D=864e5;let nid=20;
+const draft=()=>({kind:'text',excerpt:'Sample message',buttons:[],silent:false,previewed:false});
+const db={users:{},banned:[{telegram_id:700000003,username:'sample_banned',banned_date:day(NOW-4*D)}],
+ tasks:{exclusive:[{id:1,title:'Join Our News Channel',description:'Complete tasks and withdraw your rewards',link:BOT,reward:20,max_claims:1000,claims:148,pinned:true}],partner:[{id:2,title:'Partner task name here',description:'Complete tasks and withdraw your rewards',link:BOT,reward:10,max_claims:null,claims:36,pinned:false}]},
+ promo:[{code:'SAMPLE500',reward:500,currency:'gold',max_uses:100,uses:42}],
+ links:[{code:'sample',name:'Sample link',users:120,active:35,active_ads:1840,inactive_ads:260}],
+ orders:[{id:3,type:'task',state:'review',telegram_id:700000001,username:'sample_user',title:'Join my channel',description:'Daily crypto news',link:'https://t.me/telegram',executions:1000,done:0,price:50000,created_at:NOW-D},
+  {id:2,type:'broadcast',state:'approved',telegram_id:700000002,username:'',title:'Sample bot ad',description:'A message a user paid to send to every player.',button_text:'Open',button_url:'https://t.me/telegram',price:90000,created_at:NOW-2*D},
+  {id:1,type:'post',state:'rejected',telegram_id:700000001,username:'sample_user',title:'Sample channel post',description:'Post text',reason:'Broken link',price:30000,created_at:NOW-3*D}],
+ bc:{draft:draft(),run:null,history:[]},seq:1};
+const user=id=>db.users[id]||(db.users[id]={telegram_id:id,username:'sample_user',gold:12500,locked:1,usdt:.125,registered:day(NOW-30*D),invited_by:id===700000001?0:700000001,ads:1284,invites:12,active:5,refA:430,refI:62,comm:2150,dep:1,wd:.3,
+  linked:[{telegram_id:700000002,username:'sample_linked',ads:310},{telegram_id:700000003,username:'',ads:95}]});
+const isBan=id=>db.banned.find(b=>b.telegram_id===id);
+const ban=(id,on)=>{const i=db.banned.findIndex(b=>b.telegram_id===id);if(on&&i<0)db.banned.unshift({telegram_id:id,username:(db.users[id]||{}).username||'',banned_date:day(Date.now())});if(!on&&i>=0)db.banned.splice(i,1)};
+const order=id=>db.orders.find(o=>o.id===id),paidAds=()=>db.orders.filter(o=>o.type==='broadcast'&&(o.state==='approved'||o.state==='sending')).sort((a,b)=>a.created_at-b.created_at);
+const API={
+ 'user/find':b=>({...user(b.id),banned:(isBan(b.id)||{}).banned_date}),
+ 'user/balance':b=>{Object.assign(user(b.id),{gold:b.gold,locked:b.locked,usdt:b.usdt})},
+ 'user/ban':b=>ban(b.id,b.on),
+ 'user/ban_linked':b=>{const l=user(b.id).linked;let n=0;l.forEach(a=>{if(!isBan(a.telegram_id)){ban(a.telegram_id,true);isBan(a.telegram_id).username=a.username;n++}});return{n}},
+ 'banned':()=>db.banned,
+ 'tasks':b=>[...db.tasks[b.s]].sort((x,y)=>y.pinned-x.pinned),
+ 'tasks/pin':b=>{Object.values(db.tasks).flat().find(t=>t.id===b.id).pinned=b.on},
+ 'tasks/delete':b=>{for(const s in db.tasks)db.tasks[s]=db.tasks[s].filter(t=>t.id!==b.id)},
+ 'tasks/save':b=>{const old=Object.values(db.tasks).flat().find(t=>t.id===b.id);if(old)API['tasks/delete'](b);const{section,...t}=b;db.tasks[section].unshift({claims:0,pinned:false,...old,...t,id:b.id||++nid})},
+ 'promo':()=>db.promo,'promo/delete':b=>{db.promo=db.promo.filter(p=>p.code!==b.code)},
+ 'promo/create':b=>{if(db.promo.some(p=>p.code===b.code))throw'Code already exists';db.promo.unshift({...b,uses:0})},
+ 'links':()=>db.links,'links/delete':b=>{db.links=db.links.filter(l=>l.code!==b.code)},
+ 'links/create':b=>{const code=b.name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40)||'link'+(++nid);if(db.links.some(l=>l.code===code))throw'A link with this name already exists';db.links.unshift({code,name:b.name,users:0,active:0,active_ads:0,inactive_ads:0});return{code}},
+ 'withdraw/resend':()=>({found:0,sent:0}),
+ 'orders':b=>db.orders.filter(o=>b.tab==='pending'?o.state==='review':b.tab==='rejected'?o.state==='rejected':!/review|rejected/.test(o.state)).sort((x,y)=>(b.tab==='pending'?1:-1)*(x.created_at-y.created_at)),
+ 'orders/resolve':b=>{const o=order(b.id);if(b.on)o.state={task:'active',post:'published',broadcast:'approved'}[o.type];else{o.state='rejected';o.reason=b.reason}},
+ 'bc':()=>{const r=db.bc.run;if(r&&r.status==='running'){r.processed=Math.min(r.audience,Math.round((Date.now()-r.started-r.paused)/1000*r.rate));if(r.processed>=r.audience)bcEnd('done')}return{...db.bc,ads:paidAds()}},
+ 'bc/preview':b=>{Object.assign(db.bc.draft,b,{previewed:true});return API.bc()},
+ 'bc/start':()=>{const d=db.bc.draft;db.bc.run={seq:db.seq++,promo_id:d.promo_id,kind:d.kind,excerpt:d.excerpt,status:'running',audience:1500,processed:0,rate:5,started:Date.now(),paused:0};if(d.promo_id)order(d.promo_id).state='sending';return API.bc()},
+ 'bc/pause':()=>{API.bc();const r=db.bc.run;if(r){r.status='paused';r.at=Date.now()}return API.bc()},
+ 'bc/resume':()=>{const r=db.bc.run;r.status='running';r.paused+=Date.now()-r.at;return API.bc()},
+ 'bc/cancel':()=>{API.bc();if(db.bc.run)bcEnd('cancelled');return API.bc()},
+ 'bc/load':b=>{const o=order(b.id);db.bc.draft={promo_id:o.id,kind:'text',excerpt:o.title,buttons:o.button_url?[{text:o.button_text,url:o.button_url}]:[],silent:false,previewed:false};return API.bc()},
+ 'bc/history':()=>db.bc.history};
+function bcEnd(result){const r=db.bc.run;db.bc.history.unshift({...r,result,active:runMs(r)});if(r.promo_id)order(r.promo_id).state=result==='done'?'sent':'approved';db.bc.run=null;db.bc.draft=draft()}
+const runMs=r=>(r.status==='paused'?r.at:Date.now())-r.started-r.paused;
+/* the one door to the server: api(path,body) → Promise; a thrown text is shown to the admin as it is */
+const api=(path,body={})=>Promise.resolve().then(()=>API[path](body));
+const fail=t=>e=>{toast(typeof e==='string'?e:t)};
+
+/* ---------- the panel ---------- */
+const lists={ban:['Banned Users','Hide Banned Users'],tasks:['Show Tasks','Hide Tasks'],promo:['Show History','Hide History'],links:['Show Links','Hide Links'],orders:['Show Orders','Hide Orders'],bch:['Show History','Hide History']};
+const listBtn=k=>btn('list',lists[k][0],'o',`data-k="${k}" id="adL-${k}" aria-expanded="false"`);
+$('#wsAd .ad-in').innerHTML=`
+<section class="ad-c">${head('find','#5ec4f3','Find User')}
+ <div class="ad-f">${inp('adFind','Telegram ID',NUM+' aria-label="Telegram ID"')}${btn('find','Search')}</div>
+ <div class="ad-res" id="adRes" hidden><div class="ad-nm" id="adName">—</div>
+  ${lab('Gold (Exchangeable)','adGold')}${inp('adGold','',DEC)}${lab('Locked USDT (Deposited)','adLock')}${inp('adLock','',DEC)}${lab('USDT','adUsdt')}${inp('adUsdt','',DEC)}
+  <div class="ad-r"><span>Total USDT</span><span id="adTot">0</span></div>${btn('save','Save Balance')}
+  <div id="adInfo" style="margin-top:14px"></div>
+  <span class="ad-l">Linked Accounts</span><div id="adLinked"></div>${btn('banlinked','Ban All Linked','r','id="adBanL"')}</div></section>
+<section class="ad-c">${head('ban','#ff5a6a','Ban User')}${lab('Telegram ID','adBan')}${inp('adBan','Telegram ID',NUM)}
+ <div class="ad-g">${btn('ban','Ban','r')}${btn('unban','Unban','o')}</div>${listBtn('ban')}<div class="ad-list" id="adS-ban" hidden></div></section>
+<section class="ad-c">${head('tasks','#a98bff','Tasks — Exclusive / Partner')}${btn('newtask','+ Add A Task')}${listBtn('tasks')}
+ <div class="ad-list" id="adS-tasks" hidden><div class="ad-tabs" id="adTT"><button type="button" data-a="ttab" data-k="exclusive" class="on">Exclusive</button><button type="button" data-a="ttab" data-k="partner">Partner</button></div><div class="ad-list" id="adTasks"></div></div></section>
+<section class="ad-c">${head('promo','#ffcf4a','Create Promo Code')}${lab('Code','adCode')}${inp('adCode','e.g. LOOTRUSH2026','autocapitalize="characters"')}
+ <div class="ad-g"><div>${lab('Reward','adRew')}${inp('adRew','e.g. 500',DEC)}</div><div>${lab('Currency','adCur')}<select class="ad-i" id="adCur"><option value="gold">Gold</option><option value="usdt">USDT</option></select></div></div>
+ ${lab('Usage Limit (blank = unlimited)','adMax')}${inp('adMax','e.g. 500',NUM)}${btn('promo','Create')}${listBtn('promo')}<div class="ad-list" id="adS-promo" hidden></div></section>
+<section class="ad-c">${head('link','#3dc9ff','Tracking Links')}${lab('Name','adTrk')}${inp('adTrk','For Example: Loot Rush Ads','maxlength="60"')}${btn('link','Create Link')}${listBtn('links')}<div class="ad-list" id="adS-links" hidden></div></section>
+<section class="ad-c">${head('wd','#2fc79a','Stuck Withdrawals')}<p class="ad-n">Pending requests that never reached you are sent to you again with their buttons.</p>${btn('resend','Resend Stuck Withdrawals')}</section>
+<section class="ad-c">${head('orders','#ff7ab8','Users Promo Orders')}<p class="ad-n">Orders from the Promotion page. Approve puts a task live in Exclusive, publishes a post in Loot Rush News, or puts a bot broadcast in Broadcast → Paid ads; Reject refunds the user in full.</p>${listBtn('orders')}
+ <div class="ad-list" id="adS-orders" hidden><div class="ad-tabs" id="adOT"><button type="button" data-a="otab" data-k="pending" class="on">Pending</button><button type="button" data-a="otab" data-k="approved">Approved</button><button type="button" data-a="otab" data-k="rejected">Rejected</button></div><div class="ad-list" id="adOrders"></div></div></section>
+<section class="ad-c">${head('cast','#ffa24a','Broadcast')}<p class="ad-n">Send a message from the bot to every user.</p>${btn('openbc','Open Broadcast')}</section>`;
+$('#wsAt .ad-in').innerHTML=`
+${lab('Task Name','atT')}${inp('atT','e.g. Follow our X account')}${lab('Description','atD')}${inp('atD','Short text shown under the title')}${lab('Link','atL')}${inp('atL','https://...','inputmode="url" autocapitalize="off"')}
+<span class="ad-l">Show In</span><div class="ad-tabs" id="atS"><button type="button" data-a="tsec" data-k="exclusive">Exclusive</button><button type="button" data-a="tsec" data-k="partner">Partner</button></div>
+<div class="ad-g"><div>${lab('Reward (Gold)','atR')}${inp('atR','e.g. 20',NUM)}</div><div>${lab('Max Claims (blank = ∞)','atM')}${inp('atM','e.g. 1000',NUM)}</div></div>
+<span class="ad-l">Task Image</span><div class="ad-up"><div class="ad-pv" id="atP">${ic('img')}</div><label class="ad-b o">Upload<input type="file" accept="image/*" id="atF" hidden></label></div>
+<div class="ad-g" style="margin-top:16px">${btn('tcancel','Cancel','o')}${btn('tsave','Save Task')}</div>`;
+$('#wsAb .ad-in').innerHTML=`
+<section class="ad-c"><p class="ad-n">Send your message to the bot, reply to it with /broadcast, then tap Refresh. Or load a paid ad from Paid ads below.</p><div id="abState" style="margin-top:8px"></div>
+ <div id="abCompose" hidden><span class="ad-l" id="abBL">Buttons</span><div id="abBtns"></div><button class="ad-add" id="abAdd" type="button" data-a="badd">+ Add a button (optional)</button><p class="ad-n" id="abAdB" hidden></p>
+  <label class="ad-ck"><input type="checkbox" id="abSil"> Silent (no notification sound)</label>${btn('bprev','Send Preview','o')}${btn('bstart','Start','g','id="abStart"')}<p class="ad-n" id="abHint"></p></div>
+ <div class="ad-g" id="abCtl" hidden>${btn('bpause','Pause','o','id="abPause"')}${btn('bresume','Resume','','id="abRes"')}${btn('bcancel','Cancel','r')}</div>
+ ${btn('bref','Refresh','o')}${listBtn('bch')}<div class="ad-list" id="adS-bch" hidden></div></section>
+<section class="ad-c" id="abAdsC" hidden>${head('ads','#ffcf4a','Paid ads')}<p class="ad-n" style="margin-bottom:10px">Approved Bot broadcast orders, oldest first. Load one, send a preview, then Start.</p><div id="abAds"></div></section>`;
+
+/* ---------- find user, ban ---------- */
+let found=null,tTab='exclusive',oTab='pending',rejecting=null,orders=[],editing=null,tSec='exclusive',tImg=null;
+const total=()=>set('adTot',((+val('adUsdt')||0)+(+val('adLock')||0)).toFixed(3));
+const id=i=>{const v=val(i);if(/^\d{3,16}$/.test(v))return+v;toast('Enter a valid Telegram ID');return 0};
+async function find(){const n=id('adFind');if(!n)return;found=await api('user/find',{id:n});const u=found;
+ $('#adName').innerHTML=who(u);$('#adGold').value=u.gold;$('#adLock').value=u.locked.toFixed(3);$('#adUsdt').value=u.usdt.toFixed(3);total();status();show('adRes',true)}
+function status(){const u=found;$('#adInfo').innerHTML=row('Registered',u.registered)+(u.invited_by?`<div class="ad-r"><span>Invited by</span><button type="button" class="ad-u" data-a="finduser" data-id="${u.invited_by}">${u.invited_by}</button></div>`:row('Invited by','None'))+
+  row('Ads Watched',num(u.ads))+row('Invites',num(u.invites))+row('Active Invites',num(u.active))+row('Ads by Active Referrals',num(u.refA))+row('Ads by Inactive Referrals',num(u.refI))+row('Ads by All Referrals',num(u.refA+u.refI))+row('Referrals Commission',num(u.comm))+
+  row('Total Deposit',u.dep.toFixed(3)+' USDT')+row('Total Withdraw',u.wd.toFixed(3)+' USDT')+row('Status',u.banned?`Banned (${u.banned})`:'Active',u.banned?'ad-no':'ad-ok');
+ $('#adLinked').innerHTML=u.linked.length?u.linked.map(a=>`<div class="ad-r ad-lk"><span>${who(a)} · ${a.telegram_id}</span><span>${num(a.ads)} Ads</span></div>`).join(''):'<p class="ad-n">—</p>';show('adBanL',u.linked.length)}
+const reFind=async()=>{if(found){found={...found,banned:(await api('user/find',{id:found.telegram_id})).banned};status()}};
+const reBan=()=>{if(!$('#adS-ban').hidden)fill.ban()};
+const setBan=async on=>{const n=id('adBan');if(!n)return;await api('user/ban',{id:n,on});toast(on?'User banned':'User unbanned');reBan();reFind()};
+
+/* ---------- lists ---------- */
+const fill={
+ async ban(){const l=await api('banned');$('#adS-ban').innerHTML=l.length?l.map(b=>`<button class="ad-t" type="button" data-a="pickban" data-id="${b.telegram_id}"><div><b>${who(b)}</b><span>ID: ${b.telegram_id} · Banned ${b.banned_date}</span></div></button>`).join(''):none('No banned users')},
+ async tasks(){const l=await api('tasks',{s:tTab});tabs('adTT',tTab);$('#adTasks').innerHTML=l.length?l.map(t=>`<div class="ad-t">${t.icon?`<img src="${esc(t.icon)}" alt="">`:`<i>${ic('tasks')}</i>`}<div><b>${esc(t.title)}</b><span>+${num(t.reward)} Gold · ${num(t.claims)}${t.max_claims?'/'+num(t.max_claims):''} claims</span></div><div class="ad-a"><button type="button" data-a="tpin" data-id="${t.id}" data-on="${t.pinned?'':1}" class="${t.pinned?'on':''}" aria-label="${t.pinned?'Unpin':'Pin to top'}">${ic('pin')}</button><button type="button" data-a="tedit" data-id="${t.id}" aria-label="Edit">${ic('edit')}</button><button type="button" class="x" data-a="tdel" data-id="${t.id}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No tasks yet')},
+ async promo(){const l=await api('promo');$('#adS-promo').innerHTML=l.length?l.map(c=>`<div class="ad-t"><div><b>${esc(c.code)}</b><span>+${c.reward} ${c.currency==='usdt'?'USDT':'Gold'} · ${num(c.uses)}${c.max_uses?'/'+num(c.max_uses):''} uses</span></div><div class="ad-a"><button type="button" class="x" data-a="pdel" data-id="${esc(c.code)}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No promo codes yet')},
+ async links(){const l=await api('links');$('#adS-links').innerHTML=l.length?l.map(k=>`<div class="ad-t"><div><b>${esc(k.name)}</b><span class="ad-u" data-a="lcopy" data-id="${esc(k.code)}">${esc((TRK+k.code).slice(8))}</span><span>New Users: ${num(k.users)} · Active: ${num(k.active)}</span><span>Ads by Active: ${num(k.active_ads)} · Ads by Inactive: ${num(k.inactive_ads)}</span><span>Total Ads: ${num(k.active_ads+k.inactive_ads)}</span></div><div class="ad-a"><button type="button" data-a="lcopy" data-id="${esc(k.code)}" aria-label="Copy">${ic('copy')}</button><button type="button" class="x" data-a="ldel" data-id="${esc(k.code)}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No tracking links yet')},
+ async orders(){orders=await api('orders',{tab:oTab});tabs('adOT',oTab);$('#adOrders').innerHTML=orders.length?orders.map(orderCard).join(''):none('No orders')},
+ async bch(){const l=await api('bc/history');$('#adS-bch').innerHTML=l.length?l.map(h=>`<div class="ad-p"><div class="ad-ph"><span>#${h.seq} Broadcast · ${new Date(h.started).toISOString().slice(0,16).replace('T',' ')} UTC · ${Math.round(h.active/6e4)}m</span><span class="${h.result==='done'?'ad-ok':'ad-no'}">${h.result==='done'?'Done':'Cancelled'}</span></div><b class="t">${h.promo_id?'Paid ad #'+h.promo_id:'Text'} · ${esc(h.excerpt)}</b><div class="ad-m">Delivered ${num(h.processed)} · Blocked 0 · Failed 0 · Uncertain 0</div></div>`).join(''):none('No broadcasts yet')}};
+const tabs=(box,k)=>document.querySelectorAll('#'+box+' button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+const reShow=k=>{if(!$('#adS-'+k).hidden)fill[k]()};
+
+/* ---------- promo orders ---------- */
+const STATE={active:'Active',completed:'Completed',rejected:'Rejected',ended:'Ended (task deleted)',published:'Published',approved:'Approved · waiting to be sent',sending:'Sending',sent:'Sent'},TYPE={task:'Task',post:'Channel post',broadcast:'Bot broadcast'};
+const linkLine=(o,a)=>o.button_text&&o.button_url?`<button class="ad-ln" type="button" data-a="${a}" data-id="${o.id}">${esc(o.button_text)} → ${esc(o.button_url)}</button>`:'<div class="ad-m">No button</div>';
+function orderCard(o){const st=o.state!=='review'?' · '+STATE[o.state]:'',task=o.type==='task';
+ return `<div class="ad-p"><div class="ad-ph"><span>#${o.id} · ${TYPE[o.type]} · ${day(o.created_at)}</span><button type="button" class="ad-u" data-a="finduser" data-id="${o.telegram_id}">${o.username?esc(o.username)+' · ':''}${o.telegram_id}</button></div><b class="t">${esc(o.title)}</b><p>${esc(o.description)}</p>`+
+  (task?`<button class="ad-ln" type="button" data-a="olink" data-id="${o.id}">${esc(o.link)}</button><div class="ad-m">${/active|completed/.test(o.state)?`<b>${num(o.done)}</b> / ${num(o.executions)}`:`<b>${num(o.executions)}</b>`} executions · ${num(o.price)} Gold${st}</div>`:linkLine(o,'olink')+`<div class="ad-m">${num(o.price)} Gold${st}</div>`)+
+  (o.type==='broadcast'&&o.state==='approved'?'<p class="ad-n ad-wt">Send it from Broadcast → Paid ads.</p>':'')+
+  (o.state==='rejected'?`<p class="ad-n ad-no">${o.reason?'Reason: '+esc(o.reason):'No reason given'} · refunded</p>`:'')+
+  (o.state!=='review'?'':rejecting===o.id?`${inp('adWhy','Reason (the user sees it)','maxlength="200" aria-label="Reason"')}<div class="ad-g">${btn('orejoff','Cancel','o')}${btn('orej','Reject &amp; Refund','r',`data-id="${o.id}"`)}</div>`:`<div class="ad-g">${btn('ook','Approve','g',`data-id="${o.id}"`)}${btn('orejon','Reject','r',`data-id="${o.id}"`)}</div>`)+'</div>'}
+
+/* ---------- task editor ---------- */
+const pic=u=>{tImg=u||null;$('#atP').style.backgroundImage=u?`url("${u}")`:'';$('#atP').classList.toggle('has',!!u)};
+function editTask(t){editing=t||null;$('#wsAt .ws-ht b').textContent=t?'Edit Task':'Add A Task';$('#atT').value=t?t.title:'';$('#atD').value=t?t.description:'';$('#atL').value=t?t.link:'';$('#atR').value=t?t.reward:'';$('#atM').value=t&&t.max_claims||'';$('#atF').value='';pic(t&&t.icon);tSec=tTab;tabs('atS',tSec);openWs($('#wsAt'))}
+$('#atF').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{const k=Math.min(1,128/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*k|0);c.height=Math.max(1,im.height*k|0);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);pic(c.toDataURL('image/webp',.8))};im.onerror=()=>{URL.revokeObjectURL(u);toast('This image cannot be read')};im.src=u});
+async function saveTask(){const title=val('atT'),link=val('atL'),reward=+val('atR'),m=val('atM');
+ if(!title||!link||!Number.isInteger(reward)||reward<=0){toast('Fill title, link and a valid reward');return}
+ await api('tasks/save',{id:editing&&editing.id,section:tSec,title,description:val('atD'),link,reward,max_claims:m?parseInt(m,10)||null:null,icon:tImg});toast(editing?'Task updated':'Task created');closeWs($('#wsAt'));reShow('tasks')}
+
+/* ---------- broadcast ---------- */
+let bc={data:null,buttons:[],silent:false},tick;
+const clean=l=>l.map(b=>({text:b.text.trim(),url:b.url.trim()}));
+const dirty=()=>{const d=bc.data&&bc.data.draft;return!!d&&(JSON.stringify(clean(bc.buttons))!==JSON.stringify(d.buttons)||bc.silent!==d.silent)};
+const dur=r=>{const s=Math.floor(runMs(r)/1000);return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m '+s%60+'s'};
+function apply(d,keep){bc.data=d;if(!keep){bc.buttons=d.draft?d.draft.buttons.map(b=>({...b})):[];bc.silent=!!(d.draft&&d.draft.silent)}drawBc();drawBtns();drawAds()}
+function drawBc(){const{draft:d,run:r}=bc.data,ok=!!(d&&d.previewed&&!dirty()),run=r&&r.status==='running';
+ let h=row('Message',d?(d.promo_id?'Paid ad #'+d.promo_id:'Text')+' · '+esc(d.excerpt):'None yet');
+ if(d&&!run)h+=row('Preview',ok?'Sent ✓':'Needed',ok?'ad-ok':'ad-wt');
+ if(r){const p=Math.floor(r.processed*100/r.audience);h+=row('Status',`#${r.seq} Broadcast · ${r.promo_id?'Paid ad #'+r.promo_id+' · ':''}${run?'Running':'Paused'}`,run?'ad-ok':'ad-wt')+row('Progress',`${num(r.processed)} / ${num(r.audience)} (${p}%)`)+`<div class="ad-bar"><i style="width:${p}%"></i></div>`+row('Delivered',num(r.processed))+row('Blocked / Unreachable',0)+row('Failed',0)+row('Uncertain',0)+row('Speed',r.rate+' msg/s')+`<div class="ad-r"><span>Running for</span><span id="abFor">${dur(r)}</span></div>`+(run?'<p class="ad-n ad-wt">Don’t merge updates while it’s sending.</p>':'')}
+ $('#abState').innerHTML=h;show('abCompose',d&&!run);const ad=!!(d&&d.promo_id);show('abBL',!ad);show('abBtns',!ad);show('abAdB',ad);
+ if(ad)$('#abAdB').innerHTML='Paid ad: the message and its button are the ones the user paid for.<br>'+(d.buttons[0]?esc(d.buttons[0].text)+' → '+esc(d.buttons[0].url):'No button');
+ show('abStart',!r);$('#abStart').disabled=!ok;$('#abRes').disabled=!ok;set('abHint',ok?'':r?'Send a preview before Resume.':'Send a preview first: Start sends exactly what you previewed.');show('abHint',!ok);
+ $('#abSil').checked=bc.silent;show('abCtl',r);show('abPause',run);show('abRes',r&&!run);
+ clearInterval(tick);if(run)tick=setInterval(()=>{const e=$('#abFor');if(!e||!$('#wsAb').classList.contains('on'))clearInterval(tick);else e.textContent=dur(r)},1000)}
+function drawBtns(){$('#abBtns').innerHTML=bc.buttons.map((b,i)=>`<div class="ad-bb"><div class="ad-f"><input class="ad-i" placeholder="Button text, e.g. «Open»" maxlength="80" value="${esc(b.text)}" data-bi="${i}" data-bf="text" aria-label="Button text"><button class="ad-del" type="button" data-a="bdel" data-id="${i}" aria-label="Delete">${ic('del')}</button></div><input class="ad-i" placeholder="https://t.me/your_link" inputmode="url" autocapitalize="off" value="${esc(b.url)}" data-bi="${i}" data-bf="url" aria-label="Button link"></div>`).join('');const d=bc.data.draft;show('abAdd',bc.buttons.length<3&&!(d&&d.promo_id))}
+function drawAds(){const{ads,run:r,draft:d}=bc.data;show('abAdsC',ads.length);
+ $('#abAds').innerHTML=ads.map(o=>`<div class="ad-p"><div class="ad-ph"><span>#${o.id} · ${day(o.created_at)}</span><span>${o.username?esc(o.username)+' · ':''}${o.telegram_id}</span></div><b class="t">${esc(o.title)}</b><p>${esc(o.description)}</p>${linkLine(o,'blink')}<div class="ad-m">${num(o.price)} Gold</div>`+
+  (r&&r.promo_id===o.id?`<p class="ad-n ad-wt">This ad is the broadcast above (${r.status==='running'?'sending':r.status}).</p>`:d&&d.promo_id===o.id?'<p class="ad-n ad-ok">Loaded: send a preview above, then Start.</p>':r?'<p class="ad-n ad-wt">Finish or cancel the broadcast above to load this ad.</p>':btn('bload','Load','',`data-id="${o.id}"`))+'</div>').join('')}
+const refresh=async()=>{apply(await api('bc'),dirty());reShow('bch')};
+async function preview(){const b=clean(bc.buttons);for(let i=0;i<b.length;i++){const n=[...b[i].text].length;if(!n||n>40){toast(`Button ${i+1}: text must be 1 to 40 characters`);return}if(!/^https:\/\/\S+$/i.test(b[i].url)){toast(`Button ${i+1}: the link must start with https://`);return}}
+ apply(await api('bc/preview',{buttons:b,silent:bc.silent}));toast('Preview sent to the bot')}
+function start(){const d=bc.data.draft,n=1500,min=Math.max(1,Math.ceil(n/5/60));ask(`${d.promo_id?'Send paid ad #'+d.promo_id:'Send this message'} to ${num(n)} users?\n\nIt takes about ${min} min. You can close the app meanwhile.`,async()=>{apply(await api('bc/start'));toast('Broadcast started')})}
+const ctl=async(a,t)=>{apply(await api('bc/'+a));toast(t);reShow('bch')};
+
+/* ---------- every button: data-a names its action ---------- */
+const A={
+ find,save:async()=>{if(!found)return;const g=+val('adGold'),l=+val('adLock'),u=+val('adUsdt');if(![g,l,u].every(x=>Number.isFinite(x)&&x>=0)){toast('Invalid amount');return}await api('user/balance',{id:found.telegram_id,gold:g,locked:l,usdt:u});toast('Balance updated')},
+ finduser:b=>{$('#adFind').value=b.dataset.id;$('#wsAd .ws-sheet').scrollTop=0;return find()},
+ banlinked:async()=>{const r=await api('user/ban_linked',{id:found.telegram_id});toast(r.n+' account(s) banned');reBan();reFind()},
+ ban:()=>setBan(true),unban:()=>setBan(false),pickban:b=>{$('#adBan').value=b.dataset.id},
+ list:b=>{const k=b.dataset.k,s=$('#adS-'+k),on=s.hidden;s.hidden=!on;b.textContent=lists[k][+on];b.setAttribute('aria-expanded',on);if(on)return fill[k]()},
+ newtask:()=>editTask(),ttab:b=>{tTab=b.dataset.k;return fill.tasks()},tsec:b=>{tSec=b.dataset.k;tabs('atS',tSec)},tcancel:()=>closeWs($('#wsAt')),tsave:saveTask,
+ tpin:async b=>{await api('tasks/pin',{id:+b.dataset.id,on:!!b.dataset.on});return fill.tasks()},tedit:async b=>editTask((await api('tasks',{s:tTab})).find(t=>t.id===+b.dataset.id)),
+ tdel:b=>ask('Delete this task?',async()=>{await api('tasks/delete',{id:+b.dataset.id});fill.tasks()}),
+ promo:async()=>{const code=val('adCode'),reward=+val('adRew'),m=val('adMax');if(!code||!Number.isFinite(reward)||reward<=0){toast('Fill code and a valid reward');return}await api('promo/create',{code,reward,currency:$('#adCur').value,max_uses:m?parseInt(m,10)||null:null});toast('Promo code created: '+code);['adCode','adRew','adMax'].forEach(i=>{$('#'+i).value=''});reShow('promo')},
+ pdel:b=>ask(`Delete the code ${b.dataset.id}?\nUsers who already used it keep their reward.`,async()=>{await api('promo/delete',{code:b.dataset.id});toast('Code deleted');fill.promo()}),
+ link:async()=>{const name=val('adTrk');if(!name){toast('Enter a name');return}const r=await api('links/create',{name});toast('Link created: trk_'+r.code);$('#adTrk').value='';reShow('links')},
+ lcopy:async b=>{await navigator.clipboard.writeText(TRK+b.dataset.id);toast('Link copied')},
+ ldel:b=>ask(`Delete the link trk_${b.dataset.id}?\nIts numbers are removed. The accounts themselves are not touched.`,async()=>{await api('links/delete',{code:b.dataset.id});toast('Link deleted');fill.links()}),
+ resend:async()=>{const r=await api('withdraw/resend');toast(r.found?`Sent ${r.sent} of ${r.found}`:'No stuck withdrawals')},
+ otab:b=>{oTab=b.dataset.k;rejecting=null;return fill.orders()},olink:b=>{const o=orders.find(x=>x.id===+b.dataset.id);openLink(o.type==='task'?o.link:o.button_url)},
+ orejon:async b=>{rejecting=+b.dataset.id;await fill.orders();$('#adWhy').focus()},orejoff:()=>{rejecting=null;return fill.orders()},
+ orej:async b=>{const i=+b.dataset.id;await api('orders/resolve',{id:i,on:false,reason:val('adWhy')});rejecting=null;toast(`Order #${i} rejected and refunded`);return fill.orders()},
+ ook:b=>{const o=orders.find(x=>x.id===+b.dataset.id),i=o.id;ask(o.type==='post'?`Publish order #${i} in Loot Rush News now?`:o.type==='broadcast'?`Approve order #${i}?\nIt waits in Broadcast → Paid ads until you send it.`:`Approve order #${i}?\nIts task goes live in Exclusive.`,async()=>{await api('orders/resolve',{id:i,on:true});toast(`Order #${i}`+(o.type==='post'?' published':o.type==='broadcast'?' approved: send it from Broadcast':' approved'));fill.orders()})},
+ openbc:async()=>{await refresh();openWs($('#wsAb'))},bref:refresh,badd:()=>{if(bc.buttons.length<3)bc.buttons.push({text:'',url:''});drawBtns();drawBc()},bdel:b=>{bc.buttons.splice(+b.dataset.id,1);drawBtns();drawBc()},bprev:preview,bstart:start,
+ bpause:()=>ctl('pause','Broadcast paused'),bresume:()=>ctl('resume','Broadcast resumed'),
+ bcancel:()=>{const p=bc.data.run&&bc.data.run.promo_id;ask(p?`Stop paid ad #${p}?\nIt goes back to Paid ads. Loaded again, it goes only to the players it has not reached.`:'Cancel this broadcast?\nUsers not reached yet won’t get it, and it can’t be resumed.',()=>ctl('cancel',p?`Paid ad #${p} stopped: back in Paid ads`:'Broadcast cancelled'))},
+ blink:b=>openLink(bc.data.ads.find(x=>x.id===+b.dataset.id).button_url),
+ bload:b=>{const i=+b.dataset.id,d=bc.data.draft,go=async()=>{apply(await api('bc/load',{id:i}));toast(`Paid ad #${i} loaded: send a preview`);$('#wsAb .ws-sheet').scrollTop=0};if(d&&d.promo_id!==i)ask(`Load paid ad #${i}?\nIt replaces the message waiting in Broadcast.`,go);else return go()},
+ top:()=>$('#wsAd .ws-sheet').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+document.querySelectorAll('.ad').forEach(w=>w.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||b._busy)return;b._busy=true;Promise.resolve().then(()=>A[b.dataset.a](b)).catch(fail('Failed')).finally(()=>{b._busy=false})}));
+$('#adUsdt').addEventListener('input',total);$('#adLock').addEventListener('input',total);$('#adFind').addEventListener('keydown',e=>{if(e.key==='Enter'){e.target.blur();find()}});
+$('#abSil').addEventListener('change',e=>{bc.silent=e.target.checked;drawBc()});$('#abBtns').addEventListener('input',e=>{const i=e.target.dataset;if(i.bf){bc.buttons[+i.bi][i.bf]=e.target.value;drawBc()}});
+$('#wsAd').insertAdjacentHTML('beforeend',`<button class="ad-top" type="button" data-a="top" aria-label="Back to top">${ic('up')}</button>`);
+{const s=$('#wsAd .ws-sheet'),t=$('.ad-top');s.addEventListener('scroll',()=>t.classList.toggle('on',s.scrollTop>s.clientHeight),{passive:true})}
+window.LRAdmin={open:()=>openWs($('#wsAd'))};
+})();
