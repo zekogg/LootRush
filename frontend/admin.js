@@ -25,7 +25,12 @@ const css=document.createElement('style');css.textContent=`
 .ad-l{display:block;margin:12px 2px 6px;color:var(--hint);font:700 11.5px var(--font);letter-spacing:.02em}.ad-h+.ad-l,.ad-g .ad-l,.ad-f1{margin-top:0}
 .ad-i{display:block;box-sizing:border-box;width:100%;height:44px;padding:0 12px;border:1px solid #2c3747;border-radius:13px;outline:0;background:#0f141b;color:#fff;font:600 14px var(--font);-webkit-appearance:none;appearance:none;transition:border-color .15s}
 .ad-i::placeholder{color:#5d6a7c}.ad-i:focus{border-color:#2f88e6}
-select.ad-i{padding-right:34px;background:#0f141b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa6b6' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5 12 15l6-5.5'/%3E%3C/svg%3E") right 11px center/16px no-repeat}
+/* currency: the field itself drops down, its list joined under it and floating over what follows (nothing moves) */
+.ad-dd{position:relative}.ad-dd.open{z-index:4}.ad-dd .ad-i,.ad-dl button{display:flex;align-items:center;gap:8px;text-align:left}.ad-dd .goldCoin,.ad-dd .usdtCoin{flex:none;width:20px;height:20px}
+.ad-dd svg{flex:none;margin-left:auto;width:16px;height:16px;stroke-width:2.6;color:#9aa6b6;transition:transform .2s}.ad-dd.open .ad-i svg{transform:rotate(180deg)}
+.ad-dd.open .ad-i{border-color:#2f88e6;border-bottom-color:transparent;border-radius:13px 13px 0 0}
+.ad-dl{position:absolute;left:0;right:0;top:calc(100% - 1px);padding:0 5px 5px;border:1px solid #2f88e6;border-top:0;border-radius:0 0 13px 13px;background:#0f141b;box-shadow:0 14px 26px rgba(0,0,0,.5);opacity:0;visibility:hidden;clip-path:inset(0 -30px 100% -30px);transition:clip-path .2s cubic-bezier(.2,.8,.2,1),opacity .12s,visibility .2s}.ad-dd.open .ad-dl{opacity:1;visibility:visible;clip-path:inset(0 -30px -40px -30px)}
+.ad-dl button{width:100%;height:42px;padding:0 7px;border-radius:9px;color:#cfd8e3;font:600 14px var(--font)}.ad-dl button:active{background:#1a2330}.ad-dl [aria-selected="true"]{background:rgba(47,136,230,.18);color:#fff}.ad-dl svg{opacity:0;color:#5cb2f9;stroke-width:3}.ad-dl [aria-selected="true"] svg{opacity:1}
 .ad-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}.ad-g>div{align-self:end}.ad-f{display:flex;gap:9px;align-items:center}.ad-f>.ad-i{flex:1;min-width:0}
 .ad-b{display:flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;width:100%;min-height:42px;margin-top:12px;padding:0 14px;border-radius:13px;color:#fff;font:800 14px var(--font);background:linear-gradient(180deg,#5cb2f9,#2f88e6);box-shadow:0 3px 0 #1c5fa8,inset 0 1px 0 rgba(255,255,255,.4);transition:transform .1s,box-shadow .1s}
 .ad-b:active{transform:translateY(2px);box-shadow:0 1px 0 #1c5fa8}.ad-b:disabled{filter:saturate(.55);opacity:.5;pointer-events:none}
@@ -128,6 +133,7 @@ const api=(path,body={})=>Promise.resolve().then(()=>API[path](body));
 const fail=t=>e=>{toast(typeof e==='string'?e:t)};
 
 /* ---------- the panel ---------- */
+const CUR={gold:'<span class="goldCoin"></span>Gold',usdt:'<span class="usdtCoin"></span>USDT'};
 const lists={ban:['Banned Users','Hide Banned Users'],tasks:['Show Tasks','Hide Tasks'],promo:['Show History','Hide History'],links:['Show Links','Hide Links'],orders:['Show Orders','Hide Orders'],bch:['Show History','Hide History']};
 const listBtn=k=>btn('list',lists[k][0],'o',`data-k="${k}" id="adL-${k}" aria-expanded="false"`);
 $('#wsAd .ad-in').innerHTML=`
@@ -143,7 +149,7 @@ $('#wsAd .ad-in').innerHTML=`
 <section class="ad-c">${head('tasks','#a98bff','Tasks — Exclusive / Partner')}${btn('newtask','+ Add A Task')}${listBtn('tasks')}
  <div class="ad-list" id="adS-tasks" hidden><div class="ad-tabs" id="adTT"><button type="button" data-a="ttab" data-k="exclusive" class="on">Exclusive</button><button type="button" data-a="ttab" data-k="partner">Partner</button></div><div class="ad-list" id="adTasks"></div></div></section>
 <section class="ad-c">${head('promo','#ffcf4a','Create Promo Code')}${lab('Code','adCode')}${inp('adCode','e.g. LOOTRUSH2026','autocapitalize="characters"')}
- <div class="ad-g"><div>${lab('Reward','adRew')}${inp('adRew','e.g. 500',DEC)}</div><div>${lab('Currency','adCur')}<select class="ad-i" id="adCur"><option value="gold">Gold</option><option value="usdt">USDT</option></select></div></div>
+ <div class="ad-g"><div>${lab('Reward','adRew')}${inp('adRew','e.g. 500',DEC)}</div><div>${lab('Currency','adCur')}<div class="ad-dd" id="adDD"><button class="ad-i" id="adCur" type="button" data-a="dd" aria-haspopup="listbox" aria-expanded="false" value="gold"></button><div class="ad-dl" role="listbox" aria-label="Currency">${Object.keys(CUR).map(k=>`<button type="button" role="option" data-a="ddpick" data-k="${k}">${CUR[k]}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`).join('')}</div></div></div></div>
  ${lab('Usage Limit (blank = unlimited)','adMax')}${inp('adMax','e.g. 500',NUM)}${btn('promo','Create')}${listBtn('promo')}<div class="ad-list" id="adS-promo" hidden></div></section>
 <section class="ad-c">${head('link','#3dc9ff','Tracking Links')}${lab('Name','adTrk')}${inp('adTrk','For Example: Loot Rush Ads','maxlength="60"')}${btn('link','Create Link')}${listBtn('links')}<div class="ad-list" id="adS-links" hidden></div></section>
 <section class="ad-c">${head('wd','#2fc79a','Stuck Withdrawals')}<p class="ad-n">Pending requests that never reached you are sent to you again with their buttons.</p>${btn('resend','Resend Stuck Withdrawals')}</section>
@@ -163,6 +169,11 @@ $('#wsAb .ad-in').innerHTML=`
  <div class="ad-g" id="abCtl" hidden>${btn('bpause','Pause','o','id="abPause"')}${btn('bresume','Resume','','id="abRes"')}${btn('bcancel','Cancel','r')}</div>
  ${btn('bref','Refresh','o')}${listBtn('bch')}<div class="ad-list" id="adS-bch" hidden></div></section>
 <section class="ad-c" id="abAdsC" hidden>${head('ads','#ffcf4a','Paid ads')}<p class="ad-n" style="margin-bottom:10px">Approved Bot broadcast orders, oldest first. Load one, send a preview, then Start.</p><div id="abAds"></div></section>`;
+
+/* ---------- currency drop-down: a tap outside closes it ---------- */
+const dd=on=>{$('#adDD').classList.toggle('open',on);$('#adCur').setAttribute('aria-expanded',on)};
+const pick=k=>{const f=$('#adCur');f.value=k;f.innerHTML=CUR[k]+'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15l6-5.5"/></svg>';document.querySelectorAll('#adDD [role=option]').forEach(b=>b.setAttribute('aria-selected',b.dataset.k===k));dd(false)};pick('gold');
+document.addEventListener('pointerdown',e=>{if(!e.target.closest||!e.target.closest('#adDD'))dd(false)});
 
 /* ---------- find user, ban ---------- */
 let found=null,tTab='exclusive',oTab='pending',rejecting=null,orders=[],editing=null,tSec='exclusive',tImg=null;
@@ -244,6 +255,7 @@ const A={
  tpin:async b=>{await api('tasks/pin',{id:+b.dataset.id,on:!!b.dataset.on});return fill.tasks()},tedit:async b=>editTask((await api('tasks',{s:tTab})).find(t=>t.id===+b.dataset.id)),
  tdel:b=>ask('Delete this task?',async()=>{await api('tasks/delete',{id:+b.dataset.id});fill.tasks()}),
  promo:async()=>{const code=val('adCode'),reward=+val('adRew'),m=val('adMax');if(!code||!Number.isFinite(reward)||reward<=0){toast('Fill code and a valid reward');return}await api('promo/create',{code,reward,currency:$('#adCur').value,max_uses:m?parseInt(m,10)||null:null});toast('Promo code created: '+code);['adCode','adRew','adMax'].forEach(i=>{$('#'+i).value=''});reShow('promo')},
+ dd:()=>dd(!$('#adDD').classList.contains('open')),ddpick:b=>pick(b.dataset.k),
  pdel:b=>ask(`Delete the code ${b.dataset.id}?\nUsers who already used it keep their reward.`,async()=>{await api('promo/delete',{code:b.dataset.id});toast('Code deleted');fill.promo()}),
  link:async()=>{const name=val('adTrk');if(!name){toast('Enter a name');return}const r=await api('links/create',{name});toast('Link created: trk_'+r.code);$('#adTrk').value='';reShow('links')},
  lcopy:async b=>{await navigator.clipboard.writeText(TRK+b.dataset.id);toast('Link copied')},
