@@ -25,7 +25,12 @@ const css=document.createElement('style');css.textContent=`
 .ad-l{display:block;margin:12px 2px 6px;color:var(--hint);font:700 11.5px var(--font);letter-spacing:.02em}.ad-h+.ad-l,.ad-g .ad-l,.ad-f1{margin-top:0}
 .ad-i{display:block;box-sizing:border-box;width:100%;height:44px;padding:0 12px;border:1px solid #2c3747;border-radius:13px;outline:0;background:#0f141b;color:#fff;font:600 14px var(--font);-webkit-appearance:none;appearance:none;transition:border-color .15s}
 .ad-i::placeholder{color:#5d6a7c}.ad-i:focus{border-color:#2f88e6}
-select.ad-i{padding-right:34px;background:#0f141b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa6b6' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5 12 15l6-5.5'/%3E%3C/svg%3E") right 11px center/16px no-repeat}
+/* currency: the field itself drops down, its list joined under it and floating over what follows (nothing moves) */
+.ad-dd{position:relative}.ad-dd.open{z-index:4}.ad-dd .ad-i,.ad-dl button{display:flex;align-items:center;gap:8px;text-align:left}.ad-dd .goldCoin,.ad-dd .usdtCoin{flex:none;width:20px;height:20px}
+.ad-dd svg{flex:none;margin-left:auto;width:16px;height:16px;stroke-width:2.6;color:#9aa6b6;transition:transform .2s}.ad-dd.open .ad-i svg{transform:rotate(180deg)}
+.ad-dd.open .ad-i{border-color:#2f88e6;border-bottom-color:transparent;border-radius:13px 13px 0 0}
+.ad-dl{position:absolute;left:0;right:0;top:calc(100% - 1px);padding:0 5px 5px;border:1px solid #2f88e6;border-top:0;border-radius:0 0 13px 13px;background:#0f141b;box-shadow:0 14px 26px rgba(0,0,0,.5);opacity:0;visibility:hidden;clip-path:inset(0 -30px 100% -30px);transition:clip-path .2s cubic-bezier(.2,.8,.2,1),opacity .12s,visibility .2s}.ad-dd.open .ad-dl{opacity:1;visibility:visible;clip-path:inset(0 -30px -40px -30px)}
+.ad-dl button{width:100%;height:42px;padding:0 7px;border-radius:9px;color:#cfd8e3;font:600 14px var(--font)}.ad-dl button:active{background:#1a2330}.ad-dl [aria-selected="true"]{background:rgba(47,136,230,.18);color:#fff}.ad-dl svg{opacity:0;color:#5cb2f9;stroke-width:3}.ad-dl [aria-selected="true"] svg{opacity:1}
 .ad-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}.ad-g>div{align-self:end}.ad-f{display:flex;gap:9px;align-items:center}.ad-f>.ad-i{flex:1;min-width:0}
 .ad-b{display:flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;width:100%;min-height:42px;margin-top:12px;padding:0 14px;border-radius:13px;color:#fff;font:800 14px var(--font);background:linear-gradient(180deg,#5cb2f9,#2f88e6);box-shadow:0 3px 0 #1c5fa8,inset 0 1px 0 rgba(255,255,255,.4);transition:transform .1s,box-shadow .1s}
 .ad-b:active{transform:translateY(2px);box-shadow:0 1px 0 #1c5fa8}.ad-b:disabled{filter:saturate(.55);opacity:.5;pointer-events:none}
@@ -33,9 +38,11 @@ select.ad-i{padding-right:34px;background:#0f141b url("data:image/svg+xml,%3Csvg
 .ad-b.r{background:linear-gradient(180deg,#ff7b88,#e0364a);box-shadow:0 3px 0 #97202f,inset 0 1px 0 rgba(255,255,255,.35)}.ad-b.r:active{box-shadow:0 1px 0 #97202f}
 .ad-b.g{background:linear-gradient(180deg,#3ddc96,#14a466);box-shadow:0 3px 0 #0c7046,inset 0 1px 0 rgba(255,255,255,.42)}.ad-b.g:active{box-shadow:0 1px 0 #0c7046}
 .ad-f>.ad-b,.ad-g>.ad-b{margin-top:0}.ad-f>.ad-b{flex:none;width:auto}
-.ad-res{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)}.ad-nm{font:800 15px var(--font)}
+.ad-res{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)}.ad-nm{font:800 16px var(--font);overflow-wrap:anywhere}
+.ad-s{margin-top:10px;padding:12px;border-radius:15px;background:#18212c;border:1px solid rgba(255,255,255,.05)}.ad-nm+.ad-s{padding-top:5px;padding-bottom:5px}
+.ad-s h3{display:flex;align-items:center;gap:7px;margin:0 0 6px;font:800 13.5px var(--font);color:var(--c)}.ad-s h3::before{content:"";width:4px;height:14px;border-radius:2px;background:var(--c)}.ad-s h3+.ad-l{margin-top:8px}.ad-s>div>.ad-r:last-child{border-bottom:0}.ad-s .ad-b+div{margin-top:12px}
 .ad-r{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.06);font:600 12.5px var(--font)}.ad-r:last-child{border-bottom:0}
-.ad-r span:first-child{color:var(--hint);min-width:0}.ad-r span:last-child{min-width:0;text-align:right;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.ad-lk span:first-child{color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ad-lk span:last-child{flex:none;color:var(--hint)}
+.ad-r span:first-child{color:var(--hint);min-width:0}.ad-r span:last-child{min-width:0;text-align:right;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.ad-lk span:first-child{color:#fff;overflow-wrap:anywhere}.ad-lk span:last-child{flex:none;color:var(--hint)}
 .ad .ad-u{color:#7fc4ff;text-decoration:underline;cursor:pointer}.ad .ad-ok{color:#3ddc96}.ad .ad-no{color:#ff7b88}.ad .ad-wt{color:#ffb84d}
 .ad-n{margin:0;color:var(--hint);font:500 12.5px/1.45 var(--font)}.ad-n+.ad-n,.ad-b+.ad-n,.ad-p .ad-n{margin-top:8px}.ad-e{padding:10px 0 4px;text-align:center}
 .ad-tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:#141c26}.ad-tabs button{flex:1;height:32px;border-radius:10px;color:var(--hint);font:700 12.5px var(--font);transition:background .15s,color .15s}.ad-tabs .on{background:#2f88e6;color:#fff}
@@ -91,7 +98,7 @@ const db={users:{},banned:[{telegram_id:700000003,username:'sample_banned',banne
   {id:2,type:'broadcast',state:'approved',telegram_id:700000002,username:'',title:'Sample bot ad',description:'A message a user paid to send to every player.',button_text:'Open',button_url:'https://t.me/telegram',price:90000,created_at:NOW-2*D},
   {id:1,type:'post',state:'rejected',telegram_id:700000001,username:'sample_user',title:'Sample channel post',description:'Post text',reason:'Broken link',price:30000,created_at:NOW-3*D}],
  bc:{draft:draft(),run:null,history:[]},seq:1};
-const user=id=>db.users[id]||(db.users[id]={telegram_id:id,username:'sample_user',gold:12500,locked:1,usdt:.125,registered:day(NOW-30*D),invited_by:id===700000001?0:700000001,ads:1284,invites:12,active:5,refA:430,refI:62,comm:2150,dep:1,wd:.3,
+const user=id=>db.users[id]||(db.users[id]={telegram_id:id,username:'sample_user',gold:12500,locked:1,usdt:.125,registered:day(NOW-30*D),invited_by:id===700000001?0:700000001,last_active:NOW-2*36e5,earned:48200,games:326,tasks:41,vip_until:NOW+12*D,vip_src:'paid',ads:1284,invites:12,active:5,refA:430,refI:62,comm:2150,dep:1,wd:.3,
   linked:[{telegram_id:700000002,username:'sample_linked',ads:310},{telegram_id:700000003,username:'',ads:95}]});
 const isBan=id=>db.banned.find(b=>b.telegram_id===id);
 const ban=(id,on)=>{const i=db.banned.findIndex(b=>b.telegram_id===id);if(on&&i<0)db.banned.unshift({telegram_id:id,username:(db.users[id]||{}).username||'',banned_date:day(Date.now())});if(!on&&i>=0)db.banned.splice(i,1)};
@@ -99,6 +106,7 @@ const order=id=>db.orders.find(o=>o.id===id),paidAds=()=>db.orders.filter(o=>o.t
 const API={
  'user/find':b=>({...user(b.id),banned:(isBan(b.id)||{}).banned_date}),
  'user/balance':b=>{Object.assign(user(b.id),{gold:b.gold,locked:b.locked,usdt:b.usdt})},
+ 'user/vip':b=>{const u=user(b.id);if(b.days){u.vip_until=Math.max(Date.now(),u.vip_until)+b.days*D;u.vip_src='admin'}else u.vip_until=0},
  'user/ban':b=>ban(b.id,b.on),
  'user/ban_linked':b=>{const l=user(b.id).linked;let n=0;l.forEach(a=>{if(!isBan(a.telegram_id)){ban(a.telegram_id,true);isBan(a.telegram_id).username=a.username;n++}});return{n}},
  'banned':()=>db.banned,
@@ -128,22 +136,26 @@ const api=(path,body={})=>Promise.resolve().then(()=>API[path](body));
 const fail=t=>e=>{toast(typeof e==='string'?e:t)};
 
 /* ---------- the panel ---------- */
+const CUR={gold:'<span class="goldCoin"></span>Gold',usdt:'<span class="usdtCoin"></span>USDT'};
 const lists={ban:['Banned Users','Hide Banned Users'],tasks:['Show Tasks','Hide Tasks'],promo:['Show History','Hide History'],links:['Show Links','Hide Links'],orders:['Show Orders','Hide Orders'],bch:['Show History','Hide History']};
 const listBtn=k=>btn('list',lists[k][0],'o',`data-k="${k}" id="adL-${k}" aria-expanded="false"`);
 $('#wsAd .ad-in').innerHTML=`
 <section class="ad-c">${head('find','#5ec4f3','Find User')}
  <div class="ad-f">${inp('adFind','Telegram ID',NUM+' aria-label="Telegram ID"')}${btn('find','Search')}</div>
  <div class="ad-res" id="adRes" hidden><div class="ad-nm" id="adName">—</div>
-  ${lab('Gold (Exchangeable)','adGold')}${inp('adGold','',DEC)}${lab('Locked USDT (Deposited)','adLock')}${inp('adLock','',DEC)}${lab('USDT','adUsdt')}${inp('adUsdt','',DEC)}
-  <div class="ad-r"><span>Total USDT</span><span id="adTot">0</span></div>${btn('save','Save Balance')}
-  <div id="adInfo" style="margin-top:14px"></div>
-  <span class="ad-l">Linked Accounts</span><div id="adLinked"></div>${btn('banlinked','Ban All Linked','r','id="adBanL"')}</div></section>
+  <div class="ad-s" id="adAcc"></div>
+  <div class="ad-s" style="--c:#ffcf4a"><h3>Balance</h3>${lab('Gold (Exchangeable)','adGold')}${inp('adGold','',DEC)}${lab('Locked USDT (Deposited)','adLock')}${inp('adLock','',DEC)}${lab('USDT','adUsdt')}${inp('adUsdt','',DEC)}
+   <div class="ad-r"><span>Total USDT</span><span id="adTot">0</span></div>${btn('save','Save Balance')}<div id="adBal"></div></div>
+  <div class="ad-s" style="--c:#ffa24a"><h3>VIP</h3><div id="adVip"></div>${lab('Days','adDays')}<div class="ad-f">${inp('adDays','e.g. 30',NUM)}${btn('vipon','Give VIP')}</div>${btn('vipoff','Remove VIP','r','id="adVipOff"')}</div>
+  <div class="ad-s" style="--c:#a98bff"><h3>Activity</h3><div id="adAct"></div></div>
+  <div class="ad-s" style="--c:#5ec4f3"><h3>Friends</h3><div id="adFr"></div></div>
+  <div class="ad-s" style="--c:#ff7b88"><h3>Linked Accounts</h3><div id="adLinked"></div>${btn('banlinked','Ban All Linked','r','id="adBanL"')}</div></div></section>
 <section class="ad-c">${head('ban','#ff5a6a','Ban User')}${lab('Telegram ID','adBan')}${inp('adBan','Telegram ID',NUM)}
  <div class="ad-g">${btn('ban','Ban','r')}${btn('unban','Unban','o')}</div>${listBtn('ban')}<div class="ad-list" id="adS-ban" hidden></div></section>
 <section class="ad-c">${head('tasks','#a98bff','Tasks — Exclusive / Partner')}${btn('newtask','+ Add A Task')}${listBtn('tasks')}
  <div class="ad-list" id="adS-tasks" hidden><div class="ad-tabs" id="adTT"><button type="button" data-a="ttab" data-k="exclusive" class="on">Exclusive</button><button type="button" data-a="ttab" data-k="partner">Partner</button></div><div class="ad-list" id="adTasks"></div></div></section>
 <section class="ad-c">${head('promo','#ffcf4a','Create Promo Code')}${lab('Code','adCode')}${inp('adCode','e.g. LOOTRUSH2026','autocapitalize="characters"')}
- <div class="ad-g"><div>${lab('Reward','adRew')}${inp('adRew','e.g. 500',DEC)}</div><div>${lab('Currency','adCur')}<select class="ad-i" id="adCur"><option value="gold">Gold</option><option value="usdt">USDT</option></select></div></div>
+ <div class="ad-g"><div>${lab('Reward','adRew')}${inp('adRew','e.g. 500',DEC)}</div><div>${lab('Currency','adCur')}<div class="ad-dd" id="adDD"><button class="ad-i" id="adCur" type="button" data-a="dd" aria-haspopup="listbox" aria-expanded="false" value="gold"></button><div class="ad-dl" role="listbox" aria-label="Currency">${Object.keys(CUR).map(k=>`<button type="button" role="option" data-a="ddpick" data-k="${k}">${CUR[k]}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`).join('')}</div></div></div></div>
  ${lab('Usage Limit (blank = unlimited)','adMax')}${inp('adMax','e.g. 500',NUM)}${btn('promo','Create')}${listBtn('promo')}<div class="ad-list" id="adS-promo" hidden></div></section>
 <section class="ad-c">${head('link','#3dc9ff','Tracking Links')}${lab('Name','adTrk')}${inp('adTrk','For Example: Loot Rush Ads','maxlength="60"')}${btn('link','Create Link')}${listBtn('links')}<div class="ad-list" id="adS-links" hidden></div></section>
 <section class="ad-c">${head('wd','#2fc79a','Stuck Withdrawals')}<p class="ad-n">Pending requests that never reached you are sent to you again with their buttons.</p>${btn('resend','Resend Stuck Withdrawals')}</section>
@@ -164,17 +176,27 @@ $('#wsAb .ad-in').innerHTML=`
  ${btn('bref','Refresh','o')}${listBtn('bch')}<div class="ad-list" id="adS-bch" hidden></div></section>
 <section class="ad-c" id="abAdsC" hidden>${head('ads','#ffcf4a','Paid ads')}<p class="ad-n" style="margin-bottom:10px">Approved Bot broadcast orders, oldest first. Load one, send a preview, then Start.</p><div id="abAds"></div></section>`;
 
+/* ---------- currency drop-down: a tap outside closes it ---------- */
+const dd=on=>{$('#adDD').classList.toggle('open',on);$('#adCur').setAttribute('aria-expanded',on)};
+const pick=k=>{const f=$('#adCur');f.value=k;f.innerHTML=CUR[k]+'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15l6-5.5"/></svg>';document.querySelectorAll('#adDD [role=option]').forEach(b=>b.setAttribute('aria-selected',b.dataset.k===k));dd(false)};pick('gold');
+document.addEventListener('pointerdown',e=>{if(!e.target.closest||!e.target.closest('#adDD'))dd(false)});
+
 /* ---------- find user, ban ---------- */
 let found=null,tTab='exclusive',oTab='pending',rejecting=null,orders=[],editing=null,tSec='exclusive',tImg=null;
 const total=()=>set('adTot',((+val('adUsdt')||0)+(+val('adLock')||0)).toFixed(3));
 const id=i=>{const v=val(i);if(/^\d{3,16}$/.test(v))return+v;toast('Enter a valid Telegram ID');return 0};
 async function find(){const n=id('adFind');if(!n)return;found=await api('user/find',{id:n});const u=found;
  $('#adName').innerHTML=who(u);$('#adGold').value=u.gold;$('#adLock').value=u.locked.toFixed(3);$('#adUsdt').value=u.usdt.toFixed(3);total();status();show('adRes',true)}
-function status(){const u=found;$('#adInfo').innerHTML=row('Registered',u.registered)+(u.invited_by?`<div class="ad-r"><span>Invited by</span><button type="button" class="ad-u" data-a="finduser" data-id="${u.invited_by}">${u.invited_by}</button></div>`:row('Invited by','None'))+
-  row('Ads Watched',num(u.ads))+row('Invites',num(u.invites))+row('Active Invites',num(u.active))+row('Ads by Active Referrals',num(u.refA))+row('Ads by Inactive Referrals',num(u.refI))+row('Ads by All Referrals',num(u.refA+u.refI))+row('Referrals Commission',num(u.comm))+
-  row('Total Deposit',u.dep.toFixed(3)+' USDT')+row('Total Withdraw',u.wd.toFixed(3)+' USDT')+row('Status',u.banned?`Banned (${u.banned})`:'Active',u.banned?'ad-no':'ad-ok');
+const VIPSRC={paid:'Paid',free:'Earn Free VIP',admin:'Given by admin'};
+const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'Just now':m<60?m+' min ago':m<1440?Math.floor(m/60)+'h ago':m<43200?Math.floor(m/1440)+'d ago':day(t)};
+function status(){const u=found,vip=u.vip_until>Date.now(),usdt=n=>n.toFixed(3)+' USDT';
+ $('#adAcc').innerHTML=row('Status',u.banned?`Banned (${u.banned})`:'Active',u.banned?'ad-no':'ad-ok')+row('Registered',u.registered)+row('Last active',ago(u.last_active));
+ $('#adBal').innerHTML=row('Gold earned',num(u.earned))+row('Total Deposit',usdt(u.dep))+row('Total Withdraw',usdt(u.wd));
+ $('#adVip').innerHTML=row('VIP status',vip?'Active until '+day(u.vip_until):'Not active',vip?'ad-ok':'')+row('VIP source',vip?VIPSRC[u.vip_src]:'—');show('adVipOff',vip);
+ $('#adAct').innerHTML=row('Ads Watched',num(u.ads))+row('Games played',num(u.games))+row('Tasks done',num(u.tasks));
+ $('#adFr').innerHTML=(u.invited_by?`<div class="ad-r"><span>Invited by</span><button type="button" class="ad-u" data-a="finduser" data-id="${u.invited_by}">${u.invited_by}</button></div>`:row('Invited by','None'))+row('Invites',num(u.invites))+row('Active Invites',num(u.active))+row('Ads by Active Referrals',num(u.refA))+row('Ads by Inactive Referrals',num(u.refI))+row('Ads by All Referrals',num(u.refA+u.refI))+row('Referrals Commission (10%)',num(u.comm));
  $('#adLinked').innerHTML=u.linked.length?u.linked.map(a=>`<div class="ad-r ad-lk"><span>${who(a)} · ${a.telegram_id}</span><span>${num(a.ads)} Ads</span></div>`).join(''):'<p class="ad-n">—</p>';show('adBanL',u.linked.length)}
-const reFind=async()=>{if(found){found={...found,banned:(await api('user/find',{id:found.telegram_id})).banned};status()}};
+const reFind=async()=>{if(found){found=await api('user/find',{id:found.telegram_id});status()}}; /* the balance fields keep what is being typed */
 const reBan=()=>{if(!$('#adS-ban').hidden)fill.ban()};
 const setBan=async on=>{const n=id('adBan');if(!n)return;await api('user/ban',{id:n,on});toast(on?'User banned':'User unbanned');reBan();reFind()};
 
@@ -237,6 +259,8 @@ const ctl=async(a,t)=>{apply(await api('bc/'+a));toast(t);reShow('bch')};
 const A={
  find,save:async()=>{if(!found)return;const g=+val('adGold'),l=+val('adLock'),u=+val('adUsdt');if(![g,l,u].every(x=>Number.isFinite(x)&&x>=0)){toast('Invalid amount');return}await api('user/balance',{id:found.telegram_id,gold:g,locked:l,usdt:u});toast('Balance updated')},
  finduser:b=>{$('#adFind').value=b.dataset.id;$('#wsAd .ws-sheet').scrollTop=0;return find()},
+ vipon:async()=>{const d=+val('adDays');if(!Number.isInteger(d)||d<1||d>365){toast('Enter 1 to 365 days');return}await api('user/vip',{id:found.telegram_id,days:d});toast(`VIP given for ${d} day${d===1?'':'s'}`);$('#adDays').value='';return reFind()},
+ vipoff:()=>ask('Remove VIP from this user?',async()=>{await api('user/vip',{id:found.telegram_id,days:0});toast('VIP removed');reFind()}),
  banlinked:async()=>{const r=await api('user/ban_linked',{id:found.telegram_id});toast(r.n+' account(s) banned');reBan();reFind()},
  ban:()=>setBan(true),unban:()=>setBan(false),pickban:b=>{$('#adBan').value=b.dataset.id},
  list:b=>{const k=b.dataset.k,s=$('#adS-'+k),on=s.hidden;s.hidden=!on;b.textContent=lists[k][+on];b.setAttribute('aria-expanded',on);if(on)return fill[k]()},
@@ -244,6 +268,7 @@ const A={
  tpin:async b=>{await api('tasks/pin',{id:+b.dataset.id,on:!!b.dataset.on});return fill.tasks()},tedit:async b=>editTask((await api('tasks',{s:tTab})).find(t=>t.id===+b.dataset.id)),
  tdel:b=>ask('Delete this task?',async()=>{await api('tasks/delete',{id:+b.dataset.id});fill.tasks()}),
  promo:async()=>{const code=val('adCode'),reward=+val('adRew'),m=val('adMax');if(!code||!Number.isFinite(reward)||reward<=0){toast('Fill code and a valid reward');return}await api('promo/create',{code,reward,currency:$('#adCur').value,max_uses:m?parseInt(m,10)||null:null});toast('Promo code created: '+code);['adCode','adRew','adMax'].forEach(i=>{$('#'+i).value=''});reShow('promo')},
+ dd:()=>dd(!$('#adDD').classList.contains('open')),ddpick:b=>pick(b.dataset.k),
  pdel:b=>ask(`Delete the code ${b.dataset.id}?\nUsers who already used it keep their reward.`,async()=>{await api('promo/delete',{code:b.dataset.id});toast('Code deleted');fill.promo()}),
  link:async()=>{const name=val('adTrk');if(!name){toast('Enter a name');return}const r=await api('links/create',{name});toast('Link created: trk_'+r.code);$('#adTrk').value='';reShow('links')},
  lcopy:async b=>{await navigator.clipboard.writeText(TRK+b.dataset.id);toast('Link copied')},
