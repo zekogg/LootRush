@@ -88,7 +88,7 @@ const db={users:{},banned:[{telegram_id:700000003,username:'sample_banned',banne
   {id:2,type:'broadcast',state:'approved',telegram_id:700000002,username:'',title:'Sample bot ad',description:'A message a user paid to send to every player.',button_text:'Open',button_url:'https://t.me/telegram',price:90000,created_at:NOW-2*D},
   {id:1,type:'post',state:'rejected',telegram_id:700000001,username:'sample_user',title:'Sample channel post',description:'Post text',reason:'Broken link',price:30000,created_at:NOW-3*D}],
  bc:{draft:draft(),run:null,history:[]},seq:1};
-const user=id=>db.users[id]||(db.users[id]={telegram_id:id,username:'sample_user',gold:12500,locked:0,usdt:.125,registered:day(NOW-30*D),invited_by:id===700000001?0:700000001,ads:1284,invites:12,active:5,refA:430,refI:62,comm:2150,speed:150,dep:1,wd:.3,
+const user=id=>db.users[id]||(db.users[id]={telegram_id:id,username:'sample_user',gold:12500,locked:1,usdt:.125,registered:day(NOW-30*D),invited_by:id===700000001?0:700000001,ads:1284,invites:12,active:5,refA:430,refI:62,comm:2150,dep:1,wd:.3,
   linked:[{telegram_id:700000002,username:'sample_linked',ads:310},{telegram_id:700000003,username:'',ads:95}]});
 const isBan=id=>db.banned.find(b=>b.telegram_id===id);
 const ban=(id,on)=>{const i=db.banned.findIndex(b=>b.telegram_id===id);if(on&&i<0)db.banned.unshift({telegram_id:id,username:(db.users[id]||{}).username||'',banned_date:day(Date.now())});if(!on&&i>=0)db.banned.splice(i,1)};
@@ -131,8 +131,8 @@ $('#wsAd .ad-in').innerHTML=`
 <section class="ad-c">${head('find','#5ec4f3','Find User')}
  <div class="ad-f">${inp('adFind','Telegram ID',NUM+' aria-label="Telegram ID"')}${btn('find','Search')}</div>
  <div class="ad-res" id="adRes" hidden><div class="ad-nm" id="adName">—</div>
-  ${lab('Gold (Exchangeable)','adGold')}${inp('adGold','',DEC)}${lab('Locked Gold (Deposited)','adLock')}${inp('adLock','',DEC)}${lab('USDT','adUsdt')}${inp('adUsdt','',DEC)}
-  <div class="ad-r"><span>Total Gold</span><span id="adTot">0</span></div>${btn('save','Save Balance')}
+  ${lab('Gold (Exchangeable)','adGold')}${inp('adGold','',DEC)}${lab('USDT','adUsdt')}${inp('adUsdt','',DEC)}${lab('Locked USDT (Deposited)','adLock')}${inp('adLock','',DEC)}
+  <div class="ad-r"><span>Total USDT</span><span id="adTot">0</span></div>${btn('save','Save Balance')}
   <div id="adInfo" style="margin-top:14px"></div>
   <span class="ad-l">Linked Accounts</span><div id="adLinked"></div>${btn('banlinked','Ban All Linked','r','id="adBanL"')}</div></section>
 <section class="ad-c">${head('ban','#ff5a6a','Ban User')}${lab('Telegram ID','adBan')}${inp('adBan','Telegram ID',NUM)}
@@ -163,13 +163,13 @@ $('#wsAb .ad-in').innerHTML=`
 
 /* ---------- find user, ban ---------- */
 let found=null,tTab='exclusive',oTab='pending',rejecting=null,orders=[],editing=null,tSec='exclusive',tImg=null;
-const total=()=>set('adTot',num((+val('adGold')||0)+(+val('adLock')||0)));
+const total=()=>set('adTot',((+val('adUsdt')||0)+(+val('adLock')||0)).toFixed(3));
 const id=i=>{const v=val(i);if(/^\d{3,16}$/.test(v))return+v;toast('Enter a valid Telegram ID');return 0};
 async function find(){const n=id('adFind');if(!n)return;found=await api('user/find',{id:n});const u=found;
- $('#adName').innerHTML=who(u);$('#adGold').value=u.gold;$('#adLock').value=u.locked;$('#adUsdt').value=u.usdt.toFixed(3);total();status();show('adRes',true)}
+ $('#adName').innerHTML=who(u);$('#adGold').value=u.gold;$('#adLock').value=u.locked.toFixed(3);$('#adUsdt').value=u.usdt.toFixed(3);total();status();show('adRes',true)}
 function status(){const u=found;$('#adInfo').innerHTML=row('Registered',u.registered)+(u.invited_by?`<div class="ad-r"><span>Invited by</span><button type="button" class="ad-u" data-a="finduser" data-id="${u.invited_by}">${u.invited_by}</button></div>`:row('Invited by','None'))+
   row('Ads Watched',num(u.ads))+row('Invites',num(u.invites))+row('Active Invites',num(u.active))+row('Ads by Active Referrals',num(u.refA))+row('Ads by Inactive Referrals',num(u.refI))+row('Ads by All Referrals',num(u.refA+u.refI))+row('Referrals Commission',num(u.comm))+
-  row('Total Speed','+'+num(u.speed)+' Gold/hr')+row('Total Deposit',u.dep.toFixed(3)+' USDT')+row('Total Withdraw',u.wd.toFixed(3)+' USDT')+row('Status',u.banned?`Banned (${u.banned})`:'Active',u.banned?'ad-no':'ad-ok');
+  row('Total Deposit',u.dep.toFixed(3)+' USDT')+row('Total Withdraw',u.wd.toFixed(3)+' USDT')+row('Status',u.banned?`Banned (${u.banned})`:'Active',u.banned?'ad-no':'ad-ok');
  $('#adLinked').innerHTML=u.linked.length?u.linked.map(a=>`<div class="ad-r ad-lk"><span>${who(a)} · ${a.telegram_id}</span><span>${num(a.ads)} Ads</span></div>`).join(''):'<p class="ad-n">—</p>';show('adBanL',u.linked.length)}
 const reFind=async()=>{if(found){found={...found,banned:(await api('user/find',{id:found.telegram_id})).banned};status()}};
 const reBan=()=>{if(!$('#adS-ban').hidden)fill.ban()};
@@ -257,7 +257,7 @@ const A={
  bload:b=>{const i=+b.dataset.id,d=bc.data.draft,go=async()=>{apply(await api('bc/load',{id:i}));toast(`Paid ad #${i} loaded: send a preview`);$('#wsAb .ws-sheet').scrollTop=0};if(d&&d.promo_id!==i)ask(`Load paid ad #${i}?\nIt replaces the message waiting in Broadcast.`,go);else return go()},
  top:()=>$('#wsAd .ws-sheet').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
 document.querySelectorAll('.ad').forEach(w=>w.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||b._busy)return;b._busy=true;Promise.resolve().then(()=>A[b.dataset.a](b)).catch(fail('Failed')).finally(()=>{b._busy=false})}));
-$('#adGold').addEventListener('input',total);$('#adLock').addEventListener('input',total);$('#adFind').addEventListener('keydown',e=>{if(e.key==='Enter'){e.target.blur();find()}});
+$('#adUsdt').addEventListener('input',total);$('#adLock').addEventListener('input',total);$('#adFind').addEventListener('keydown',e=>{if(e.key==='Enter'){e.target.blur();find()}});
 $('#abSil').addEventListener('change',e=>{bc.silent=e.target.checked;drawBc()});$('#abBtns').addEventListener('input',e=>{const i=e.target.dataset;if(i.bf){bc.buttons[+i.bi][i.bf]=e.target.value;drawBc()}});
 $('#wsAd').insertAdjacentHTML('beforeend',`<button class="ad-top" type="button" data-a="top" aria-label="Back to top">${ic('up')}</button>`);
 {const s=$('#wsAd .ws-sheet'),t=$('.ad-top');s.addEventListener('scroll',()=>t.classList.toggle('on',s.scrollTop>s.clientHeight),{passive:true})}
