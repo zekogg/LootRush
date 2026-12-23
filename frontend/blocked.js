@@ -2,8 +2,7 @@
      'ban'  — the account is banned.          data: {id, date}           date: ready text, e.g. "Dec 23, 2026"
      'link' — a second account of one person. data: {id, account}        account: "@username" of the first account, or its name if it has none
    id is this account's Telegram ID; without it the ID Telegram gives is shown.
-   UI ONLY for now: index.html loads this file only through blockedScreen(), and today only the admin panel's preview buttons call it
-   (data.preview adds the Close button). When the backend is ready it calls blockedScreen(kind, data) at the start instead of the welcome gift,
+   UI ONLY for now: index.html loads this file only through blockedScreen(), and nothing calls that yet. When the backend is ready it calls blockedScreen(kind, data) at the start instead of the welcome gift,
    and refuses every request of a blocked account: this screen alone stops nobody. */
 (function(){
 const tg=window.Telegram&&window.Telegram.WebApp,v=x=>!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast(x));
@@ -14,8 +13,7 @@ const css=`.bk{position:absolute;inset:0;z-index:950;box-sizing:border-box;displ
 .bk-o{margin:0 0 14px!important}.bk-u small{white-space:nowrap}.bk-f{width:100%;max-width:360px;padding-top:18px}.bk-f>span{display:block;margin-bottom:12px;color:#aab5c4;font:600 13px var(--font)}.bk .ws-btn svg{width:20px;height:20px}
 .bk-u{width:100%;margin-top:20px;display:flex;align-items:center;gap:13px;padding:14px 15px;border-radius:20px;text-align:left;background:linear-gradient(90deg,rgba(40,140,255,.2),rgba(40,140,255,.05)),#1f2935;box-shadow:inset 0 0 0 1.5px rgba(70,160,255,.42)}.bk-u .av{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font:800 19px var(--font);background:linear-gradient(135deg,#6cc0ff,#2f7df0)}.bk-u div{flex:1;min-width:0}.bk-u small{display:block;color:#9fc6f0;font:700 11.5px var(--font);letter-spacing:.03em}.bk-u strong{display:block;margin-top:3px;font:800 19px/1.2 var(--font);letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bk-u em{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#22b573}.bk-u em svg{width:15px;height:15px}
 .bk-w{width:100%;margin-top:11px;display:flex;gap:11px;align-items:flex-start;padding:13px 14px;border-radius:18px;text-wrap:pretty;text-align:left;background:rgba(255,90,106,.09);box-shadow:inset 0 0 0 1px rgba(255,90,106,.3);color:#ccd5e0;font:500 13px/1.45 var(--font)}.bk-w svg{flex:none;width:21px;height:21px;color:#ff7b88}.bk-w b{display:block;margin-bottom:2px;color:#ff98a2;font:800 13.5px var(--font)}@media(max-height:690px){.bk-o{margin:0 0 9px!important}.bk-o .bk-r{height:36px}.bk-u small{font-size:11px;letter-spacing:0}.bk-link .bk-m>svg{width:127px;height:72px}.bk{padding:14px 20px 18px}.bk-m>svg{width:108px;height:108px}.bk h2{font-size:22px}.bk p{font-size:13.5px;margin-top:6px}.bk-l,.bk-u{margin-top:13px}.bk-u{padding:10px 13px}.bk-w{padding:10px 12px;font-size:12.5px;margin-top:9px}.bk-f{padding-top:12px}.bk-f>span{margin-bottom:8px}}
-.bk-r button{display:flex;align-items:center;gap:8px;margin:-8px;padding:8px;border:0;background:none;color:inherit;font:inherit}.bk-r button svg{width:17px;height:17px;color:#5cb2f9}.bk-r button.ok svg{color:#3ddc96}
-.bk-x{position:absolute;right:14px;top:14px;z-index:2;height:32px;padding:0 13px;border:0;border-radius:16px;background:rgba(255,255,255,.12);color:#dfe6ef;font:700 12.5px var(--font)}`;
+.bk-r button{display:flex;align-items:center;gap:8px;margin:-8px;padding:8px;border:0;background:none;color:inherit;font:inherit}.bk-r button svg{width:17px;height:17px;color:#5cb2f9}.bk-r button.ok svg{color:#3ddc96}`;
 const I=(d,w)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||2.1}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const OK='<path d="M5 12.5l4.6 4.6L19 7.5"/>',COPY=`<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="3"/><path d="M15.5 5.5A2.5 2.5 0 0 0 13 4H6.5A2.5 2.5 0 0 0 4 6.5V13a2.5 2.5 0 0 0 1.5 2.3"/>`;
 const SHIELD=`<svg aria-hidden="true" width="150" height="150" viewBox="0 0 150 150" style="margin-bottom:12px"><defs><linearGradient id="bk-s1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb0b6"/><stop offset=".5" stop-color="#f0425c"/><stop offset="1" stop-color="#8d0f2b"/></linearGradient><linearGradient id="bk-s2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6c7e"/><stop offset="1" stop-color="#b71739"/></linearGradient><linearGradient id="bk-s3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d92f4d"/><stop offset="1" stop-color="#8f1030"/></linearGradient><linearGradient id="bk-s4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffd0d6"/></linearGradient><filter id="bk-sf" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#5c0a1e" flood-opacity=".65"/></filter></defs><g filter="url(#bk-sf)"><path d="M75 12c17 11 34 15 51 16v39c0 32-20 55-51 69-31-14-51-37-51-69V28c17-1 34-5 51-16z" fill="url(#bk-s1)"/></g><path d="M75 21c15 9 29 13 43 14.5V67c0 27-16 46-43 59-27-13-43-32-43-59V35.5C46 34 60 30 75 21z" fill="url(#bk-s2)"/><path d="M75 21c15 9 29 13 43 14.5V67c0 27-16 46-43 59z" fill="url(#bk-s3)" opacity=".75"/><path d="M60.5 67v-9.5a14.5 14.5 0 0 1 29 0V67" fill="none" stroke="url(#bk-s4)" stroke-width="7" stroke-linecap="round"/><rect x="51" y="64" width="48" height="37" rx="10" fill="url(#bk-s4)"/><circle cx="75" cy="79.5" r="5" fill="#b71739"/><path d="M75 80v9.5" stroke="#b71739" stroke-width="4.6" stroke-linecap="round"/></svg>`;
@@ -26,19 +24,17 @@ const foot=x=>`<div class="bk-f">${x}<span>Think this is a mistake?</span><butto
 const HTML={
  ban:`<div class="bk-m">${SHIELD}<h2>Account banned</h2><p>You can’t play or withdraw because this account broke the Loot Rush rules.</p><div class="bk-l">${id('Your ID')}<div class="bk-r"><span>Banned on</span><b data-f="date"></b></div></div>${WARN}</div>${foot('')}`,
  link:`<div class="bk-m">${LINK}<h2>You already have an account</h2><p>Loot Rush allows one account per person. Open the bot from your first account and keep playing there.</p><div class="bk-u"><span class="av" data-f="letter"></span><div><small>Continue using this account</small><strong data-f="account" dir="auto"></strong></div><em>${I(OK,3.2)}</em></div>${WARN}</div>${foot(`<div class="bk-l bk-o">${id('Current account ID')}</div>`)}`};
-let box=null,st=null;
-const close=()=>{if(!box)return;box.remove();st.remove();box=st=null;LRBlocked.preview=false};
-const show=(kind,d={})=>{close();const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{},no=String(d.id||u.id||''),acc=String(d.account||'');
- st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
- box=document.createElement('div');box.className='bk bk-'+kind;box.style.setProperty('--c',kind==='ban'?'#ee3d55':'#2f8cff');box.setAttribute('role','alertdialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',kind==='ban'?'Account banned':'You already have an account');
- box.innerHTML=HTML[kind]+(d.preview?'<button class="bk-x" type="button" data-bk="close">Close</button>':'');
+const show=(kind,d={})=>{if(document.querySelector('.bk'))return;const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||{},no=String(d.id||u.id||''),acc=String(d.account||'');
+ const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+ const box=document.createElement('div');box.className='bk bk-'+kind;box.style.setProperty('--c',kind==='ban'?'#ee3d55':'#2f8cff');box.setAttribute('role','alertdialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',kind==='ban'?'Account banned':'You already have an account');
+ box.innerHTML=HTML[kind];
  const f={id:no,date:d.date||'',account:acc,letter:([...acc.replace(/^@/,'')][0]||'?').toUpperCase()};box.querySelectorAll('[data-f]').forEach(e=>e.textContent=f[e.dataset.f]);
  box.addEventListener('click',e=>{const b=e.target.closest('[data-bk]');if(!b)return;
-  if(b.dataset.bk==='close')return close();
   if(b.dataset.bk==='support')return;/* Support has no link yet */
-  try{navigator.clipboard.writeText(no)}catch(_){}
-  try{if(v('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}
-  const s=b.querySelector('svg');b.classList.add('ok');s.innerHTML=OK;clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');s.innerHTML=COPY},1500)});
- document.querySelector('#phone').appendChild(box);LRBlocked.preview=!!d.preview};
-window.LRBlocked={show,close,preview:false};
+  /* the tick shows only once the ID is really copied */
+  const done=()=>{try{if(v('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}
+   const s=b.querySelector('svg');b.classList.add('ok');s.innerHTML=OK;clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');s.innerHTML=COPY},1500)};
+  try{navigator.clipboard.writeText(no).then(done,()=>{})}catch(_){}});
+ document.querySelector('#phone').appendChild(box)};
+window.LRBlocked={show};
 })();

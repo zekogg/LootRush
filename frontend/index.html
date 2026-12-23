@@ -1657,7 +1657,7 @@ tkRefresh();
    if(v('6.1'))open?tg.BackButton.show():tg.BackButton.hide();
    if(v('7.7'))open?tg.disableVerticalSwipes():tg.enableVerticalSwipes()};
  const mo=new MutationObserver(sync);sheets.forEach(w=>mo.observe(w,{attributes:true,attributeFilter:['class']}));
- if(v('6.1'))tg.BackButton.onClick(()=>{if(window.LRBlocked&&LRBlocked.preview)return LRBlocked.close();const w=sheets.filter(x=>x.classList.contains('on')).pop();if(w)closeOrBack(w)})}
+ if(v('6.1'))tg.BackButton.onClick(()=>{const w=sheets.filter(x=>x.classList.contains('on')).pop();if(w)closeOrBack(w)})}
 
 /* ---------- Blocked account: 'ban' or 'link' full screen (UI only — see blocked.js); loaded when first needed ---------- */
 window.blockedScreen=(kind,data)=>{if(window.LRBlocked)return LRBlocked.show(kind,data);const s=document.createElement('script');s.src='blocked.js';s.onload=()=>LRBlocked.show(kind,data);s.onerror=()=>s.remove();document.head.appendChild(s)};
