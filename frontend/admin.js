@@ -71,6 +71,7 @@ const P={find:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',ban:
  promo:'<path d="M3.5 11.5V5A1.5 1.5 0 0 1 5 3.5h6.5L20.5 12a1.8 1.8 0 0 1 0 2.5l-6 6a1.8 1.8 0 0 1-2.5 0z"/><circle cx="8" cy="8" r="1.2"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
  wd:'<path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M5 4h14"/>',orders:'<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12.5h5"/>',cast:'<path d="M4 10v4a1 1 0 0 0 1 1h3l8 4.5v-15L8 9H5a1 1 0 0 0-1 1z"/><path d="M19.5 9.5a4 4 0 0 1 0 5"/>',
  pin:'<path d="M12 16v5M8 3.5h8l-1 6 3 3.5v3H6v-3l3-3.5z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',del:'<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',copy:'<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.6"/><path d="M15.5 8.5V6.6A2.6 2.6 0 0 0 12.9 4H6.6A2.6 2.6 0 0 0 4 6.6v6.3a2.6 2.6 0 0 0 2.6 2.6h1.9"/>',
+ eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
  img:'<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 3-2.5 4 3.5"/>',up:'<path d="M12 20V4M5 11l7-7 7 7"/>',ads:'<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.6-.9-1.6-1.2-2.8-1.2-1.6 0-2.7.8-2.7 2s1.1 1.7 2.7 2 2.8.8 2.8 2-1.2 2-2.8 2c-1.3 0-2.3-.4-2.9-1.3M12 6.3v11.4"/>'};
 const ic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
 const head=(k,c,t)=>`<h2 class="ad-h" style="--c:${c}"><i>${ic(k)}</i>${t}</h2>`;
@@ -152,6 +153,8 @@ $('#wsAd .ad-in').innerHTML=`
   <div class="ad-s" style="--c:#ff7b88"><h3>Linked Accounts</h3><div id="adLinked"></div>${btn('banlinked','Ban All Linked','r','id="adBanL"')}</div></div></section>
 <section class="ad-c">${head('ban','#ff5a6a','Ban User')}${lab('Telegram ID','adBan')}${inp('adBan','Telegram ID',NUM)}
  <div class="ad-g">${btn('ban','Ban','r')}${btn('unban','Unban','o')}</div>${listBtn('ban')}<div class="ad-list" id="adS-ban" hidden></div></section>
+<section class="ad-c">${head('eye','#4f9cff','Preview Screens')}<p class="ad-n">What a banned user and a second (linked) account see. Only you see this preview; nobody is banned.</p>
+ <div class="ad-g">${btn('scr','Banned','o','data-k="ban"')}${btn('scr','Linked','o','data-k="link"')}</div></section>
 <section class="ad-c">${head('tasks','#a98bff','Tasks — Exclusive / Partner')}${btn('newtask','+ Add A Task')}${listBtn('tasks')}
  <div class="ad-list" id="adS-tasks" hidden><div class="ad-tabs" id="adTT"><button type="button" data-a="ttab" data-k="exclusive" class="on">Exclusive</button><button type="button" data-a="ttab" data-k="partner">Partner</button></div><div class="ad-list" id="adTasks"></div></div></section>
 <section class="ad-c">${head('promo','#ffcf4a','Create Promo Code')}${lab('Code','adCode')}${inp('adCode','e.g. LOOTRUSH2026','autocapitalize="characters"')}
@@ -263,6 +266,7 @@ const A={
  vipoff:()=>ask('Remove VIP from this user?',async()=>{await api('user/vip',{id:found.telegram_id,days:0});toast('VIP removed');reFind()}),
  banlinked:async()=>{const r=await api('user/ban_linked',{id:found.telegram_id});toast(r.n+' account(s) banned');reBan();reFind()},
  ban:()=>setBan(true),unban:()=>setBan(false),pickban:b=>{$('#adBan').value=b.dataset.id},
+ scr:b=>blockedScreen(b.dataset.k,{preview:true,date:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),account:'@sample_user'}),
  list:b=>{const k=b.dataset.k,s=$('#adS-'+k),on=s.hidden;s.hidden=!on;b.textContent=lists[k][+on];b.setAttribute('aria-expanded',on);if(on)return fill[k]()},
  newtask:()=>editTask(),ttab:b=>{tTab=b.dataset.k;return fill.tasks()},tsec:b=>{tSec=b.dataset.k;tabs('atS',tSec)},tcancel:()=>closeWs($('#wsAt')),tsave:saveTask,
  tpin:async b=>{await api('tasks/pin',{id:+b.dataset.id,on:!!b.dataset.on});return fill.tasks()},tedit:async b=>editTask((await api('tasks',{s:tTab})).find(t=>t.id===+b.dataset.id)),
