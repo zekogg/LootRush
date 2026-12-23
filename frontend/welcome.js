@@ -1,7 +1,6 @@
-/* Welcome gift: a full screen shown over the app on the first open. The user taps the gift, the lid flies off and +500 Gold appears.
-   index.html loads this file only while localStorage has no "lr_welcome", so returning users never download it.
-   UI ONLY for now: Collect adds no Gold. When the backend is ready it must decide who still gets the gift and pay it once per account
-   (localStorage is only on this device and can be cleared).
+/* Welcome gift: a full screen shown over the app. The user taps the gift, the lid flies off and +500 Gold appears.
+   UI ONLY for now: it shows on every start and Collect adds no Gold. When the backend is ready it must say who still gets the gift
+   (index.html then loads this file only for them) and pay it once per account.
    Everything that moves uses transform/opacity only; the rays stay still. */
 (function(){
 const ph=document.querySelector('#phone');if(!ph||document.querySelector('.wg'))return;
@@ -51,7 +50,7 @@ const start=()=>{if(still)return;q('.wg-g').animate([{transform:'translateY(7%) 
  hop=q('.wg-w').animate([{transform:'none'},{transform:'none',offset:.55},{transform:'scale(1.05,.94)',offset:.62},{transform:'translateY(-7%) rotate(-3deg) scale(.98,1.03)',offset:.71},{transform:'translateY(-7%) rotate(3deg) scale(.98,1.03)',offset:.78},{transform:'scale(1.04,.96)',offset:.87},{transform:'none',offset:.94},{transform:'none'}],{duration:2200,delay:300,iterations:Infinity})};
 document.getElementById('ld')&&!document.querySelector('.ld.out')?addEventListener('loading-done',start,{once:true}):start();
 const open=()=>{if(w.classList.contains('op'))return;
- if(hop)hop.cancel();w.classList.add('op');ready=performance.now()+(still?300:900);buzz(h=>h.impactOccurred('heavy'));setTimeout(()=>buzz(h=>h.notificationOccurred('success')),260);
+ if(hop)hop.cancel();w.classList.add('op');ready=performance.now()+900;buzz(h=>h.impactOccurred('heavy'));setTimeout(()=>buzz(h=>h.notificationOccurred('success')),260);
  if(still)return;
  q('.wg-ld').animate([{transform:'none'},{transform:'translate(6%,-62%) rotate(6deg) scale(.9)',offset:.42,easing:'ease-in-out'},{transform:'translate(33.9%,-50.5%) rotate(24deg) scale(.8)'}],{duration:760,easing:'cubic-bezier(.15,.8,.35,1)'});
  const f=q('.wg-f'),W=f.clientWidth,H=f.clientHeight;
@@ -61,7 +60,8 @@ const open=()=>{if(w.classList.contains('op'))return;
  q('.wg-a span').animate([{opacity:0},{opacity:1}],{duration:300,delay:560,fill:'backwards'});
  q('.wg-c').animate([{transform:'translateY(30px)',opacity:0},{transform:'none',opacity:1}],{duration:320,delay:620,easing:'ease-out',fill:'backwards'})};
 q('.wg-g').addEventListener('click',open);q('.wg-h').addEventListener('click',open);
-/* "ready" keeps a quick second tap on the hint from pressing Collect, which appears in the same place */
-q('.wg-c').addEventListener('click',()=>{if(!ready||performance.now()<ready)return;ready=0;try{localStorage.setItem('lr_welcome','1')}catch(_){}
+/* Collect works 0.9 s after opening, so a quick second tap on the hint can't press it (it appears in the same place);
+   a tap anywhere else does the same as Collect, but only 2 s after opening, so the reward is always seen first */
+w.addEventListener('click',e=>{if(!ready||performance.now()<ready+(e.target.closest('.wg-c')?0:1100))return;ready=0;
  buzz(h=>h.impactOccurred('light'));if(v('7.7')&&!document.querySelector('.ws.on'))tg.enableVerticalSwipes();w.classList.add('bye');setTimeout(()=>{w.remove();st.remove()},320)});
 })();
