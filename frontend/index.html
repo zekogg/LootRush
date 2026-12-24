@@ -39,7 +39,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .top::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--bg),rgba(23,32,43,0));pointer-events:none}
 .ava{width:38px;height:38px;border-radius:50%;padding:2px;background:linear-gradient(135deg,#6cc0ff,#3d9df2 50%,#8b7dff);flex:none}
 .ava span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;background:linear-gradient(180deg,#33445a,#243142);border:2px solid var(--bg)}
-.ava svg{width:100%;height:100%;display:block}
+.ava svg,.ava img{width:100%;height:100%;min-width:0;min-height:0;display:block;object-fit:cover}
 .ava.vf{position:relative;background:none}.ava.vf>span{border-color:transparent}
 .tst{position:absolute;z-index:60;left:4px;right:4px;top:calc(var(--st) + var(--tb) - 12px);pointer-events:none}
 .tst canvas{position:absolute;display:block;opacity:0;transform:translateY(-26px) scale(.9);transition:transform .42s cubic-bezier(.2,1.25,.35,1),opacity .22s}
@@ -999,8 +999,10 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
   </script>
 
   <div id="sky" aria-hidden="true"></div>
+  <!-- colour of the person icon (top bar, profile, VIP page); kept apart because the player's photo replaces the icon -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="avg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb4cf"/><stop offset="1" stop-color="#6f86a6"/></linearGradient></defs></svg>
   <header class="top">
-    <div class="ava" aria-label="Your profile"><span><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="avg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb4cf"/><stop offset="1" stop-color="#6f86a6"/></linearGradient></defs><circle cx="16" cy="12.4" r="5.6" fill="url(#avg)"/><path d="M5.5 30c.6-6.6 5-10.4 10.5-10.4S25.9 23.4 26.5 30z" fill="url(#avg)"/></svg></span></div>
+    <div class="ava" aria-label="Your profile"><span><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="12.4" r="5.6" fill="url(#avg)"/><path d="M5.5 30c.6-6.6 5-10.4 10.5-10.4S25.9 23.4 26.5 30z" fill="url(#avg)"/></svg></span></div>
     <div class="top-l"><button id="logoBtn" type="button" aria-label="How Loot Rush works"><img src="img/logo-top.webp" alt="" width="42" height="42"></button></div>
     <div class="pills">
       <div class="pill" id="goldPill"><span class="goldCoin"></span><span class="v"><b id="goldBal">0</b></span></div>
@@ -1760,9 +1762,10 @@ const setBalance=d=>{if(d.gold!=null){st.goldBal=d.gold;$('#goldBal').textConten
   if(d.usdt!=null){st.usdtBal=d.usdt/1e6;$('#usdtBal').textContent=fmtUsdt(st.usdtBal)}};
 /* Allow messages: a player who came from a link and never pressed Start gets nothing from the bot (broadcasts). Telegram's
    own window asks 3 s after the app is on the screen, at most once a UTC day, and never again once it is allowed */
-const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).toISOString().slice(0,10),asked=()=>{try{return localStorage.getItem(K)===day()}catch(_){return true}};
-  if(!tg?.requestWriteAccess||!tg.isVersionAtLeast('6.9')||tg.initDataUnsafe?.user?.allows_write_to_pm||asked())return;
-  setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
+let askSet=false;
+const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).toISOString().slice(0,10),asked=()=>{try{return localStorage.getItem(K)===day()}catch(_){return false}};
+  if(!tg?.requestWriteAccess||!tg.isVersionAtLeast('6.9')||tg.initDataUnsafe?.user?.allows_write_to_pm||askSet||asked())return;
+  askSet=true;setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
 /* opening the app: the account, then a blocked screen, or the welcome gift (welcome.js) if it was not collected yet */
 const loadUser=async(n=0)=>{let d;
   try{d=await srv('user',{device_id:getDeviceId()})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);return}
@@ -2366,7 +2369,7 @@ window.Toast=Toast;window.VipFrame=VipFrame;
 {const w=$('#wsPf'),u=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{};
  const nm=[u.first_name,u.last_name].filter(Boolean).join(' ');if(nm)$('#pfName').textContent=nm;
  $('#pfUser').textContent=u.username?'@'+u.username:'';if(u.id)$('#pfIdV').textContent=u.id;
- if(u.photo_url){const im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onload=()=>$('#pfAv').replaceChildren(im);im.src=u.photo_url}
+ if(u.photo_url){const im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onload=()=>{$('#pfAv').replaceChildren(im);$('.top .ava span').replaceChildren(im.cloneNode())};im.src=u.photo_url}
  let fa=0,fc=null;
  let fl=null;const flags=()=>{if(!fl){fl=new Image();fl.src='img/flags.webp'}
   /* flags of the Language sheet, and the font's Cyrillic and Vietnamese parts: fetched when the profile opens, so nothing swaps in later */
