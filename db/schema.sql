@@ -1,0 +1,27 @@
+-- The full current shape of the D1 database (lootrush_users). Documentation only: nothing runs it automatically.
+-- Every change made in the D1 console is added here too.
+
+-- Stage 1: accounts
+CREATE TABLE users (
+  telegram_id INTEGER PRIMARY KEY,
+  username TEXT,                                      -- without @, NULL if the player has none
+  first_name TEXT,
+  photo_url TEXT,
+  can_message INTEGER NOT NULL DEFAULT 0,             -- 1 = the bot may send this player messages
+  gold INTEGER NOT NULL DEFAULT 0 CHECK (gold >= 0),
+  usdt INTEGER NOT NULL DEFAULT 0 CHECK (usdt >= 0),  -- in millionths: 1 USDT = 1000000, 1 Gold = 10
+  referred_by INTEGER,                                -- the inviter's telegram_id
+  tracking_code TEXT,                                 -- the ad link (trk_) that brought the player
+  gift_at INTEGER,                                    -- when the welcome gift was collected
+  linked_to INTEGER,                                  -- first account on the same phone; not NULL = this account cannot enter
+  banned_at INTEGER,                                  -- manual ban
+  device_date TEXT,                                   -- last UTC day a phone was added to this account
+  created_at INTEGER NOT NULL
+);
+
+-- Each phone (random id kept by the app) and the first account opened on it
+CREATE TABLE devices (
+  device_id TEXT PRIMARY KEY,
+  telegram_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;

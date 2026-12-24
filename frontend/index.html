@@ -1462,6 +1462,7 @@ const GOLD_PER_CYCLE=50,CYCLES=5,LEN=600,GOLD_RATE=GOLD_PER_CYCLE/LEN;
 const st={done:0,running:false,left:LEN,uncGold:0,goldBal:0,usdtBal:0};
 const fmtT=s=>(s>=3600?[s/3600|0,(s/60|0)%60,s%60]:[s/60|0,s%60]).map(v=>String(v).padStart(2,'0')).join(':');
 const fmtGold=v=>Math.floor(v).toLocaleString('en-US');
+const fmtUsdt=v=>(Math.floor(v*1000+1e-6)/1000).toFixed(3); /* cut, never rounded up: no shown amount is more than the balance */
 const ICON_START='<svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><path d="M10 17h4l-.6 1.8c-.3.9-.8 2-1.4 3.2c-.6-1.2-1.1-2.3-1.4-3.2z" fill="#ffd36a"/><path fill="#fff" fill-rule="evenodd" d="M12 2.5c2.9 2.2 4.4 5.4 4.4 9.1V17H7.6v-5.4c0-3.7 1.5-6.9 4.4-9.1zm0 5.6a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 0 0 0-3.8zM7.6 12.2l-3 3.2v3.1l3-1.6zm8.8 0l3 3.2v3.1l-3-1.6z"/></g></svg>'; /* rocket */
 const ICON_CLOCK='<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const act=$('#act');
@@ -1539,7 +1540,7 @@ if(tg?.initDataUnsafe?.user?.id===MAINTENANCE_ADMIN_ID){
   $('#admBtn').addEventListener('click',()=>{if(window.LRAdmin)return LRAdmin.open();if($('#admJs'))return;const s=document.createElement('script');s.id='admJs';s.src='admin.js';s.onload=()=>LRAdmin.open();s.onerror=()=>s.remove();document.head.appendChild(s)})}
 /* Wallet balances, refreshed each time the section opens; 10,000 Gold = 0.1 USDT, minimum 1,000 Gold, as in the Convert sheet */
 function fillWallet(){const g=Math.floor(st.goldBal),ok=g>=1000,c=$('#wlCan'),e=c.querySelector('em');
-  $('#walletGold').textContent=fmtGold(g);$('#walletUsdt').textContent=st.usdtBal.toFixed(3);$('#wlTot').textContent=`About $${(g/1e5+st.usdtBal).toFixed(3)} in total`;
+  $('#walletGold').textContent=fmtGold(g);$('#walletUsdt').textContent=fmtUsdt(st.usdtBal);$('#wlTot').textContent=`About $${(g/1e5+st.usdtBal).toFixed(3)} in total`;
   c.classList.toggle('no',!ok);e.innerHTML=ok?`${fmtGold(g)} Gold<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>${(Math.floor(g/100)/1e3).toFixed(3)} USDT`:'From 1,000 Gold';
   c.style.setProperty('--x',$('#wlAs').getBoundingClientRect().left-c.getBoundingClientRect().left+'px');
   for(let f=11.5;f>=8;f-=.5){e.style.fontSize=f+'px';if(e.offsetLeft+e.offsetWidth<=c.offsetWidth-7)break}}
@@ -1613,14 +1614,14 @@ document.querySelectorAll('.ck-step').forEach(b=>b.addEventListener('click',asyn
  $('#wdPaste').addEventListener('click',async()=>{try{wR.value=(await navigator.clipboard.readText()).trim();wUpd()}catch(_){wR.focus()}});
  wN.addEventListener('click',()=>{$('#wdShow').textContent=f2(wA.value)+' USDT';step(wW,2)});
  $('#wlDep').addEventListener('click',()=>open(wD));
- $('#wlWd').addEventListener('click',()=>{$('#wdBal').textContent=st.usdtBal.toFixed(3)+' USDT';open(wW)});
+ $('#wlWd').addEventListener('click',()=>{$('#wdBal').textContent=fmtUsdt(st.usdtBal)+' USDT';open(wW)});
  /* convert Gold → USDT: 10,000 Gold = 0.1 USDT, minimum 1,000 Gold (UI only — the conversion itself is backend work) */
  const wC=$('#wsCv'),cA=$('#cvAmt'),cG=$('#cvGet'),cB=$('#cvGo');
  const cUpd=()=>{const g=+cA.value.replace(/,/g,'')||0,u=g/1e5;cG.textContent=g?u.toFixed(5).replace(/0{1,3}$/,''):'0';cG.classList.toggle('on',g>0);
    const ok=g>=1000&&g<=st.goldBal;cB.disabled=!ok;cB.textContent=!g?'Enter an amount':g<1000?'Minimum 1,000 Gold':g>st.goldBal?'Insufficient Gold':'Convert'};
  cA.addEventListener('input',()=>{const d=cA.value.replace(/[^0-9]/g,'').replace(/^0+(?=\d)/,'').slice(0,12);cA.value=d?(+d).toLocaleString('en-US'):'';cUpd()});
  $('#cvMax').addEventListener('click',e=>{e.preventDefault();cA.value=Math.floor(st.goldBal).toLocaleString('en-US');cUpd()});
- $('#wlCv').addEventListener('click',()=>{$('#cvGoldBal').textContent=Math.floor(st.goldBal).toLocaleString('en-US');$('#cvUsdtBal').textContent=st.usdtBal.toFixed(3);cA.value='';cUpd();
+ $('#wlCv').addEventListener('click',()=>{$('#cvGoldBal').textContent=Math.floor(st.goldBal).toLocaleString('en-US');$('#cvUsdtBal').textContent=fmtUsdt(st.usdtBal);cA.value='';cUpd();
    wC.hidden=false;wC.offsetHeight;wC.classList.add('on')})
  /* Result sheet. UI only: nothing is sent and no balance changes. As a demo, the first "I've Sent - Check" answers "Not received yet"
     and Check again answers "Deposit received"; the backend decides which one to show later. */
@@ -1729,12 +1730,50 @@ tkRefresh();
  const mo=new MutationObserver(sync);sheets.forEach(w=>mo.observe(w,{attributes:true,attributeFilter:['class']}));
  if(v('6.1'))tg.BackButton.onClick(()=>{const w=sheets.filter(x=>x.classList.contains('on')).pop();if(w)closeOrBack(w)})}
 
-/* ---------- Blocked account: 'ban' or 'link' full screen (UI only — see blocked.js); loaded when first needed ---------- */
+/* ---------- Blocked account: 'ban' or 'link' full screen (see blocked.js); loaded when first needed ---------- */
 window.blockedScreen=(kind,data)=>{if(window.LRBlocked)return LRBlocked.show(kind,data);const s=document.createElement('script');s.src='blocked.js';s.onload=()=>LRBlocked.show(kind,data);s.onerror=()=>s.remove();document.head.appendChild(s)};
 
-/* ---------- Welcome gift (UI only — see welcome.js): until the user collects it, remembered on this phone only; the backend must decide later who still gets it. Loads behind the loading screen, not while maintenance hides the app ---------- */
-{let got=null;try{got=localStorage.getItem('lr_gift_'+(tg?.initDataUnsafe?.user?.id||0))}catch(_){}
- if(!got&&!(MAINTENANCE_MODE&&tg?.initDataUnsafe?.user?.id!==MAINTENANCE_ADMIN_ID)){const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}}
+/* ---------- Server ----------
+   srv(path, data) sends a request signed by Telegram's initData and gives back the answer; it throws an Error whose
+   message is the server's error code, or 'network' when no answer came. Every amount, limit and time comes from the server. */
+/* Server clock: timers use the server's time (X-Server-Time header), not the phone's clock */
+let clockOffset=0;
+const syncClock=(res,sentAt)=>{const ms=Number(res.headers.get('X-Server-Time'));if(!isFinite(ms)||ms<=0)return;const o=ms-(sentAt+Date.now())/2;clockOffset=Math.abs(o)>1000?o:0};
+const serverNow=()=>Date.now()+clockOffset;
+let oldTold=false;
+const srv=async(path,data)=>{const t=Date.now();let res,d;
+  try{res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',...data}),keepalive:true});syncClock(res,t);d=await res.json()}catch(_){throw new Error('network')}
+  if(res.ok)return d;
+  /* the app stayed open for more than a day: Telegram signs new data only when it is opened again */
+  if(d.error==='expired'&&!oldTold){oldTold=true;const m='Loot Rush has been open for a long time. Please close it and open it again.';try{tg.showAlert(m)}catch(_){alert(m)}}
+  throw new Error(d.error||'server_error')};
+/* Random id kept in localStorage and sent with /api/user; accounts opened on the same device share it */
+const getDeviceId=()=>{const K='lr_device_id',P=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;let id=null;
+  try{id=localStorage.getItem(K)}catch(_){}
+  if(id&&P.test(id))return id;
+  if(crypto.randomUUID)id=crypto.randomUUID();
+  else{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>(x+256).toString(16).slice(1)).join('');id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-')}
+  try{localStorage.setItem(K,id)}catch(_){return null}
+  return id};
+/* the balances: gold is whole Gold, usdt is in millionths */
+const setBalance=d=>{if(d.gold!=null){st.goldBal=d.gold;$('#goldBal').textContent=fmtGold(d.gold)}
+  if(d.usdt!=null){st.usdtBal=d.usdt/1e6;$('#usdtBal').textContent=fmtUsdt(st.usdtBal)}};
+/* Allow messages: a player who came from a link and never pressed Start gets nothing from the bot (broadcasts). Telegram's
+   own window asks 3 s after the app is on the screen, at most once a UTC day, and never again once it is allowed */
+const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).toISOString().slice(0,10),asked=()=>{try{return localStorage.getItem(K)===day()}catch(_){return true}};
+  if(!tg?.requestWriteAccess||!tg.isVersionAtLeast('6.9')||tg.initDataUnsafe?.user?.allows_write_to_pm||asked())return;
+  setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
+/* opening the app: the account, then a blocked screen, or the welcome gift (welcome.js) if it was not collected yet */
+const loadUser=async(n=0)=>{let d;
+  try{d=await srv('user',{device_id:getDeviceId()})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);return}
+  if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
+  if(d.linked)return blockedScreen('link',{account:d.linked.account});
+  setBalance(d.user);
+  if(d.user.gift){window.LR_GIFT={gold:d.user.gift,collect:()=>{const take=n=>srv('gift').then(setBalance,e=>{if(e.message==='not_available')loadUser();else if(n)setTimeout(()=>take(n-1),3000)});take(2);askMessages()}};
+    const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}
+  else if($('#ld')&&!$('.ld.out'))addEventListener('loading-done',askMessages,{once:true});else askMessages()};
+/* not while maintenance hides the app */
+if(tg?.initData&&!(MAINTENANCE_MODE&&tg.initDataUnsafe?.user?.id!==MAINTENANCE_ADMIN_ID))loadUser();
 
 /* ---------- Canvas 2D art (planet + moon), drawn at 3x+ for crisp edges ---------- */
 /* hi-res Canvas 2D art: drawSaturn(canvas), drawMoon(canvas). Canvas CSS size is read from width/height attrs. */
@@ -2341,7 +2380,7 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  const shut=()=>w.querySelector('[data-ws-close]').click();
  const flash=(el,cls)=>{el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),1400)};
  const copy=t=>{try{navigator.clipboard.writeText(t)}catch(_){}};
- /* invite link format is the backend's call; until then it is the bot link with the user's ID */
+ /* the bot's direct link with the user's ID; worker.js reads it when a new account is made */
  $('#pfInv').addEventListener('click',e=>{const b=e.currentTarget;copy(inviteLink());b.lastChild.textContent='Copied';b.classList.add('ok');
    setTimeout(()=>{b.lastChild.textContent='Copy';b.classList.remove('ok')},1400)});
  $('#pfId').addEventListener('click',e=>{if(u.id){copy(String(u.id));flash(e.currentTarget,'ok')}});
