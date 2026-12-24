@@ -1091,7 +1091,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
             <button class="tbtn join ck-go ck-step" type="button" data-ck="bio">Copy</button></div>
           <div class="tk" data-r="30" style="--t1:#ffb057;--t2:#ea6f12"><span class="ti"><svg viewBox="0 0 24 24"><path d="M12 2.6a9.4 9.4 0 0 1 9.4 9.4" stroke="#fff" stroke-width="2.4"/><path d="M21.1 14.6a9.4 9.4 0 0 1-3.6 5.1M14.6 21.1a9.4 9.4 0 0 1-5.2 0M6.5 19.7a9.4 9.4 0 0 1-3.6-5.1M2.6 12a9.4 9.4 0 0 1 4-7.7" stroke="#fff" stroke-width="2.4"/><path d="M12 8v8M8 12h8" stroke="#fff" stroke-width="2.8"/></svg></span>
             <div class="bd"><b>Post A Story About Us</b><span class="rwl"><span class="rw"><span class="goldCoin"></span>+30</span><span class="tk-ev"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>EVERY 72h</span></span></div>
-            <button class="tbtn ck-go" type="button">Go</button></div>
+            <button class="tbtn ck-go" type="button" data-story>Go</button></div>
         </div>
         <div class="tk-pan" data-p="exclusive" hidden>
           <div class="tk-h" style="--k:#a98bff"><i></i><b>Exclusive</b><span class="dn">0/0 done</span></div>
@@ -1371,14 +1371,19 @@ const tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand()}
 const LINKS={news:'https://t.me/LootRushNews',support:'https://t.me/Player_HelpBot',partner:'https://t.me/XTreasuryX',next:'https://t.me/NextCryptoEarn'};
 const tgLink=u=>{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1')&&tg.openTelegramLink)tg.openTelegramLink(u);else window.open(u,'_blank')};
 const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me/Loot_RushBot/play'+(id?'?startapp='+id:'')};
-const shareInvite=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 Join me on Loot Rush! Play mini games, complete tasks and earn Gold and USDT.'));
+const shareInvite=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.'));
+/* Post A Story: Telegram's story editor with our picture and the user's invite link in the caption (200 characters at most without Premium);
+   a link button on the picture is allowed for Premium users only. Telegram does not say whether the story was posted */
+const shareStory=()=>{if(!(tg&&tg.shareToStory&&tg.isVersionAtLeast&&tg.isVersionAtLeast('7.8'))){const m='To post a story, open Loot Rush in the latest Telegram app on your phone.';try{tg.showAlert(m)}catch(_){alert(m)}return}
+  const url=inviteLink(),o={text:'🎁 Join me on Loot Rush! Play free mini games and earn Gold and USDT 👇\n'+url};if(tg.initDataUnsafe?.user?.is_premium)o.widget_link={url,name:'Play Loot Rush'};
+  tg.shareToStory(new URL('img/story.jpg',location.href).href,o)};
 /* copies a text, true once it is really copied; the second way is for phones that refuse the first */
 const copyText=async t=>{try{await navigator.clipboard.writeText(t);return true}catch(_){}
   const a=document.createElement('textarea');a.value=t;a.readOnly=true;a.style.cssText='position:fixed;left:0;top:0;opacity:0;font-size:16px';document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);
   let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok};
 const buzzOk=()=>{try{if(tg?.isVersionAtLeast?.('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}};
 window.openSupport=()=>tgLink(LINKS.support);
-document.addEventListener('click',e=>{const b=e.target.closest('[data-tg],[data-share]');if(!b||b.disabled)return;b.dataset.tg?tgLink(LINKS[b.dataset.tg]):shareInvite()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tg],[data-share],[data-story]');if(!b||b.disabled)return;b.dataset.tg?tgLink(LINKS[b.dataset.tg]):'story' in b.dataset?shareStory():shareInvite()});
 /* ---------- Gold coin (Canvas 2D), the coin of the bot's logo: thick polished rim, sunken amber face, raised crown with
    three balls ----------
    Coin.draw(g, cx, cy, R) paints it into any canvas (fine lines are left out when it is small); every .goldCoin in the
