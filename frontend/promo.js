@@ -1,5 +1,5 @@
-/* Promotion page: a user orders an ad (a task in Exclusive, a post in the news channel or a bot broadcast) and follows the orders.
-   index.html loads this file on the first tap on Add Your Task and calls LRPromo.open().
+/* Advertise page: a user orders an ad (a task in Exclusive, a post in the news channel or a bot broadcast) and follows the orders.
+   index.html loads this file on the first tap on Advertise and calls LRPromo.open().
    UI ONLY for now: the balance and the first orders below are samples, Pay & Submit only adds a card to My Orders (reopening the bot
    removes it) and no USDT is taken. The backend must check every field, the price and the balance again, keep the orders,
    send them to the admin panel (Users Promo Orders) and refund the rejected ones. */

@@ -159,7 +159,7 @@ $('#wsAd .ad-in').innerHTML=`
  ${lab('Usage Limit (blank = unlimited)','adMax')}${inp('adMax','e.g. 500',NUM)}${btn('promo','Create')}${listBtn('promo')}<div class="ad-list" id="adS-promo" hidden></div></section>
 <section class="ad-c">${head('link','#3dc9ff','Tracking Links')}${lab('Name','adTrk')}${inp('adTrk','For Example: Loot Rush Ads','maxlength="60"')}${btn('link','Create Link')}${listBtn('links')}<div class="ad-list" id="adS-links" hidden></div></section>
 <section class="ad-c">${head('wd','#2fc79a','Stuck Withdrawals')}<p class="ad-n">Pending requests that never reached you are sent to you again with their buttons.</p>${btn('resend','Resend Stuck Withdrawals')}</section>
-<section class="ad-c">${head('orders','#ff7ab8','Users Promo Orders')}<p class="ad-n">Orders from the Promotion page. Approve puts a task live in Exclusive, publishes a post in Loot Rush News, or puts a bot broadcast in Broadcast → Paid ads; Reject refunds the user in full.</p>${listBtn('orders')}
+<section class="ad-c">${head('orders','#ff7ab8','Users Promo Orders')}<p class="ad-n">Orders from the Advertise page. Approve puts a task live in Exclusive, publishes a post in Loot Rush News, or puts a bot broadcast in Broadcast → Paid ads; Reject refunds the user in full.</p>${listBtn('orders')}
  <div class="ad-list" id="adS-orders" hidden><div class="ad-tabs" id="adOT"><button type="button" data-a="otab" data-k="pending" class="on">Pending</button><button type="button" data-a="otab" data-k="approved">Approved</button><button type="button" data-a="otab" data-k="rejected">Rejected</button></div><div class="ad-list" id="adOrders"></div></div></section>
 <section class="ad-c">${head('cast','#ffa24a','Broadcast')}<p class="ad-n">Send a message from the bot to every user.</p>${btn('openbc','Open Broadcast')}</section>`;
 $('#wsAt .ad-in').innerHTML=`
@@ -213,7 +213,7 @@ const reShow=k=>{if(!$('#adS-'+k).hidden)fill[k]()};
 
 /* ---------- promo orders ---------- */
 const STATE={active:'Active',completed:'Completed',rejected:'Rejected',ended:'Ended (task deleted)',published:'Published',approved:'Approved · waiting to be sent',sending:'Sending',sent:'Sent'},TYPE={task:'Task',post:'Channel post',broadcast:'Bot broadcast'};
-/* same text as on the Promotion page */
+/* same text as on the Advertise page */
 const usd=n=>n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:3})+" USDT";
 const linkLine=(o,a)=>o.button_text&&o.button_url?`<button class="ad-ln" type="button" data-a="${a}" data-id="${o.id}">${esc(o.button_text)} → ${esc(o.button_url)}</button>`:'<div class="ad-m">No button</div>';
 function orderCard(o){const st=o.state!=='review'?' · '+STATE[o.state]:'',task=o.type==='task';
