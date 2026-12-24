@@ -30,7 +30,7 @@ const show=(kind,d={})=>{if(document.querySelector('.bk'))return;const u=tg&&tg.
  box.innerHTML=HTML[kind];
  const f={id:no,date:d.date||'',account:acc,letter:([...acc.replace(/^@/,'')][0]||'?').toUpperCase()};box.querySelectorAll('[data-f]').forEach(e=>e.textContent=f[e.dataset.f]);
  box.addEventListener('click',e=>{const b=e.target.closest('[data-bk]');if(!b)return;
-  if(b.dataset.bk==='support')return;/* Support has no link yet */
+  if(b.dataset.bk==='support')return window.openSupport&&openSupport();
   /* the tick shows only once the ID is really copied */
   const done=()=>{try{if(v('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}
    const s=b.querySelector('svg');b.classList.add('ok');s.innerHTML=OK;clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');s.innerHTML=COPY},1500)};
