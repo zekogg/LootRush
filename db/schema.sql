@@ -17,7 +17,15 @@ CREATE TABLE users (
   linked_to INTEGER,                                  -- first account on the same phone; not NULL = this account cannot enter
   banned_at INTEGER,                                  -- manual ban
   device_date TEXT,                                   -- last UTC day a phone was added to this account
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  -- Stage 2: Mining and Daily Streak
+  mining_started_at INTEGER,                          -- ms, NULL = no cycle running or waiting to be collected
+  mining_cycle_date TEXT,                             -- UTC day of the two columns around it
+  mining_cycles_today INTEGER NOT NULL DEFAULT 0,     -- cycles collected that day
+  streak_count INTEGER NOT NULL DEFAULT 0,            -- days claimed in a row
+  streak_last_claim_date TEXT,
+  best_streak INTEGER NOT NULL DEFAULT 0,             -- Profile: Best streak
+  gold_earned INTEGER NOT NULL DEFAULT 0              -- Profile: Gold earned (only grows)
 );
 
 -- Each phone (random id kept by the app) and the first account opened on it

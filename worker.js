@@ -1,5 +1,14 @@
 // Config
 const WELCOME_GIFT_GOLD = 500;
+// Mining: the player starts each cycle and collects it when it ends; everything restarts at 00:00 UTC, a cycle that was
+// not collected by then is lost
+const MINING_CYCLE_MS = 10 * 60 * 1000;
+const MINING_REWARD_GOLD = 50;
+const MINING_DAILY_LIMIT = 5;
+// the app's clock may be a little ahead of the server's
+const MINING_EARLY_MS = 2000;
+// Daily Streak: day 1 to day 7, then day 1 again; a missed day starts it over
+const STREAK_REWARDS = [25, 40, 60, 80, 100, 125, 250];
 // the signed data Telegram gives the app when it opens is refused after this long, so a stolen copy cannot be used for ever
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const DEVICE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -16,6 +25,9 @@ export default {
       try {
         if (url.pathname === "/api/user") return await handleGetUser(request, env, url, ctx);
         if (url.pathname === "/api/gift") return await handleGift(request, env);
+        if (url.pathname === "/api/mine/start") return await handleMineStart(request, env);
+        if (url.pathname === "/api/mine/claim") return await handleMineClaim(request, env);
+        if (url.pathname === "/api/streak/claim") return await handleStreakClaim(request, env);
       } catch (e) {
         console.error(e);
         return jsonResponse({ error: "server_error" }, 500);
@@ -41,6 +53,7 @@ async function handleGetUser(request, env, url, ctx) {
   const deviceId = typeof body.device_id === "string" && DEVICE_ID_PATTERN.test(body.device_id) ? body.device_id : null;
   const readUser = env.DB.prepare(
     `SELECT u.username, u.first_name, u.photo_url, u.gold, u.usdt, u.gift_at, u.device_date,
+            u.mining_started_at, u.mining_cycle_date, u.mining_cycles_today, u.streak_count, u.streak_last_claim_date,
             u.linked_to, u.banned_at, d.telegram_id AS device_owner
      FROM users u LEFT JOIN devices d ON d.device_id = ?2
      WHERE u.telegram_id = ?1`
@@ -99,7 +112,9 @@ async function handleGetUser(request, env, url, ctx) {
     user: {
       gold: user.gold,
       usdt: user.usdt, // millionths of a USDT
-      gift: user.gift_at ? 0 : WELCOME_GIFT_GOLD
+      gift: user.gift_at ? 0 : WELCOME_GIFT_GOLD,
+      mining: { ...miningView(user), gold: MINING_REWARD_GOLD, max: MINING_DAILY_LIMIT, ms: MINING_CYCLE_MS },
+      streak: { ...streakView(user), rewards: STREAK_REWARDS }
     }
   });
 }
@@ -109,9 +124,78 @@ async function handleGift(request, env) {
   const auth = await authenticateRequest(request, env);
   if (!auth.ok) return auth.response;
   const row = await env.DB.prepare(
-    `UPDATE users SET gold = gold + ?, gift_at = ? WHERE telegram_id = ? AND gift_at IS NULL AND ${CAN_PLAY} RETURNING gold`
+    `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, gift_at = ?2
+     WHERE telegram_id = ?3 AND gift_at IS NULL AND ${CAN_PLAY} RETURNING gold`
   ).bind(WELCOME_GIFT_GOLD, Date.now(), auth.telegramId).first();
   return row ? jsonResponse({ gold: row.gold }) : jsonResponse({ error: "not_available" }, 409);
+}
+
+// Mining and streak as the app needs them. They go out as stored, with their UTC day: the app compares the day with the
+// server's time, so at midnight it starts the new day by itself, without a request
+function miningView(row) {
+  return { date: row.mining_cycle_date, done: row.mining_cycles_today, started_at: row.mining_started_at };
+}
+function streakView(row) {
+  return { count: row.streak_count, last: row.streak_last_claim_date };
+}
+
+// The answer when an UPDATE changed nothing: what is really stored, so the app corrects itself
+async function refused(env, telegramId, error) {
+  const row = await env.DB.prepare(
+    `SELECT gold, mining_started_at, mining_cycle_date, mining_cycles_today, streak_count, streak_last_claim_date
+     FROM users WHERE telegram_id = ? AND ${CAN_PLAY}`
+  ).bind(telegramId).first();
+  if (!row) return jsonResponse({ error: "blocked" }, 403);
+  return jsonResponse({ error, gold: row.gold, mining: miningView(row), streak: streakView(row) }, 409);
+}
+
+// /api/mine/start: one UPDATE checks and starts, so two taps at once start one cycle
+async function handleMineStart(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  const row = await env.DB.prepare(
+    `UPDATE users SET mining_started_at = ?1, mining_cycle_date = ?2,
+            mining_cycles_today = CASE WHEN mining_cycle_date = ?2 THEN mining_cycles_today ELSE 0 END
+     WHERE telegram_id = ?3 AND ${CAN_PLAY}
+       AND (mining_cycle_date IS NOT ?2 OR (mining_started_at IS NULL AND mining_cycles_today < ?4))
+     RETURNING mining_started_at, mining_cycle_date, mining_cycles_today`
+  ).bind(Date.now(), todayUTC(), auth.telegramId, MINING_DAILY_LIMIT).first();
+  if (!row) return refused(env, auth.telegramId, "cannot_start");
+  return jsonResponse({ mining: miningView(row) });
+}
+
+// /api/mine/claim: pays a finished cycle of today, once
+async function handleMineClaim(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  const row = await env.DB.prepare(
+    `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, mining_started_at = NULL, mining_cycles_today = mining_cycles_today + 1
+     WHERE telegram_id = ?2 AND ${CAN_PLAY}
+       AND mining_cycle_date = ?3 AND mining_started_at <= ?4 AND mining_cycles_today < ?5
+     RETURNING gold, mining_started_at, mining_cycle_date, mining_cycles_today`
+  ).bind(MINING_REWARD_GOLD, auth.telegramId, todayUTC(), Date.now() - MINING_CYCLE_MS + MINING_EARLY_MS, MINING_DAILY_LIMIT).first();
+  if (!row) return refused(env, auth.telegramId, "cannot_claim");
+  return jsonResponse({ gold: row.gold, mining: miningView(row) });
+}
+
+// /api/streak/claim. streak_count is the days claimed in a row (it goes on after 7; the reward day is 1 to 7)
+async function handleStreakClaim(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  const today = todayUTC();
+  const row = await env.DB.prepare("SELECT streak_count, streak_last_claim_date FROM users WHERE telegram_id = ?").bind(telegramId).first();
+  if (!row || row.streak_last_claim_date === today) return refused(env, telegramId, "already_claimed");
+  const count = row.streak_last_claim_date === shiftUTCDate(today, -1) ? row.streak_count + 1 : 1;
+  const reward = STREAK_REWARDS[(count - 1) % STREAK_REWARDS.length];
+  // only if nothing was claimed since the read above
+  const updated = await env.DB.prepare(
+    `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, streak_count = ?2, best_streak = MAX(best_streak, ?2), streak_last_claim_date = ?3
+     WHERE telegram_id = ?4 AND streak_last_claim_date IS ?5 AND ${CAN_PLAY}
+     RETURNING gold, streak_count, streak_last_claim_date`
+  ).bind(reward, count, today, telegramId, row.streak_last_claim_date).first();
+  if (!updated) return refused(env, telegramId, "already_claimed");
+  return jsonResponse({ gold: updated.gold, reward, streak: streakView(updated) });
 }
 
 // Request authentication
@@ -195,6 +279,11 @@ function jsonResponse(data, status = 200) {
     status,
     headers: { "Content-Type": "application/json", "X-Server-Time": String(Date.now()) }
   });
+}
+function shiftUTCDate(dateStr, deltaDays) {
+  const d = new Date(dateStr + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
 }
 function todayUTC() {
   return new Date().toISOString().slice(0, 10);
