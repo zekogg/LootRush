@@ -334,7 +334,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .tk-cat .tile{position:relative;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;
   background:color-mix(in srgb,var(--k) 12%,#1a222d);border:1px solid color-mix(in srgb,var(--k) 40%,transparent);transition:transform .25s,box-shadow .3s,background .3s}
 .tk-cat .tile svg{width:24px;height:24px;stroke:var(--k);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s}
-.tk-cat .nm{padding:3px 10px;border-radius:11px;color:#c3ccd8;font:700 12.5px var(--font);transition:background .3s,color .3s}
+.tk-cat .nm{white-space:nowrap;padding:3px 10px;border-radius:11px;color:#c3ccd8;font:700 12.5px var(--font);transition:background .3s,color .3s}
 .tk-cat.on .tile{background:linear-gradient(180deg,var(--k),var(--k2));border-color:rgba(255,255,255,.28);transform:translateY(-2px);
   box-shadow:0 8px 18px color-mix(in srgb,var(--k) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 0 rgba(0,0,0,.15)}
 /* press: the selected tile sinks and its glow dims; others shrink a little (class set from JS so quick taps show too) */
@@ -345,6 +345,13 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .tk-cat.on .nm{background:linear-gradient(180deg,var(--k),var(--k2));color:#fff}
 .tk-cat .badge{top:-6px;left:auto;right:-7px;border-color:#1c2430}
 .tk-cat .badge:empty{display:none}
+@media(max-width:359px){.tk-cat .nm{padding:3px 6px;font-size:12px}}
+/* Add Your Task: icon in the free space right of the money bag, and a dashed card after the last Exclusive task */
+.sx-icon>.pa{position:absolute;left:calc(50% + min(50vw,220px) - 66px);top:50%;width:76px;height:auto;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;z-index:3;-webkit-tap-highlight-color:transparent;transition:transform .12s}.sx-icon>.pa:active{transform:translate(-50%,-50%) scale(.92)}
+.pa svg{width:50px;height:50px;overflow:visible;filter:drop-shadow(0 4px 5px rgba(0,0,0,.45))}.pa::before{content:"";position:absolute;left:50%;top:25px;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:radial-gradient(closest-side,rgba(157,123,255,.34),transparent);z-index:-1;pointer-events:none}
+.pa span{font:800 10.5px/1.18 var(--font);text-align:center;background:linear-gradient(180deg,#f3ecff,#c3a6ff 60%,#9d7bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ya{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px;border-radius:18px;border:1.5px dashed rgba(169,139,255,.45);background:linear-gradient(100deg,rgba(157,123,255,.13),rgba(157,123,255,.03))}.ya svg{flex:none;width:46px;height:46px;overflow:visible}.ya div{flex:1;min-width:0}
+.ya b{display:block;font:700 14.5px/1.25 var(--font)}.ya p{margin:3px 0 0;color:var(--hint);font:500 12px/1.35 var(--font)}
 .tk-h{display:flex;align-items:center;gap:10px;margin:22px 4px 12px}
 .tk-h i{width:4px;height:20px;border-radius:2px;background:var(--k);box-shadow:0 0 8px color-mix(in srgb,var(--k) 60%,transparent)}
 .tk-h b{flex:1;font:700 18px var(--font);letter-spacing:-.02em}
@@ -1029,6 +1036,8 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
     <section class="view" data-v="tasks"><div class="ne-h" style="--c:#9d7bff"><h1>Tasks</h1></div>
       <div class="sx-icon" id="tasksIcon" style="--g:#9d7bff">
         <canvas data-lottie="anim/icons/moneybag.tgs" data-still="anim/icons/moneybag.webp" role="img" aria-label="Money bag"></canvas>
+        <!-- Add Your Task: this button and the card at the end of Exclusive (both data-promo) open the Promotion page (#wsPm) -->
+        <button class="pa" type="button" data-promo><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mgC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset=".3" stop-color="#ffd54a"/><stop offset=".68" stop-color="#f7a51c"/><stop offset="1" stop-color="#b9610a"/></linearGradient><linearGradient id="mgP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9c2ff"/><stop offset=".4" stop-color="#9a6bff"/><stop offset="1" stop-color="#4c22b8"/></linearGradient><radialGradient id="mgI" cx=".35" cy=".5" r=".75"><stop offset="0" stop-color="#6a2f06"/><stop offset=".6" stop-color="#a8560c"/><stop offset="1" stop-color="#e08e1a"/></radialGradient><linearGradient id="mgG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7df2b6"/><stop offset="1" stop-color="#12a35f"/></linearGradient></defs><g id="mgArt"><g transform="rotate(-16 50 50)"><path d="M27 60h15l4 24c.5 4-1.5 6-5 6h-5.5c-3 0-4.7-1.5-5.3-4.5z" fill="url(#mgP)" stroke="#33148a" stroke-width="1.5" stroke-linejoin="round"/><path d="M31 66l3.5 19" stroke="#fff" stroke-opacity=".45" stroke-width="2.2" stroke-linecap="round"/><path d="M34 34C48 32 62 25 73 14v72C62 75 48 66 34 64z" fill="url(#mgC)" stroke="#8a4a05" stroke-width="1.5" stroke-linejoin="round"/><path d="M37 39C49 37.5 61 32 70 24" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="3" stroke-linecap="round"/><path d="M22 34h13v30H22c-8 0-13-6.5-13-15s5-15 13-15z" fill="url(#mgP)" stroke="#33148a" stroke-width="1.5"/><path d="M15 43c1.5-3 4-4.5 7.5-4.5H31" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2.6" stroke-linecap="round"/><rect x="33" y="32" width="5" height="34" rx="2.5" fill="#fff1b0" stroke="#8a4a05" stroke-width="1"/><ellipse cx="73" cy="50" rx="11" ry="37" fill="url(#mgC)" stroke="#8a4a05" stroke-width="1.5"/><ellipse cx="74" cy="50" rx="7.5" ry="30.5" fill="url(#mgI)"/><ellipse cx="73" cy="50" rx="3.6" ry="9" fill="#ffdf7a"/><path d="M89 38c3 7 3 17 0 24M96.5 31c5 11 5 27 0 38" fill="none" stroke="#c9b0ff" stroke-width="3.6" stroke-linecap="round"/></g><circle cx="74" cy="80" r="16.5" fill="#19212c"/><circle cx="74" cy="80" r="14" fill="url(#mgG)"/><path d="M63.5 76a11 11 0 0 1 21 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/><path d="M74 73.5v13M67.5 80h13" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g></svg><span>Add Your<br>Task</span></button>
       </div>
       <div class="ste" id="ste"><span class="lb">Still to earn</span><span class="val"><span class="goldCoin"></span><b id="steVal">0</b></span></div>
       <div class="tk-cats" id="tkCats">
@@ -1087,6 +1096,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
           <div class="tk" data-r="20" style="--t1:#a98bff;--t2:#7049e6"><span class="ti"><svg viewBox="0 0 24 24"><path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/></svg></span>
             <div class="bd"><b>Exclusive task name here</b><p>Short task description goes here</p><span class="rw"><span class="goldCoin"></span>+20</span></div>
             <button class="tbtn" type="button">Start</button></div>
+          <div class="ya"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mgArt"/></svg><div><b>Your task could be here</b><p>Show it to all Loot Rush players</p></div><button class="tbtn join" type="button" data-promo>Add</button></div>
         </div>
         <div class="tk-pan" data-p="partner" hidden>
           <div class="tk-h" style="--k:#ffa24a"><i></i><b>Partner</b><span class="dn">0/0 done</span></div>
@@ -1154,6 +1164,9 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
     </div>
     <button class="earn on" id="earn" data-k="earn" type="button" aria-label="Earn"><canvas id="vault" aria-hidden="true"></canvas></button><span class="ring"></span>
   </nav>
+
+  <!-- Promotion: a full page (.pg) filled by promo.js on the first tap. It stands before the Wallet sheets so that Deposit opens over it -->
+  <div class="ws pg" id="wsPm" hidden><div class="ws-dim" data-ws-close></div><div class="ws-sheet" role="dialog" aria-modal="true" aria-label="Promotion"><div class="ws-hd"><i class="ws-grab"></i><button class="ws-back" type="button" data-ws-close aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button><div class="ws-ht"><b>Promotion</b><span class="pm-demo">DEMO</span></div></div><div class="pm-in"></div></div></div>
 
   <!-- Wallet sheets: Deposit and Withdraw, two steps each (UI only — address, memo, balance checks and payouts come from the backend later) -->
   <div class="ws ws-dep" id="wsDep" hidden><div class="ws-dim" data-ws-close></div>
@@ -1533,6 +1546,8 @@ tkCats.forEach(c=>{c.addEventListener('click',()=>tkShow(c.dataset.p));
   /* hold the pressed look ≥120 ms so even a quick tap visibly sinks */
   let t0=0;const up=()=>{if(!c.classList.contains('press'))return;setTimeout(()=>c.classList.remove('press'),Math.max(0,120-(performance.now()-t0)))};
   c.addEventListener('pointerdown',()=>{t0=performance.now();c.classList.add('press')});['pointerup','pointercancel','pointerleave'].forEach(e=>c.addEventListener(e,up))});
+/* Add Your Task (icon and Exclusive card): the Promotion page, its code (promo.js) is loaded on the first tap */
+document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',()=>{if(window.LRPromo)return LRPromo.open();if($('#pmJs'))return;const s=document.createElement('script');s.id='pmJs';s.src='promo.js';s.onload=()=>LRPromo.open();s.onerror=()=>s.remove();document.head.appendChild(s)}));
 /* Check-in: name / bio tasks use one button that steps Copy → Check → Claim (UI only, not wired yet) */
 document.querySelectorAll('.ck-step').forEach(b=>b.addEventListener('click',()=>{
   if(b.textContent==='Copy'){b.textContent='Check';b.classList.remove('join')}
