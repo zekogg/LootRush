@@ -36,11 +36,11 @@ async function handleGetUser(request, env, url, ctx) {
   }
   const auth = await authenticateRequest(request, env, body);
   if (!auth.ok) return auth.response;
-  const { telegramId, username, firstName, photoUrl, canMessage, referredBy, trackingCode } = auth;
+  const { telegramId, username, firstName, photoUrl, referredBy, trackingCode } = auth;
   // random id the app keeps in localStorage; accounts opened on the same device share it
   const deviceId = typeof body.device_id === "string" && DEVICE_ID_PATTERN.test(body.device_id) ? body.device_id : null;
   const readUser = env.DB.prepare(
-    `SELECT u.username, u.first_name, u.photo_url, u.can_message, u.gold, u.usdt, u.gift_at, u.device_date,
+    `SELECT u.username, u.first_name, u.photo_url, u.gold, u.usdt, u.gift_at, u.device_date,
             u.linked_to, u.banned_at, d.telegram_id AS device_owner
      FROM users u LEFT JOIN devices d ON d.device_id = ?2
      WHERE u.telegram_id = ?1`
@@ -54,10 +54,10 @@ async function handleGetUser(request, env, url, ctx) {
     const now = Date.now();
     const stmts = [
       env.DB.prepare(
-        `INSERT OR IGNORE INTO users (telegram_id, username, first_name, photo_url, can_message, referred_by, tracking_code, linked_to, device_date, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, (SELECT telegram_id FROM users WHERE telegram_id = ?6), ?7,
-                 (SELECT telegram_id FROM devices WHERE device_id = ?8 AND telegram_id <> ?1), ?9, ?10)`
-      ).bind(telegramId, username, firstName, photoUrl, canMessage, referredBy, trackingCode, deviceId, todayUTC(), now)
+        `INSERT OR IGNORE INTO users (telegram_id, username, first_name, photo_url, referred_by, tracking_code, linked_to, device_date, created_at)
+         VALUES (?1, ?2, ?3, ?4, (SELECT telegram_id FROM users WHERE telegram_id = ?5), ?6,
+                 (SELECT telegram_id FROM devices WHERE device_id = ?7 AND telegram_id <> ?1), ?8, ?9)`
+      ).bind(telegramId, username, firstName, photoUrl, referredBy, trackingCode, deviceId, todayUTC(), now)
     ];
     if (deviceId) {
       stmts.push(
@@ -68,16 +68,16 @@ async function handleGetUser(request, env, url, ctx) {
     }
     const results = await env.DB.batch([...stmts, readUser]);
     user = results[results.length - 1].results[0];
-    if (results[0].meta.changes === 1 && canMessage && !user.linked_to) {
+    if (results[0].meta.changes === 1 && !user.linked_to) {
       ctx.waitUntil(sendWelcome(env, telegramId, url.origin).catch((e) => console.error(e)));
     }
   } else {
-    // the name, the photo and the permission to send messages follow Telegram: one write, only when something changed
-    if (username !== user.username || firstName !== user.first_name || canMessage !== user.can_message ||
+    // the name and the photo follow Telegram: one write, only when something changed
+    if (username !== user.username || firstName !== user.first_name ||
         (photoUrl && photoUrl !== user.photo_url)) {
       await env.DB.prepare(
-        "UPDATE users SET username = ?, first_name = ?, can_message = ?, photo_url = COALESCE(?, photo_url) WHERE telegram_id = ?"
-      ).bind(username, firstName, canMessage, photoUrl, telegramId).run();
+        "UPDATE users SET username = ?, first_name = ?, photo_url = COALESCE(?, photo_url) WHERE telegram_id = ?"
+      ).bind(username, firstName, photoUrl, telegramId).run();
     }
     // a device nobody owns yet (a new phone, or the app's storage was wiped) is added to this account, at most one a
     // day, so invented ids cannot fill the table
@@ -158,7 +158,6 @@ async function authenticateRequest(request, env, preParsedBody) {
     username: tgUser.username || null,
     firstName: tgUser.first_name || null,
     photoUrl: tgUser.photo_url || null,
-    canMessage: tgUser.allows_write_to_pm ? 1 : 0,
     referredBy,
     trackingCode
   };
@@ -218,7 +217,6 @@ async function handleTelegram(request, env, url) {
                msg.chat && msg.chat.type === "private") {
       // the player tapped Allow in the app's "allow messages" window: they came from a link and never pressed Start,
       // so this is their first message from the bot
-      await env.DB.prepare("UPDATE users SET can_message = 1 WHERE telegram_id = ?").bind(msg.chat.id).run();
       await sendWelcome(env, msg.chat.id, url.origin);
     }
   } catch (e) {

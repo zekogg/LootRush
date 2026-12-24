@@ -7,7 +7,6 @@ CREATE TABLE users (
   username TEXT,                                      -- without @, NULL if the player has none
   first_name TEXT,
   photo_url TEXT,
-  can_message INTEGER NOT NULL DEFAULT 0,             -- 1 = the bot may send this player messages
   gold INTEGER NOT NULL DEFAULT 0 CHECK (gold >= 0),
   usdt INTEGER NOT NULL DEFAULT 0 CHECK (usdt >= 0),  -- in millionths: 1 USDT = 1000000, 1 Gold = 10
   locked_usdt INTEGER NOT NULL DEFAULT 0 CHECK (locked_usdt >= 0 AND locked_usdt <= usdt),
