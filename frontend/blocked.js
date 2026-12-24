@@ -2,8 +2,8 @@
      'ban'  — the account is banned.          data: {id, date}           date: ready text, e.g. "Dec 23, 2026"
      'link' — a second account of one person. data: {id, account}        account: "@username" of the first account, or its name if it has none
    id is this account's Telegram ID; without it the ID Telegram gives is shown.
-   UI ONLY for now: index.html loads this file only through blockedScreen(), and nothing calls that yet. When the backend is ready it calls blockedScreen(kind, data) at the start instead of the welcome gift,
-   and refuses every request of a blocked account: this screen alone stops nobody. */
+   index.html loads this file through blockedScreen() when /api/user says the account is banned or linked. The server
+   refuses every request of a blocked account: this screen alone stops nobody. */
 (function(){
 const tg=window.Telegram&&window.Telegram.WebApp,v=x=>!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast(x));
 const css=`.bk{position:absolute;inset:0;z-index:950;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;padding:24px 22px 26px;color:#fff;text-align:center;font-family:var(--font);overflow-y:auto;background:radial-gradient(420px 330px at 50% 25%,color-mix(in srgb,var(--c) 22%,transparent),transparent 72%),#17202b}.bk *{box-sizing:border-box}.bk svg{display:block}

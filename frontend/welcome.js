@@ -1,7 +1,7 @@
 /* Welcome gift: a full screen shown over the app. The user taps the gift, it shakes while gold light grows under the lid,
-   the lid lifts off, the coins come out one after another and +500 Gold appears.
-   UI ONLY for now: Collect adds no Gold, it only remembers on this phone (lr_gift_<user id>) that index.html must not load this file again.
-   When the backend is ready it must say who still gets the gift and pay it once per account.
+   the lid lifts off, the coins come out one after another and the amount of Gold appears.
+   index.html loads this file only when the server says the account has not collected its gift yet, and sets
+   LR_GIFT={gold, collect()}: gold is the amount to show, collect() asks the server to pay it (once per account).
    Everything that moves uses transform/opacity only; the rays stay still. */
 (function(){
 const ph=document.querySelector('#phone');if(!ph||document.querySelector('.wg'))return;
@@ -44,7 +44,7 @@ w.innerHTML='<div class="wg-t"><span class="wg-k">WELCOME GIFT</span><h2 class="
  '<div class="wg-s"><div class="wg-r a">'+rays('rgba(190,140,255,.13)')+'</div><div class="wg-r b">'+rays('rgba(255,205,90,.17)')+'</div>'+
  '<div class="wg-hl"></div><button class="wg-g" type="button" aria-label="Open the gift"><span class="wg-w">'+S+'>'+DEFS+BACK+'</svg>'+S+' class="wg-bm">'+BEAM+'</svg>'+S+'>'+BODY+'</svg>'+S+' class="wg-gl">'+GLOW+'</svg>'+S+' class="wg-ld">'+LID+'</svg></span></button><div class="wg-f" aria-hidden="true">'+fly+'</div></div>'+
  '<div class="wg-b"><button class="wg-h wg-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5V5.3a1.6 1.6 0 0 1 3.2 0v5l5 1a2.2 2.2 0 0 1 1.8 2.5l-.6 3.9a3.8 3.8 0 0 1-3.8 3.3h-2.3a4 4 0 0 1-3.2-1.6l-3.6-4.9a1.5 1.5 0 0 1 2.3-1.9z"/><path d="M6.3 7.2a4.5 4.5 0 1 1 8.7-1.5"/></svg>Tap the gift to open</button>'+
- '<div class="wg-a wg-2"><b>+500</b><span>GOLD FOR YOU</span><button class="wg-c" type="button">Collect and play</button></div></div>';
+ '<div class="wg-a wg-2"><b>+'+LR_GIFT.gold.toLocaleString('en-US')+'</b><span>GOLD FOR YOU</span><button class="wg-c" type="button">Collect and play</button></div></div>';
 ph.appendChild(w);
 const q=s=>w.querySelector(s),buzz=f=>{try{if(v('6.1'))f(tg.HapticFeedback)}catch(_){}};
 if(v('7.7'))tg.disableVerticalSwipes();
@@ -86,6 +86,6 @@ const pop=()=>{const t0=performance.now();w.classList.add('op');ready=t0+(still?
 q('.wg-g').addEventListener('click',open);q('.wg-h').addEventListener('click',open);
 /* Collect works once it is on the screen; a tap anywhere else does the same, but only 2 s after +500 has appeared, so the reward is always seen first */
 w.addEventListener('click',e=>{if(!ready||performance.now()<(e.target.closest('.wg-c')?ready:any))return;ready=0;
- try{localStorage.setItem('lr_gift_'+(tg?.initDataUnsafe?.user?.id||0),1)}catch(_){}
+ LR_GIFT.collect();
  buzz(h=>h.impactOccurred('light'));if(v('7.7')&&!document.querySelector('.ws.on'))tg.enableVerticalSwipes();w.classList.add('bye');setTimeout(()=>{w.remove();st.remove()},320)});
 })();
