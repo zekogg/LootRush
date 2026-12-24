@@ -2320,7 +2320,7 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  const flash=(el,cls)=>{el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),1400)};
  const copy=t=>{try{navigator.clipboard.writeText(t)}catch(_){}};
  /* invite link format is the backend's call; until then it is the bot link with the user's ID */
- $('#pfInv').addEventListener('click',e=>{const b=e.currentTarget;copy('https://t.me/Loot_RushBot?start='+(u.id||''));b.lastChild.textContent='Copied';b.classList.add('ok');
+ $('#pfInv').addEventListener('click',e=>{const b=e.currentTarget;copy('https://t.me/Loot_RushBot/play'+(u.id?'?startapp='+u.id:''));b.lastChild.textContent='Copied';b.classList.add('ok');
    setTimeout(()=>{b.lastChild.textContent='Copy';b.classList.remove('ok')},1400)});
  $('#pfId').addEventListener('click',e=>{if(u.id){copy(String(u.id));flash(e.currentTarget,'ok')}});
  $('#pfBecome').addEventListener('click',()=>{shut();go('vip')});
