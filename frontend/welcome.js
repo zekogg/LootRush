@@ -1,7 +1,7 @@
 /* Welcome gift: a full screen shown over the app. The user taps the gift, it shakes while gold light grows under the lid,
    the lid lifts off, the coins come out one after another and +500 Gold appears.
-   UI ONLY for now: it shows on every start and Collect adds no Gold. When the backend is ready it must say who still gets the gift
-   (index.html then loads this file only for them) and pay it once per account.
+   UI ONLY for now: Collect adds no Gold, it only remembers on this phone (lr_gift_<user id>) that index.html must not load this file again.
+   When the backend is ready it must say who still gets the gift and pay it once per account.
    Everything that moves uses transform/opacity only; the rays stay still. */
 (function(){
 const ph=document.querySelector('#phone');if(!ph||document.querySelector('.wg'))return;
@@ -86,5 +86,6 @@ const pop=()=>{const t0=performance.now();w.classList.add('op');ready=t0+(still?
 q('.wg-g').addEventListener('click',open);q('.wg-h').addEventListener('click',open);
 /* Collect works once it is on the screen; a tap anywhere else does the same, but only 2 s after +500 has appeared, so the reward is always seen first */
 w.addEventListener('click',e=>{if(!ready||performance.now()<(e.target.closest('.wg-c')?ready:any))return;ready=0;
+ try{localStorage.setItem('lr_gift_'+(tg?.initDataUnsafe?.user?.id||0),1)}catch(_){}
  buzz(h=>h.impactOccurred('light'));if(v('7.7')&&!document.querySelector('.ws.on'))tg.enableVerticalSwipes();w.classList.add('bye');setTimeout(()=>{w.remove();st.remove()},320)});
 })();

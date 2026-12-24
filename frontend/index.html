@@ -1710,8 +1710,9 @@ tkRefresh();
 /* ---------- Blocked account: 'ban' or 'link' full screen (UI only — see blocked.js); loaded when first needed ---------- */
 window.blockedScreen=(kind,data)=>{if(window.LRBlocked)return LRBlocked.show(kind,data);const s=document.createElement('script');s.src='blocked.js';s.onload=()=>LRBlocked.show(kind,data);s.onerror=()=>s.remove();document.head.appendChild(s)};
 
-/* ---------- Welcome gift (UI only — see welcome.js): on every start until the backend says who still gets it; loads behind the loading screen, not while maintenance hides the app ---------- */
-{if(!(MAINTENANCE_MODE&&tg?.initDataUnsafe?.user?.id!==MAINTENANCE_ADMIN_ID)){const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}}
+/* ---------- Welcome gift (UI only — see welcome.js): until the user collects it, remembered on this phone only; the backend must decide later who still gets it. Loads behind the loading screen, not while maintenance hides the app ---------- */
+{let got=null;try{got=localStorage.getItem('lr_gift_'+(tg?.initDataUnsafe?.user?.id||0))}catch(_){}
+ if(!got&&!(MAINTENANCE_MODE&&tg?.initDataUnsafe?.user?.id!==MAINTENANCE_ADMIN_ID)){const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}}
 
 /* ---------- Canvas 2D art (planet + moon), drawn at 3x+ for crisp edges ---------- */
 /* hi-res Canvas 2D art: drawSaturn(canvas), drawMoon(canvas). Canvas CSS size is read from width/height attrs. */
