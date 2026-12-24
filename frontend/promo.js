@@ -6,13 +6,13 @@
 (function(){
 const tg=window.Telegram&&window.Telegram.WebApp,w=document.querySelector('#wsPm'),v=x=>!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast(x));
 /* prices in USDT, limits, names */
-const PRICE={per100:.5,post:5,broadcast:5},REWARD=10,MIN=100,MAX=100000,NEWS='Loot Rush News',BOT='@Loot_RushBot';
+const PRICE={per100:.3,post:3,broadcast:3},REWARD=10,MIN=100,MAX=100000,NEWS='Loot Rush News',BOT='@Loot_RushBot';
 const NOW=Date.now(),DAY=864e5;
 let balance=12.5,type='task',tab='add',image=null,seq=4;
 const orders=[
- {id:3,type:'task',state:'active',title:'Join our channel',text:'Daily crypto news',link:'https://t.me/telegram',executions:1000,done:340,price:5,at:NOW-DAY},
- {id:2,type:'broadcast',state:'sent',title:'Our game is live',text:'Play with your friends and win prizes every day.',button:'Play now',delivered:1480,price:5,at:NOW-4*DAY},
- {id:1,type:'post',state:'rejected',title:'Sample post',text:'The text of your post shows here.',reason:'The link does not open',price:5,at:NOW-9*DAY}];
+ {id:3,type:'task',state:'active',title:'Join our channel',text:'Daily crypto news',link:'https://t.me/telegram',executions:1000,done:340,price:3,at:NOW-DAY},
+ {id:2,type:'broadcast',state:'sent',title:'Our game is live',text:'Play with your friends and win prizes every day.',button:'Play now',delivered:1480,price:3,at:NOW-4*DAY},
+ {id:1,type:'post',state:'rejected',title:'Sample post',text:'The text of your post shows here.',reason:'The link does not open',price:3,at:NOW-9*DAY}];
 
 const css=document.createElement('style');css.textContent=`
 /* a full page that slides in from the right, like the admin panel */
