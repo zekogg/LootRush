@@ -1762,9 +1762,10 @@ const setBalance=d=>{if(d.gold!=null){st.goldBal=d.gold;$('#goldBal').textConten
   if(d.usdt!=null){st.usdtBal=d.usdt/1e6;$('#usdtBal').textContent=fmtUsdt(st.usdtBal)}};
 /* Allow messages: a player who came from a link and never pressed Start gets nothing from the bot (broadcasts). Telegram's
    own window asks 3 s after the app is on the screen, at most once a UTC day, and never again once it is allowed */
-const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).toISOString().slice(0,10),asked=()=>{try{return localStorage.getItem(K)===day()}catch(_){return true}};
-  if(!tg?.requestWriteAccess||!tg.isVersionAtLeast('6.9')||tg.initDataUnsafe?.user?.allows_write_to_pm||asked())return;
-  setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
+let askSet=false;
+const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).toISOString().slice(0,10),asked=()=>{try{return localStorage.getItem(K)===day()}catch(_){return false}};
+  if(!tg?.requestWriteAccess||!tg.isVersionAtLeast('6.9')||tg.initDataUnsafe?.user?.allows_write_to_pm||askSet||asked())return;
+  askSet=true;setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
 /* opening the app: the account, then a blocked screen, or the welcome gift (welcome.js) if it was not collected yet */
 const loadUser=async(n=0)=>{let d;
   try{d=await srv('user',{device_id:getDeviceId()})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);return}
