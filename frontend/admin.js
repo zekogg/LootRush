@@ -8,7 +8,7 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=n=>Math.round(+n||0).toLocaleString('en-US');
 const val=id=>$('#'+id).value.trim(),set=(id,t)=>{$('#'+id).textContent=t},show=(id,on)=>{$('#'+id).hidden=!on};
 const day=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-const BOT='https://t.me/Loot_RushBot',APP=BOT+'?startapp',TRK=BOT+'?startapp=trk_';
+const BOT='https://t.me/Loot_RushBot/play',TRK=BOT+'?startapp=trk_';
 
 /* ---------- styles (all classes prefixed ad-) ---------- */
 const css=document.createElement('style');css.textContent=`
