@@ -1461,8 +1461,8 @@ window.Mascot=Mascot;
     Mascot.intro=()=>{if(orb.dataset.s!=='run')p.setFrame(0)};
     await Mascot.intro();Mascot.set(orb.dataset.s);if($('#ld'))addEventListener('loading-done',()=>{if(cur==='earn')Mascot.intro()},{once:true})}).catch(e=>console.warn('[stage]',e))}}
 
-/* ---------- mining: the server (worker.js) keeps the cycles and pays; each cycle is started by the user ----------
-  button modes: load → start → mining (disabled, "Collect in MM:SS") → collect ("Collect Rewards") → start … → done
+/* ---------- mining: the server (worker.js) keeps the cycles and pays; the user starts the first one of the day, collecting starts the next ----------
+  button modes: load → start → mining (disabled, "Collect in MM:SS") → collect ("Collect Rewards") → mining … → done
   mine: {date, done, started_at} as stored (UTC day, cycles collected, start time in ms) + {gold, max, ms} per cycle */
 let clockOffset=0;const serverNow=()=>Date.now()+clockOffset; /* the server's time, see syncClock */
 const st={goldBal:0,usdtBal:0};let mine=null,mineBusy=false;

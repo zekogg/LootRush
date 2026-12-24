@@ -1,7 +1,7 @@
 // Config
 const WELCOME_GIFT_GOLD = 500;
-// Mining: the player starts each cycle and collects it when it ends; everything restarts at 00:00 UTC, a cycle that was
-// not collected by then is lost
+// Mining: the player starts the first cycle of the day; collecting a finished one starts the next. Everything restarts at
+// 00:00 UTC, and a cycle that was not collected by then is lost
 const MINING_CYCLE_MS = 10 * 60 * 1000;
 const MINING_REWARD_GOLD = 50;
 const MINING_DAILY_LIMIT = 5;
@@ -164,16 +164,18 @@ async function handleMineStart(request, env) {
   return jsonResponse({ mining: miningView(row) });
 }
 
-// /api/mine/claim: pays a finished cycle of today, once
+// /api/mine/claim: pays a finished cycle of today, once, and starts the next one (none after the last of the day)
 async function handleMineClaim(request, env) {
   const auth = await authenticateRequest(request, env);
   if (!auth.ok) return auth.response;
+  const now = Date.now();
   const row = await env.DB.prepare(
-    `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, mining_started_at = NULL, mining_cycles_today = mining_cycles_today + 1
+    `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, mining_cycles_today = mining_cycles_today + 1,
+            mining_started_at = CASE WHEN mining_cycles_today + 1 < ?5 THEN ?6 END
      WHERE telegram_id = ?2 AND ${CAN_PLAY}
        AND mining_cycle_date = ?3 AND mining_started_at <= ?4 AND mining_cycles_today < ?5
      RETURNING gold, mining_started_at, mining_cycle_date, mining_cycles_today`
-  ).bind(MINING_REWARD_GOLD, auth.telegramId, todayUTC(), Date.now() - MINING_CYCLE_MS + MINING_EARLY_MS, MINING_DAILY_LIMIT).first();
+  ).bind(MINING_REWARD_GOLD, auth.telegramId, todayUTC(), now - MINING_CYCLE_MS + MINING_EARLY_MS, MINING_DAILY_LIMIT, now).first();
   if (!row) return refused(env, auth.telegramId, "cannot_claim");
   return jsonResponse({ gold: row.gold, mining: miningView(row) });
 }
