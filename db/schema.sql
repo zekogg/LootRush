@@ -54,7 +54,7 @@ CREATE TABLE users (
   sponsored_tasks_today INTEGER NOT NULL DEFAULT 0,
   bonus_ad_at INTEGER,                                -- the last Bonus Ad: one every 10 minutes
   -- Stage 11: Weekly Leaders
-  ads_week_start TEXT,                                -- the Monday (UTC) of the week of ads_this_week
+  ads_week_start TEXT,                                -- the Friday (UTC) that began the week of ads_this_week
   ads_this_week INTEGER NOT NULL DEFAULT 0,           -- ads watched in that week
   ads_last_week INTEGER NOT NULL DEFAULT 0,           -- and in the week before it, for the prizes
   became_active_at INTEGER                            -- when this player became an active friend of their inviter
@@ -141,11 +141,11 @@ CREATE TABLE deposits (
 );
 CREATE INDEX deposits_telegram_id ON deposits (telegram_id);
 
--- Stage 11: Weekly Leaders, one row a week. board = {"ads": [...], "friends": [...]}, the players best first, each with id, name
--- and score (and prize, once the week is paid)
+-- Stage 11: Weekly Leaders, one row a week. board = {"ads": [...], "friends": [...]}, the players best first, each with id, name,
+-- photo and score (and prize, once the week is paid)
 CREATE TABLE weekly_leaders (
   week_number INTEGER PRIMARY KEY,                    -- 1, 2, 3 …
-  week_start TEXT NOT NULL UNIQUE,                    -- its Monday (UTC)
+  week_start TEXT NOT NULL UNIQUE,                    -- the Friday (UTC) it began
   board TEXT NOT NULL,
   updated_at INTEGER NOT NULL,                        -- every day at 00:00 UTC
   paid_at INTEGER                                     -- NULL = the week is not over yet

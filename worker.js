@@ -46,7 +46,7 @@ const ADS = {
   sponsored: { reward: 25, limit: 10 }
 };
 const BONUS_AD_EARLY_MS = 60 * 1000; // the report of an ad may come later than that of the ad before it did
-// Weekly Leaders: a week is Monday 00:00 UTC to the next one. Two boards, ads watched and friends who became active; the first
+// Weekly Leaders: a week is Friday 00:00 UTC to the next one. Two boards, ads watched and friends who became active; the first
 // places of each are paid. The boards are worked out once a day (see updateWeeklyLeaders)
 const WEEKLY_PRIZES = [5000, 3200, 2400, 1800, 1600, 1200, 1200, 1200, 1200, 1200];
 const WEEKLY_ROWS = 20;
@@ -643,7 +643,7 @@ async function countAd(env, userId, kind) {
   const now = Date.now();
   const week = weekStartUTC();
   const values = [telegramId, todayUTC(), week, shiftUTCDate(week, -7), now];
-  // last week's count is kept beside this week's, so an ad after Monday 00:00 never takes a winner's place away
+  // last week's count is kept beside this week's, so an ad after Friday 00:00 never takes a winner's place away
   set.push(
     "ads_last_week = CASE ads_week_start WHEN ?3 THEN ads_last_week WHEN ?4 THEN ads_this_week ELSE 0 END",
     "ads_this_week = CASE WHEN ads_week_start = ?3 THEN ads_this_week ELSE 0 END + 1", "ads_week_start = ?3",
@@ -679,7 +679,7 @@ async function countAd(env, userId, kind) {
 // is not counted. Equal scores keep a fixed order, the older account id first
 async function weeklyBoards(env, week) {
   const next = shiftUTCDate(week, 7);
-  const player = `telegram_id AS id, COALESCE(username, first_name, 'Player') AS name`;
+  const player = `telegram_id AS id, COALESCE(username, first_name, 'Player') AS name, photo_url AS photo`;
   const [ads, friends] = await env.DB.batch([
     env.DB.prepare(
       `SELECT ${player}, CASE ads_week_start WHEN ?1 THEN ads_this_week ELSE ads_last_week END AS score
@@ -699,7 +699,7 @@ async function weeklyBoards(env, week) {
   return { ads: ads.results, friends: friends.results };
 }
 // Every day at 00:00 UTC (day = that new day): saves the boards of the week, so a player who opens them reads a ready row. On
-// Monday it first pays the week that ended; if that failed, the next days try again
+// Friday it first pays the week that ended; if that failed, the next days try again
 async function updateWeeklyLeaders(env, day) {
   const week = weekStartUTC(day);
   try {
@@ -2346,9 +2346,9 @@ function shiftUTCDate(dateStr, deltaDays) {
 function todayUTC() {
   return new Date().toISOString().slice(0, 10);
 }
-// the Monday of the week of a UTC day
+// the Friday on which the week of a UTC day began
 function weekStartUTC(day = todayUTC()) {
-  return shiftUTCDate(day, -((new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7));
+  return shiftUTCDate(day, -((new Date(day + "T00:00:00Z").getUTCDay() + 2) % 7));
 }
 
 async function handleTelegram(request, env, url) {
