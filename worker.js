@@ -9,6 +9,11 @@ const MINING_DAILY_LIMIT = 5;
 const MINING_EARLY_MS = 2000;
 // Daily Streak: day 1 to day 7, then day 1 again; a missed day starts it over
 const STREAK_REWARDS = [25, 40, 60, 80, 100, 125, 250];
+// Games: each once a UTC day, all with this one list of prizes, every prize with the same chance. The app shows the
+// result that belongs to the prize's place in the list, so it must keep 6 prizes, from the lowest to the highest.
+// A game's place in GAMES is its bit in users.games_mask: add new games at the end, never move one
+const GAME_PRIZES = [15, 20, 25, 30, 35, 40];
+const GAMES = ["bowling", "football", "basketball", "darts", "dice", "plinko", "wheel"];
 // the signed data Telegram gives the app when it opens is refused after this long, so a stolen copy cannot be used for ever
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const DEVICE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -28,6 +33,7 @@ export default {
         if (url.pathname === "/api/mine/start") return await handleMineStart(request, env);
         if (url.pathname === "/api/mine/claim") return await handleMineClaim(request, env);
         if (url.pathname === "/api/streak/claim") return await handleStreakClaim(request, env);
+        if (url.pathname === "/api/game/play") return await handleGamePlay(request, env);
       } catch (e) {
         console.error(e);
         return jsonResponse({ error: "server_error" }, 500);
@@ -54,6 +60,7 @@ async function handleGetUser(request, env, url, ctx) {
   const readUser = env.DB.prepare(
     `SELECT u.username, u.first_name, u.photo_url, u.gold, u.usdt, u.gift_at, u.device_date,
             u.mining_started_at, u.mining_cycle_date, u.mining_cycles_today, u.streak_count, u.streak_last_claim_date,
+            u.games_date, u.games_mask,
             u.linked_to, u.banned_at, d.telegram_id AS device_owner
      FROM users u LEFT JOIN devices d ON d.device_id = ?2
      WHERE u.telegram_id = ?1`
@@ -114,7 +121,8 @@ async function handleGetUser(request, env, url, ctx) {
       usdt: user.usdt, // millionths of a USDT
       gift: user.gift_at ? 0 : WELCOME_GIFT_GOLD,
       mining: { ...miningView(user), gold: MINING_REWARD_GOLD, max: MINING_DAILY_LIMIT, ms: MINING_CYCLE_MS },
-      streak: { ...streakView(user), rewards: STREAK_REWARDS }
+      streak: { ...streakView(user), rewards: STREAK_REWARDS },
+      games: { ...gamesView(user), prizes: GAME_PRIZES }
     }
   });
 }
@@ -130,7 +138,7 @@ async function handleGift(request, env) {
   return row ? jsonResponse({ gold: row.gold }) : jsonResponse({ error: "not_available" }, 409);
 }
 
-// Mining and streak as the app needs them. They go out as stored, with their UTC day: the app compares the day with the
+// Mining, streak and games as the app needs them. They go out as stored, with their UTC day: the app compares the day with the
 // server's time, so at midnight it starts the new day by itself, without a request
 function miningView(row) {
   return { date: row.mining_cycle_date, done: row.mining_cycles_today, started_at: row.mining_started_at };
@@ -138,15 +146,18 @@ function miningView(row) {
 function streakView(row) {
   return { count: row.streak_count, last: row.streak_last_claim_date };
 }
+function gamesView(row) {
+  return { date: row.games_date, played: GAMES.filter((g, i) => row.games_mask & (1 << i)) };
+}
 
 // The answer when an UPDATE changed nothing: what is really stored, so the app corrects itself
 async function refused(env, telegramId, error) {
   const row = await env.DB.prepare(
-    `SELECT gold, mining_started_at, mining_cycle_date, mining_cycles_today, streak_count, streak_last_claim_date
+    `SELECT gold, mining_started_at, mining_cycle_date, mining_cycles_today, streak_count, streak_last_claim_date, games_date, games_mask
      FROM users WHERE telegram_id = ? AND ${CAN_PLAY}`
   ).bind(telegramId).first();
   if (!row) return jsonResponse({ error: "blocked" }, 403);
-  return jsonResponse({ error, gold: row.gold, mining: miningView(row), streak: streakView(row) }, 409);
+  return jsonResponse({ error, gold: row.gold, mining: miningView(row), streak: streakView(row), games: gamesView(row) }, 409);
 }
 
 // /api/mine/start: one UPDATE checks and starts, so two taps at once start one cycle
@@ -198,6 +209,37 @@ async function handleStreakClaim(request, env) {
   ).bind(reward, count, today, telegramId, row.streak_last_claim_date).first();
   if (!updated) return refused(env, telegramId, "already_claimed");
   return jsonResponse({ gold: updated.gold, reward, streak: streakView(updated) });
+}
+
+// /api/game/play {game}: the server picks the prize and pays it; the app then plays the matching result. One UPDATE checks
+// and pays, so a game cannot be played twice in a day
+async function handleGamePlay(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  const game = GAMES.indexOf(body.game);
+  if (game < 0) return jsonResponse({ error: "unknown_game" }, 400);
+  const prize = randomIndex(GAME_PRIZES.length);
+  const row = await env.DB.prepare(
+    `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, games_played = games_played + 1,
+            games_mask = CASE WHEN games_date = ?2 THEN games_mask | ?3 ELSE ?3 END, games_date = ?2
+     WHERE telegram_id = ?4 AND ${CAN_PLAY} AND (games_date IS NOT ?2 OR games_mask & ?3 = 0)
+     RETURNING gold, games_date, games_mask`
+  ).bind(GAME_PRIZES[prize], todayUTC(), 1 << game, auth.telegramId).first();
+  if (!row) return refused(env, auth.telegramId, "already_played");
+  return jsonResponse({ gold: row.gold, prize, reward: GAME_PRIZES[prize], games: gamesView(row) });
+}
+
+// a random number from 0 to n - 1, every one with the same chance
+function randomIndex(n) {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return buf[0] % n;
 }
 
 // Request authentication

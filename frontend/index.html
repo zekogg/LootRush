@@ -919,7 +919,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .cv-max,.ws-pct button,.ws-mini,.ws-x,.ws-back,.lb-seg button,.pp-tx{transition:transform .12s,color .2s}
 .cv-max:active,.ws-pct button:active,.ws-mini:active,.ws-x:active,.ws-back:active,.lb-seg button:active,.pp-tx:active{transform:scale(.92)}
 .dl-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-/* ---------- Earn: mini-games — Telegram dice animations (anim/<game>/*.tgs) played by dotlottie-web (UI only: unlimited throws; classes prefixed gm-)
+/* ---------- Earn: mini-games — Telegram dice animations (anim/<game>/*.tgs) played by dotlottie-web (classes prefixed gm-)
    per game: --gl glow · --b1/--b2 button gradient · --be button edge · --bt text shadow ---------- */
 .gm-card{position:relative;overflow:hidden;isolation:isolate;margin-top:16px;border-radius:30px;padding:18px 14px 16px;text-align:center;
   background:radial-gradient(70% 42% at 50% 0,var(--gl),transparent 70%),linear-gradient(180deg,#212b39 0%,#1c2531 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(255,255,255,.02),0 14px 32px rgba(0,0,0,.24)}
@@ -937,6 +937,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .gm-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--be),inset 0 1px 0 rgba(255,255,255,.35)}
 .gm-btn:disabled{opacity:.6;transform:none;box-shadow:0 4px 0 var(--be),inset 0 1px 0 rgba(255,255,255,.42)}
 .gm-btn svg{width:19px;height:19px}
+.gm-btn.wait{background:rgba(255,255,255,.07);color:var(--hint);box-shadow:none;text-shadow:none;opacity:1;font-variant-numeric:tabular-nums}.gm-btn.wait svg{width:18px;height:18px}
 /* reward stamp on a game card (Plinko, Lucky Wheel): Daily Lock's stamp with a small line over a bold one */
 .gm-card>.gm-st{position:absolute;z-index:2;top:14px;left:14px;width:52px;height:52px;transform:rotate(-14deg);filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
 .gm-st>span{gap:0}.gm-st .goldCoin{width:14px;height:14px;margin-bottom:2px}
@@ -1485,9 +1486,9 @@ function render(){
   if(run){$('#collectIn').textContent=fmtT(Math.ceil((mine.ms-gone)/1000));act.style.setProperty('--fill',(gone/mine.ms*100).toFixed(2)+'%')}
   act.disabled=mineBusy||m==='done'||run||m==='load'}
 const setMining=d=>{mine={...mine,...d};if(d.gold)$('#goldRate b').textContent='+'+d.gold;render()};
-setInterval(()=>{render();renderStreak()},1000);
+setInterval(()=>{render();renderStreak();renderGames()},1000);
 /* a request of a button: when the server refuses, it sends what is really stored and the page shows that */
-const ask=async path=>{try{return await srv(path)}catch(e){const d=e.data||{};if(d.gold!=null)setBalance(d);if(d.mining)setMining(d.mining);if(d.streak)setStreak(d.streak);return null}};
+const ask=async(path,data)=>{try{return await srv(path,data)}catch(e){const d=e.data||{};if(d.gold!=null)setBalance(d);if(d.mining)setMining(d.mining);if(d.streak)setStreak(d.streak);if(d.games)setGames(d.games);return null}};
 act.addEventListener('click',async()=>{
   if(mineBusy||mode!=='start'&&mode!=='collect')return;const collect=mode==='collect';mineBusy=true;render();
   const d=await ask(collect?'mine/claim':'mine/start');mineBusy=false;if(!d)return render();
@@ -1514,6 +1515,24 @@ function renderStreak(){if(!streak)return;
 const setStreak=d=>{streak={...streak,...d};streakKey='';renderStreak()};
 $('#dsClaim').addEventListener('click',async()=>{if(!streak||streakBusy)return;streakBusy=true;renderStreak();
   const d=await ask('streak/claim');streakBusy=false;if(!d)return renderStreak();setBalance(d);setStreak(d.streak);Toast.show('+'+d.reward)});
+
+/* ---------- games: each once a UTC day; the server picks the prize and pays it, the card then plays the result that belongs to it.
+   games = {date, played: [ids]} as stored + prizes, the one list of all games (6, lowest to highest).
+   A card registers itself in gameCards: {go, out, idle: text, free(): no result on it, ready(): the prizes arrived} ---------- */
+let games=null;const gameCards={};
+const playedToday=id=>!!games&&games.date===dayUTC(serverNow())&&games.played.includes(id);
+const idleText=c=>playedToday(c.id)?'Played today':c.idle;
+function renderGames(){for(const id in gameCards){const c=gameCards[id],state=!games?'load':c.busy?'busy':playedToday(id)?'wait':'play';
+  if(state!==c.state){c.state=state;c.html=c.html||c.go.innerHTML;c.go.disabled=state!=='play';c.go.classList.toggle('wait',state==='wait'||state==='load');
+    c.go.innerHTML=state==='wait'?ICON_CLOCK+'<span>Next game in <span class="gm-in"></span></span>':state==='load'?'Loading…':c.html;if(state!=='busy'&&c.free())c.out.textContent=idleText(c)}
+  if(state==='wait')c.go.querySelector('.gm-in').textContent=fmtT(Math.ceil((864e5-serverNow()%864e5)/1000))}}
+const setGames=d=>{const first=!games;games={...games,...d};if(first)for(const id in gameCards)gameCards[id].ready?.();renderGames()};
+/* asks for a game: {prize: place in the list, reward} or null. The balance is right at once, the top bar shows it with the
+   result (gameWon), or after 9 s if the player left before that */
+const playGame=async id=>{const c=gameCards[id];if(!games||c.busy||playedToday(id))return null;c.busy=true;renderGames();
+  const d=await ask('game/play',{game:id});if(!d){c.busy=false;renderGames();return null}
+  st.goldBal=d.gold;setGames(d.games);c.late=setTimeout(()=>setBalance({gold:st.goldBal}),9000);return d};
+const gameWon=(id,d)=>{clearTimeout(gameCards[id].late);gameCards[id].busy=false;renderGames();setBalance({gold:st.goldBal});Toast.show('+'+d.reward)};
 
 /* ---------- tab bar ---------- */
 const nav=$('#nav'),blob=$('#blob'),tabs=[...document.querySelectorAll('.tab')],earn=$('#earn');let cur='earn';
@@ -1797,7 +1816,7 @@ const loadUser=async(n=0)=>{let d;
   try{d=await srv('user',{device_id:getDeviceId()})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else retryUser=true;return}
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
   if(d.linked)return blockedScreen('link',{account:d.linked.account});
-  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);
+  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);
   if(d.user.gift){window.LR_GIFT={gold:d.user.gift,collect:()=>{const take=n=>srv('gift').then(setBalance,e=>{if(e.message==='not_available')loadUser();else if(n)setTimeout(()=>take(n-1),3000)});take(2);askMessages()}};
     const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}
   else if($('#ld')&&!$('.ld.out'))addEventListener('loading-done',askMessages,{once:true});else askMessages()};
@@ -2535,39 +2554,38 @@ window.Toast=Toast;window.VipFrame=VipFrame;
 
 /* gold reward stamp (same as Daily Lock's), top-left of a game card: coin + 2 short lines */
 const gmStamp=(id,aria,a,b)=>`<div class="dl-st gm-st" aria-label="${aria}"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gmSt-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset=".5" stop-color="#ffb13b"/><stop offset="1" stop-color="#c77a0a"/></linearGradient></defs><polygon points="24.00,0.20 26.64,2.26 29.70,0.89 31.77,3.52 35.06,2.93 36.44,5.98 39.78,6.19 40.39,9.48 43.59,10.48 43.39,13.82 46.25,15.56 45.26,18.76 47.63,21.13 45.90,24.00 47.63,26.87 45.26,29.24 46.25,32.44 43.39,34.18 43.59,37.52 40.39,38.52 39.78,41.81 36.44,42.02 35.06,45.07 31.77,44.48 29.70,47.11 26.64,45.74 24.00,47.80 21.36,45.74 18.30,47.11 16.23,44.48 12.94,45.07 11.56,42.02 8.22,41.81 7.61,38.52 4.41,37.52 4.61,34.18 1.75,32.44 2.74,29.24 0.37,26.87 2.10,24.00 0.37,21.13 2.74,18.76 1.75,15.56 4.61,13.82 4.41,10.48 7.61,9.48 8.22,6.19 11.56,5.98 12.94,2.93 16.23,3.52 18.30,0.89 21.36,2.26" fill="url(#gmSt-${id})"/><circle cx="24" cy="24" r="19.8" fill="#1b2430"/><circle cx="24" cy="24" r="19.8" fill="none" stroke="#ffd767" stroke-opacity=".9" stroke-width="1"/><circle cx="24" cy="24" r="18" fill="none" stroke="#ffd767" stroke-opacity=".45" stroke-width=".7" stroke-dasharray="1.6 1.4"/></svg><span><span class="goldCoin"></span><small>${a}</small><b${b.length>4?' class="s"':''}>${b}</b></span></div>`;
-/* ---------- Earn: mini-games — UI only, unlimited throws for testing ----------
+/* ---------- Earn: mini-games (server: see "games" above) ----------
    One card per Telegram dice game, in this order at the end of Earn; a new game goes after the last one.
    anim/<game>/: 1.tgs = ready pose (loops while the card is on screen) · 2.tgs… = results, each starting from that pose ·
    ready.webp = still of the ready pose, shown only where the player cannot run (iOS before 16.4, old WebViews) or fails to load.
-   A throw picks one result with equal odds, never the same one twice in a row; it stays until the card leaves the screen
-   (scrolled past or another tab), then the looping ready pose comes back. res: file → [label, miss|hit|win]. idleSpeed: speed of the ready pose (default 1; the throw always plays at 1).
-   Once throws pay rewards, the Worker must pick the result and the page only plays it. */
+   pz: the result file of each of the 6 prizes, lowest to highest. A result stays until the card leaves the screen
+   (scrolled past or another tab), then the looping ready pose comes back. res: file → [label, miss|hit|win]. idleSpeed: speed of the ready pose (default 1; the throw always plays at 1). */
 const GAMES=[
  {id:'bowling',title:'Bowling',sub:'Knock down all 6 pins',btn:'Throw',idle:'Tap Throw to roll',busy:'Rolling…',
   colors:{gl:'rgba(255,140,60,.13)',b1:'#ffa857',b2:'#f2762e',be:'#b24e17',bt:'rgba(120,40,0,.25)',w1:'#ffd19a',w2:'#ff7a3d'},
   icon:'<path fill="url(#W)" fill-rule="evenodd" d="M12 2c1.6 0 2.4 1.3 2.4 3 0 1.4-.7 2.4-.9 3.4-.1.6.2 1.2.8 2.2 1 1.6 1.8 3.4 1.8 5.6 0 3.3-1.5 5.8-2.6 5.8h-3c-1.1 0-2.6-2.5-2.6-5.8 0-2.2.8-4 1.8-5.6.6-1 .9-1.6.8-2.2-.2-1-.9-2-.9-3.4C9.6 3.3 10.4 2 12 2zM10.2 6.5h3.6v.75h-3.6zM10.4 7.85h3.2v.75h-3.2z"/>',
   bicon:'<circle cx="12" cy="12" r="8.5" fill="#fff"/><circle cx="10.1" cy="8.7" r="1.1" fill="#c45a1c"/><circle cx="13.4" cy="8.3" r="1.1" fill="#c45a1c"/><circle cx="12.5" cy="11.5" r="1.3" fill="#c45a1c"/>',
-  res:{2:['Miss','miss'],3:['1 pin down','hit'],4:['3 pins down','hit'],5:['4 pins down','hit'],6:['5 pins down','hit'],7:['Strike!','win']}},
+  res:{2:['Miss','miss'],3:['1 pin down','hit'],4:['3 pins down','hit'],5:['4 pins down','hit'],6:['5 pins down','hit'],7:['Strike!','win']},pz:[2,3,4,5,6,7]},
  {id:'football',title:'Football',sub:'Take the shot and find the net',btn:'Kick',idle:'Tap Kick to shoot',busy:'Shooting…',
   colors:{gl:'rgba(70,210,110,.12)',b1:'#5fd77a',b2:'#22a347',be:'#147030',bt:'rgba(0,70,20,.25)',w1:'#bdf5c8',w2:'#3fcf6a'},
   icon:'<path fill="url(#W)" fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20a10 10 0 0 1 0-20zm0 5.3l-3.4 2.5 1.3 4h4.2l1.3-4z"/>',
   bicon:'<circle cx="12" cy="12" r="8.5" fill="#fff"/><path d="M12 8.2l3 2.2-1.15 3.5h-3.7L9 10.4z" fill="#14702f"/>',
-  res:{2:['Over the bar!','miss'],3:['Wide!','miss'],4:['Goal!','win'],5:['Goal!','win'],6:['Goal!','win']}},
+  res:{2:['Over the bar!','miss'],3:['Wide!','miss'],4:['Goal!','win'],5:['Goal!','win'],6:['Goal!','win']},pz:[2,3,3,4,5,6]},
  {id:'basketball',title:'Basketball',sub:'Shoot for a perfect swish',btn:'Shoot',idle:'Tap Shoot to throw',busy:'Shooting…',
   colors:{gl:'rgba(255,90,80,.12)',b1:'#ff7a68',b2:'#dc3b2c',be:'#931f15',bt:'rgba(110,10,0,.25)',w1:'#ffc2a8',w2:'#ff5a3c'},
   icon:'<g fill="none" stroke="url(#W)" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4M12 2.8v18.4M5.6 5.4c3 3.6 3 9.6 0 13.2M18.4 5.4c-3 3.6-3 9.6 0 13.2"/></g>',
   bicon:'<circle cx="12" cy="12" r="8.5" fill="#fff"/><path d="M3.5 12h17M12 3.5v17M6.2 6c2.6 3.3 2.6 8.7 0 12M17.8 6c-2.6 3.3-2.6 8.7 0 12" fill="none" stroke="#a8281c" stroke-width="1.3"/>',
-  res:{2:['Air ball!','miss'],3:['Rimmed out','miss'],4:['Stuck on the rim!','miss'],5:['Bounced in!','win'],6:['Swish!','win']}},
+  res:{2:['Air ball!','miss'],3:['Rimmed out','miss'],4:['Stuck on the rim!','miss'],5:['Bounced in!','win'],6:['Swish!','win']},pz:[2,3,4,5,5,6]},
  {id:'darts',title:'Darts',sub:'Aim for the bullseye',btn:'Throw',idle:'Tap Throw to aim',busy:'Throwing…',
   colors:{gl:'rgba(50,210,230,.12)',b1:'#3fd6e6',b2:'#0e9fb4',be:'#086a78',bt:'rgba(0,60,70,.3)',w1:'#b6f3fa',w2:'#22c3d8'},
   icon:'<g fill="none" stroke="url(#W)" stroke-width="1.8"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="12" r="5.6"/></g><circle cx="12" cy="12" r="2.2" fill="url(#W)"/>',
   bicon:'<circle cx="12" cy="12" r="8.5" fill="#fff"/><circle cx="12" cy="12" r="5" fill="none" stroke="#0a7383" stroke-width="1.8"/><circle cx="12" cy="12" r="1.8" fill="#0a7383"/>',
-  res:{2:['Missed the board','miss'],3:['Outer ring','hit'],4:['Getting closer','hit'],5:['Closer!','hit'],6:['So close!','hit'],7:['Bullseye!','win']}},
+  res:{2:['Missed the board','miss'],3:['Outer ring','hit'],4:['Getting closer','hit'],5:['Closer!','hit'],6:['So close!','hit'],7:['Bullseye!','win']},pz:[2,3,4,5,6,7]},
  {id:'dice',title:'Dice',sub:'Roll and hope for a six',idleSpeed:.5,btn:'Roll',idle:'Tap Roll to start',busy:'Rolling…',
   colors:{gl:'rgba(160,120,255,.13)',b1:'#a98bfb',b2:'#7748dc',be:'#4b2799',bt:'rgba(40,10,90,.3)',w1:'#dccdff',w2:'#9a6cff'},
   icon:'<path fill="url(#W)" fill-rule="evenodd" d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm2.3 3.6a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zm7.4 0a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zm-3.7 3.9a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zm7.4 0a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3z"/>',
   bicon:'<rect x="4" y="4" width="16" height="16" rx="3.5" fill="#fff"/><g fill="#4f2a9c"><circle cx="8.6" cy="8.6" r="1.4"/><circle cx="15.4" cy="15.4" r="1.4"/><circle cx="12" cy="12" r="1.4"/></g>',
-  res:{2:['You rolled 1','hit'],3:['You rolled 2','hit'],4:['You rolled 3','hit'],5:['You rolled 4','hit'],6:['You rolled 5','hit'],7:['Six!','win']}}];
+  res:{2:['You rolled 1','hit'],3:['You rolled 2','hit'],4:['You rolled 3','hit'],5:['You rolled 4','hit'],6:['You rolled 5','hit'],7:['Six!','win']},pz:[2,3,4,5,6,7]}];
 {const canPlay=LOTTIE_OK;
  const lib=()=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise((r,j)=>{addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true});
    setTimeout(()=>j(new Error('player did not load')),8000)});
@@ -2581,38 +2599,39 @@ const GAMES=[
    `<div class="gm-out" aria-live="polite">${G.idle}</div><button class="gm-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${G.bicon}</svg>${G.btn}</button>`;
   box.appendChild(card);
   const cv=card.querySelector('.gm-cv'),go=card.querySelector('.gm-btn'),out=card.querySelector('.gm-out');
-  let last=0,busy=false,t0=0,hooked=false,shown=false,away=false,still=!canPlay;
+  let last=0,won=null,busy=false,t0=0,hooked=false,shown=false,away=false,still=!canPlay;
   const toStill=e=>{if(e)console.warn('[game '+G.id+']',e);still=true;cv.style.backgroundImage=`url(${dir}ready.webp)`;cv.classList.add('still');if(busy)setTimeout(finish,900)};
-  const finish=()=>{busy=false;shown=true;go.disabled=false;const [txt,k]=res[last];out.textContent=txt;out.className='gm-out '+k;
-    buzz(h=>k==='win'?h.notificationOccurred('success'):k==='miss'?h.notificationOccurred('error'):h.impactOccurred('light'))};
+  const finish=()=>{if(!busy)return;busy=false;shown=true;const [txt,k]=res[last];out.textContent=txt+' +'+won.reward;out.className='gm-out '+k;gameWon(G.id,won);
+    buzz(h=>k==='win'?h.notificationOccurred('success'):h.impactOccurred('light'))};
+  const me=gameCards[G.id]={id:G.id,go,out,idle:G.idle,free:()=>!busy&&!shown};
   if(still){cv.removeAttribute('data-lottie');toStill()}
   const player=async()=>{const p=await (await lib()).mount(cv,file(1),{loop:true,speed:G.idleSpeed||1});
     if(!hooked){hooked=true;p.addEventListener('complete',()=>{if(busy&&performance.now()-t0>800)finish()});
       p.addEventListener('loadError',()=>toStill(new Error('animation failed to load')))}return p};
   /* fetch the results once the card nears the screen, so the first throw starts at once */
   new IntersectionObserver((es,o)=>{if(!es.some(e=>e.isIntersecting))return;o.disconnect();if(still)return;
-    lib().then(L=>{player().catch(toStill);keys.forEach(n=>L.load(file(n)).catch(()=>{}))},toStill)},{rootMargin:'300px'}).observe(cv);
+    lib().then(L=>{player().catch(toStill);if(!playedToday(G.id))keys.forEach(n=>L.load(file(n)).catch(()=>{}))},toStill)},{rootMargin:'300px'}).observe(cv);
   /* back to the looping ready pose once the card has been off screen */
-  const idle=async()=>{out.textContent=G.idle;out.className='gm-out';if(still)return;
+  const idle=async()=>{out.textContent=idleText(me);out.className='gm-out';if(still)return;
     try{const L=await lib(),p=await player();await p.load({data:await L.load(file(1)),loop:true,autoplay:true,speed:G.idleSpeed||1})}catch(e){toStill(e)}};
   new IntersectionObserver(es=>{const e=es[es.length-1];if(!e.isIntersecting){away=true;return}
     if(away&&shown&&!busy){shown=false;idle()}away=false}).observe(cv);
-  go.addEventListener('click',async()=>{if(busy)return;busy=true;go.disabled=true;shown=false;out.textContent=G.busy;out.className='gm-out';
-    let n;do{n=keys[Math.floor(Math.random()*keys.length)]}while(n===last&&keys.length>1);last=n;buzz(h=>h.impactOccurred('medium'));
+  go.addEventListener('click',async()=>{if(busy||me.busy)return;out.textContent=G.busy;out.className='gm-out';buzz(h=>h.impactOccurred('medium'));
+    shown=true;const d=await playGame(G.id);shown=false;if(!d){out.textContent=idleText(me);return}
+    won=d;busy=true;const n=last=G.pz[d.prize];
     if(still){setTimeout(finish,900);return}
     try{const L=await lib(),p=await player();const data=await L.load(file(n));t0=performance.now();await p.load({data,loop:false,autoplay:true,speed:1})}
     catch(e){toStill(e)}})}}
 
-/* ---------- Earn: Plinko — drawn with Canvas 2D (no library), UI only: unlimited drops, up to 6 balls in the air at once ----------
-   7 peg rows (3 → 9 pegs) over 8 bins: Gold ×3 · Bonus ×2 · Gold ×3. A drop picks its bin first (equal odds per bin, so Bonus 2 in 8),
-   then builds a bounce path that ends there: each peg row sends the ball half a gap left or right, as in real Plinko, with gravity arcs.
+/* ---------- Earn: Plinko — drawn with Canvas 2D (no library); one ball a day, the server picks the prize ----------
+   7 peg rows (3 → 9 pegs) over 8 bins: Gold ×3 · Bonus ×2 · Gold ×3. The four lower prizes land on a Gold bin, the two highest on Bonus;
+   the bin is picked first, then a bounce path that ends there: each peg row sends the ball half a gap left or right, as in real Plinko, with gravity arcs.
    Everything is drawn at the screen's pixel density; pegs, balls and bins are pre-rendered sprites, so a frame is a few image draws.
-   The board animates only while the card is on screen, Earn is open and the app is in front.
-   Once drops pay rewards, the Worker must pick the bin and the page only plays it. */
+   The board animates only while the card is on screen, Earn is open and the app is in front. */
 {const P={title:'Plinko',sub:'Drop the ball and land on Bonus',btn:'Drop',idle:'Tap Drop to play',busy:'Dropping…',
    colors:{gl:'rgba(255,80,170,.13)',b1:'#ff72ba',b2:'#e0308a',be:'#9c1a5d',bt:'rgba(100,0,50,.3)',w1:'#ffc4e4',w2:'#ff4fa8'},
    res:{gold:'Gold!',bonus:'Bonus!'}};
- const BINS=['gold','gold','gold','bonus','bonus','gold','gold','gold'],ROWS=7,MAX=6,c=P.colors;
+ const BINS=['gold','gold','gold','bonus','bonus','gold','gold','gold'],ROWS=7,c=P.colors;
  const card=document.createElement('div');card.className='gm-card';card.dataset.game='plinko';
  card.style.cssText=`--gl:${c.gl};--b1:${c.b1};--b2:${c.b2};--be:${c.be};--bt:${c.bt}`;
  card.innerHTML=`<svg class="gm-wm" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmW-plinko" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.w1}"/><stop offset="1" stop-color="${c.w2}"/></linearGradient></defs><g fill="url(#gmW-plinko)"><circle cx="12" cy="3.6" r="1.5"/><circle cx="9.75" cy="8" r="1.5"/><circle cx="14.25" cy="8" r="1.5"/><circle cx="7.5" cy="12.4" r="1.5"/><circle cx="12" cy="12.4" r="1.5"/><circle cx="16.5" cy="12.4" r="1.5"/><circle cx="5.25" cy="16.8" r="1.5"/><circle cx="9.75" cy="16.8" r="1.5"/><circle cx="14.25" cy="16.8" r="1.5"/><circle cx="18.75" cy="16.8" r="1.5"/><rect x="3" y="19.6" width="18" height="2.4" rx="1.2"/></g></svg>`+gmStamp('plinko','Prizes: Gold and Bonus','GOLD','BONUS')+
@@ -2623,7 +2642,8 @@ const GAMES=[
  const cv=card.querySelector('.pk-cv'),go=card.querySelector('.gm-btn'),out=card.querySelector('.gm-out'),x=cv.getContext('2d');
  const buzz=f=>{try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))f(tg.HapticFeedback)}catch(_){}};
  const still=matchMedia('(prefers-reduced-motion: reduce)');
- let W=0,H=0,dpr=1,L={},S={},pegs=[],bins=[],balls=[],sparks=[],vis=false,raf=0,tPrev=0,tick=0,waitA=1,shown=false,away=false,font='system-ui,sans-serif';
+ let W=0,H=0,dpr=1,L={},S={},pegs=[],bins=[],balls=[],sparks=[],vis=false,raf=0,tPrev=0,tick=0,waitA=1,shown=false,away=false,won=null,font='system-ui,sans-serif';
+ const me=gameCards.plinko={id:'plinko',go,out,idle:P.idle,free:()=>!shown&&!balls.some(b=>b.state==='fly')};
  const mk=(w,h,f)=>{const o=document.createElement('canvas');o.width=Math.max(1,Math.ceil(w*dpr));o.height=Math.max(1,Math.ceil(h*dpr));const g=o.getContext('2d');g.scale(dpr,dpr);f(g,w,h);return o};
  const rr=(g,X,Y,w,h,r)=>{const a=Array.isArray(r)?r:[r,r,r,r];g.moveTo(X+a[0],Y);g.arcTo(X+w,Y,X+w,Y+h,a[1]);g.arcTo(X+w,Y+h,X,Y+h,a[2]);g.arcTo(X,Y+h,X,Y,a[3]);g.arcTo(X,Y,X+w,Y,a[0]);g.closePath()};
  const radial=(g,X,Y,r,stops)=>{const q=g.createRadialGradient(X,Y,0,X,Y,r);stops.forEach(([o,k])=>q.addColorStop(o,k));return q};
@@ -2702,7 +2722,7 @@ const GAMES=[
   for(let i=0,m=bonus?26:16;i<m;i++){const a=-Math.PI/2+(Math.random()-.5)*2.2,v=L.gap*(2.2+Math.random()*3.6);
    sparks.push({x:n.x+(Math.random()-.5)*L.bw*.6,y:L.binTop+2,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,dur:.55+Math.random()*.45,r:.9+Math.random()*1.5,
     col:bonus?['#ff7cc8','#ffd0ef','#ffffff','#e45dff'][i%4]:['#ffd450','#fff2bd','#ffb320','#ffffff'][i%4]})}
-  shown=true;out.textContent=P.res[n.k];out.className='gm-out '+n.k;go.disabled=false;
+  shown=true;out.textContent=P.res[n.k]+' +'+won.reward;out.className='gm-out '+n.k;gameWon('plinko',won);
   buzz(h=>bonus?h.notificationOccurred('success'):h.impactOccurred('medium'))};
 
  const step=dt=>{const {g}=L;
@@ -2728,7 +2748,7 @@ const GAMES=[
   const pulse=calm?.3:.3+.12*Math.sin(t*2.4);x.globalAlpha=pulse;const gs=gap*2.4;bins.forEach(n=>{if(n.k==='bonus')x.drawImage(S.bonus,n.x-gs/2,binTop+bh*.55-gs/2,gs,gs)});
   x.globalAlpha=1;x.globalCompositeOperation='source-over';
   for(const p of pegs)if(p.glow>.02){const k=1+p.glow*.28,w=(pr*2+6)*k,h=(pr*2+9)*k;x.drawImage(S.peg,p.x-(pr+3)*k,p.y-(pr+3)*k,w,h)}
-  if(waitA>0&&balls.filter(b=>b.state==='fly').length<MAX){const y=sy+(calm?0:Math.sin(t*2.2)*1.1);x.globalAlpha=waitA;
+  if(waitA>0&&!me.busy&&!playedToday('plinko')){const y=sy+(calm?0:Math.sin(t*2.2)*1.1);x.globalAlpha=waitA;
    x.globalCompositeOperation='lighter';x.drawImage(S.bglow,cx-br*3,y-br*3,br*6,br*6);x.globalCompositeOperation='source-over';
    x.drawImage(S.ball,cx-br-1,y-br-1,br*2+2,br*2+2);x.globalAlpha=1}
   for(const b of balls)if(b.state==='sink'){x.globalAlpha=Math.max(0,1-b.sink/.3);x.drawImage(S.ball,b.x-br-1,b.y-br-1,br*2+2,br*2+2);x.globalAlpha=1}
@@ -2756,36 +2776,36 @@ const GAMES=[
  document.fonts&&document.fonts.ready.then(()=>{if(W){font=getComputedStyle(card).fontFamily||font;sprites();draw(performance.now()/1000)}});
  new IntersectionObserver(es=>{const e=es[es.length-1];vis=e.isIntersecting;
   if(!vis){away=true;return}if(!W)layout();kick();
-  if(away&&shown&&!balls.some(b=>b.state==='fly')){shown=false;out.textContent=P.idle;out.className='gm-out'}away=false}).observe(cv);
+  if(away&&shown&&!me.busy){shown=false;out.textContent=idleText(me);out.className='gm-out'}away=false}).observe(cv);
  document.addEventListener('visibilitychange',kick);
- go.addEventListener('click',()=>{if(!W&&!layout())return;const fl=balls.filter(b=>b.state==='fly').length;if(fl>=MAX)return;
-  const bin=Math.random()*BINS.length|0;balls.push({segs:path(bin),si:0,st:0,x:L.cx,y:L.sy,vy:0,tr:[],sq:0,bin,state:'fly',sink:0});
-  waitA=0;if(!fl&&!shown){out.textContent=P.busy;out.className='gm-out'}if(fl+1>=MAX)go.disabled=true;
-  buzz(h=>h.impactOccurred('light'));kick()})}
+ go.addEventListener('click',async()=>{if(me.busy||!W&&!layout())return;out.textContent=P.busy;out.className='gm-out';buzz(h=>h.impactOccurred('light'));
+  shown=true;const d=await playGame('plinko');shown=false;if(!d){out.textContent=idleText(me);return}
+  won=d;const want=d.prize<4?'gold':'bonus',fit=BINS.map((k,i)=>i).filter(i=>BINS[i]===want),bin=fit[Math.random()*fit.length|0];
+  balls.push({segs:path(bin),si:0,st:0,x:L.cx,y:L.sy,vy:0,tr:[],sq:0,bin,state:'fly',sink:0});waitA=0;kick()})}
 
-/* ---------- Earn: Lucky Wheel — drawn with Canvas 2D (no library), UI only: unlimited spins ----------
-   8 segments: 15 · 20 · 25 · 30 · 35 · 40 · 45 · 50 Gold, clockwise from the top. A spin picks its prize first (equal odds, never the
-   same prize twice in a row), then turns 5–6 times and eases out onto it; the pointer is a flapper knocked by the gold pegs, with
+/* ---------- Earn: Lucky Wheel — drawn with Canvas 2D (no library); one spin a day, the server picks the prize ----------
+   8 segments for the 6 prizes (SLOTS: the prize of each segment, clockwise from the top; the two lowest are there twice).
+   The wheel turns 5–6 times and eases out onto the prize; the pointer is a flapper knocked by the gold pegs, with
    a haptic tick per peg. Layers: static back (glow, shadow) → rotating face (segments, numbers, pegs) → static glass and rim
    with 16 bulbs → static hub and pointer. All are sprites drawn at the screen's pixel density, so a frame is a few image draws.
-   Animates only while the card is on screen, Earn is open and the app is in front.
-   Once spins pay rewards, the Worker must pick the prize and the page only plays it. */
-{const P={title:'Lucky Wheel',sub:'Spin to win up to 50 Gold',btn:'Spin',idle:'Tap Spin to try your luck',busy:'Spinning…',
+   Animates only while the card is on screen, Earn is open and the app is in front. */
+{const P={title:'Lucky Wheel',sub:'Spin to win Gold',btn:'Spin',idle:'Tap Spin to try your luck',busy:'Spinning…',
    colors:{gl:'rgba(80,140,255,.13)',b1:'#6a9bff',b2:'#2f62e6',be:'#1c3f9e',bt:'rgba(0,20,80,.3)',w1:'#c7dbff',w2:'#5b8cff'}};
- const PRIZES=[15,20,25,30,35,40,45,50],N=PRIZES.length,SEG=Math.PI*2/N,c=P.colors;
+ const SLOTS=[0,3,1,5,0,2,4,1],N=SLOTS.length,num=i=>games?games.prizes[SLOTS[i]]:'',SEG=Math.PI*2/N,c=P.colors;
  const PAL=[['#2a1170','#5b2fd6','#9d7bff'],['#0c2a82','#2d63e8','#7fb0ff'],['#03505a','#0ea5a8','#5ff0dc'],['#0b5228','#1f9e4c','#7ef0a2'],
             ['#5a0a5e','#c23cc0','#f59cf0'],['#7a2300','#ea5f1f','#ffb07a'],['#6e0b24','#e0324f','#ff8fa3'],['#7a4200','#e39a0c','#ffe07a']];
  const card=document.createElement('div');card.className='gm-card';card.dataset.game='wheel';
  card.style.cssText=`--gl:${c.gl};--b1:${c.b1};--b2:${c.b2};--be:${c.be};--bt:${c.bt}`;
- card.innerHTML=`<svg class="gm-wm" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmW-wheel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.w1}"/><stop offset="1" stop-color="${c.w2}"/></linearGradient></defs><g fill="none" stroke="url(#gmW-wheel)" stroke-width="1.7"><circle cx="12" cy="13.2" r="8.6"/><path d="M12 4.6v17.2M3.4 13.2h17.2M5.9 7.1l12.2 12.2M18.1 7.1 5.9 19.3"/></g><circle cx="12" cy="13.2" r="2.3" fill="url(#gmW-wheel)"/><path d="M9.6 1.2h4.8L12 5.4z" fill="url(#gmW-wheel)"/></svg>`+gmStamp('wheel','Win up to 50 Gold','UP TO','50')+
-  `<div class="gm-tt">${P.title}</div><p class="gm-p">${P.sub}</p><canvas class="wh-cv" role="img" aria-label="Prize wheel: 15 to 50 Gold"></canvas>`+
+ card.innerHTML=`<svg class="gm-wm" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmW-wheel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.w1}"/><stop offset="1" stop-color="${c.w2}"/></linearGradient></defs><g fill="none" stroke="url(#gmW-wheel)" stroke-width="1.7"><circle cx="12" cy="13.2" r="8.6"/><path d="M12 4.6v17.2M3.4 13.2h17.2M5.9 7.1l12.2 12.2M18.1 7.1 5.9 19.3"/></g><circle cx="12" cy="13.2" r="2.3" fill="url(#gmW-wheel)"/><path d="M9.6 1.2h4.8L12 5.4z" fill="url(#gmW-wheel)"/></svg>`+gmStamp('wheel','Win Gold','WIN','GOLD')+
+  `<div class="gm-tt">${P.title}</div><p class="gm-p">${P.sub}</p><canvas class="wh-cv" role="img" aria-label="Prize wheel"></canvas>`+
   `<div class="gm-out" aria-live="polite">${P.idle}</div><button class="gm-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="#fff"/><path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7" stroke="#2f62e6" stroke-width="1.3"/><circle cx="12" cy="12" r="2.4" fill="#2f62e6"/></svg>${P.btn}</button>`;
  {const nx=$('#games .gm-card[data-game="plinko"]');nx?nx.before(card):$('#games').appendChild(card)}
  const cv=card.querySelector('.wh-cv'),go=card.querySelector('.gm-btn'),out=card.querySelector('.gm-out'),x=cv.getContext('2d');
  const buzz=f=>{try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))f(tg.HapticFeedback)}catch(_){}};
  const still=matchMedia('(prefers-reduced-motion: reduce)');
  let W=0,H=0,dpr=1,L={},S={},vis=false,raf=0,tPrev=0,clock=0,font='system-ui,sans-serif';
- let th=0,spin=null,last=-1,win=-1,winT=0,ptr=0,ptrV=0,pegN=0,tick=0,vel=0,coins=[],shown=false,away=false;
+ let th=0,spin=null,last=-1,win=-1,winT=0,ptr=0,ptrV=0,pegN=0,tick=0,vel=0,coins=[],shown=false,away=false,won=null;
+ const me=gameCards.wheel={id:'wheel',go,out,idle:P.idle,free:()=>!shown&&!spin,ready:()=>{{const top=Math.max(...games.prizes),st=card.querySelector('.gm-st');card.querySelector('.gm-p').textContent=`Spin to win up to ${top} Gold`;st.setAttribute('aria-label',`Up to ${top} Gold`);st.querySelector('small').textContent='UP TO';const b=st.querySelector('b');b.textContent=top;b.className=''}if(W){sprites();draw()}}};
  const mk=(w,h,f)=>{const o=document.createElement('canvas');o.width=Math.max(1,Math.ceil(w*dpr));o.height=Math.max(1,Math.ceil(h*dpr));const g=o.getContext('2d');g.scale(dpr,dpr);f(g,w,h);return o};
  const radial=(g,X,Y,r0,r1,stops,X1=X,Y1=Y)=>{const q=g.createRadialGradient(X,Y,r0,X1,Y1,r1);stops.forEach(([o,k])=>q.addColorStop(o,k));return q};
  const linear=(g,x0,y0,x1,y1,stops)=>{const q=g.createLinearGradient(x0,y0,x1,y1);stops.forEach(([o,k])=>q.addColorStop(o,k));return q};
@@ -2809,9 +2829,9 @@ const GAMES=[
     g.restore();
     g.save();g.translate(o,o);g.rotate(am+Math.PI/2);
     const fs=Rf*.215;g.font=`900 ${fs}px ${font}`;g.textAlign='center';g.textBaseline='middle';
-    g.lineJoin='round';g.lineWidth=fs*.16;g.strokeStyle='rgba(0,0,0,.28)';g.strokeText(PRIZES[i],0,-Rf*.69+fs*.06);
-    g.fillStyle='rgba(0,0,0,.35)';g.fillText(PRIZES[i],0,-Rf*.69+fs*.08);
-    g.fillStyle=linear(g,0,-Rf*.69-fs/2,0,-Rf*.69+fs/2,[[0,'#ffffff'],[1,'#ffeccc']]);g.fillText(PRIZES[i],0,-Rf*.69);
+    g.lineJoin='round';g.lineWidth=fs*.16;g.strokeStyle='rgba(0,0,0,.28)';g.strokeText(num(i),0,-Rf*.69+fs*.06);
+    g.fillStyle='rgba(0,0,0,.35)';g.fillText(num(i),0,-Rf*.69+fs*.08);
+    g.fillStyle=linear(g,0,-Rf*.69-fs/2,0,-Rf*.69+fs/2,[[0,'#ffffff'],[1,'#ffeccc']]);g.fillText(num(i),0,-Rf*.69);
     coin(g,0,-Rf*.46,Rf*.075);g.restore()}
    for(let i=0;i<N;i++){const a=i*SEG-SEG/2-Math.PI/2,cs=Math.cos(a),sn=Math.sin(a);
     g.beginPath();g.moveTo(o+cs*hub*.9,o+sn*hub*.9);g.lineTo(o+cs*Rf,o+sn*Rf);g.lineWidth=3.6;g.strokeStyle='rgba(30,15,0,.4)';g.stroke();
@@ -2902,7 +2922,7 @@ const GAMES=[
    else{const sx=Math.cos(k.f);x.save();x.translate(k.x,k.y);x.rotate(k.rot);x.scale(Math.max(.12,Math.abs(sx)),1);x.drawImage(S.coin,-k.r,-k.r,k.r*2,k.r*2);x.restore()}}
    x.globalAlpha=1}};
 
- const done=()=>{const i=last;win=i;winT=0;shown=true;go.disabled=false;out.textContent=`+${PRIZES[i]} Gold`;out.className='gm-out gold';
+ const done=()=>{const i=last;win=i;winT=0;shown=true;out.textContent=`+${won.reward} Gold`;out.className='gm-out gold';gameWon('wheel',won);
   const {cx,cy,hub,R}=L;for(let n=0;n<34;n++){const a=Math.random()*Math.PI*2,v=R*(1.1+Math.random()*1.9),s=n%3===2;
    coins.push({x:cx+Math.cos(a)*hub,y:cy+Math.sin(a)*hub,vx:Math.cos(a)*v,vy:Math.sin(a)*v-R*1.4,life:1,dur:1.1+Math.random()*.7,f:Math.random()*6,fv:8+Math.random()*10,
     rot:(Math.random()-.5)*.8,r:s?3+Math.random()*3:4.5+Math.random()*2.5,s})}
@@ -2915,13 +2935,13 @@ const GAMES=[
  new ResizeObserver(()=>{if(cv.clientWidth&&cv.clientWidth!==W){layout();draw()}}).observe(cv);
  document.fonts&&document.fonts.ready.then(()=>{if(W){font=getComputedStyle(card).fontFamily||font;sprites();draw()}});
  new IntersectionObserver(es=>{const e=es[es.length-1];vis=e.isIntersecting;if(!vis){away=true;return}if(!W)layout();kick();
-  if(away&&shown&&!spin){shown=false;win=-1;out.textContent=P.idle;out.className='gm-out'}away=false}).observe(cv);
+  if(away&&shown&&!me.busy){shown=false;win=-1;out.textContent=idleText(me);out.className='gm-out'}away=false}).observe(cv);
  document.addEventListener('visibilitychange',kick);
- go.addEventListener('click',()=>{if(spin||(!W&&!layout()))return;
-  let i;do{i=Math.random()*N|0}while(i===last);last=i;win=-1;shown=false;coins=[];
+ go.addEventListener('click',async()=>{if(me.busy||spin||(!W&&!layout()))return;out.textContent=P.busy;out.className='gm-out';buzz(h=>h.impactOccurred('medium'));
+  shown=true;win=-1;const d=await playGame('wheel');shown=false;if(!d){out.textContent=idleText(me);return}
+  won=d;const fit=SLOTS.map((p,i)=>i).filter(i=>SLOTS[i]===d.prize),i=last=fit[Math.random()*fit.length|0];coins=[];
   const T2=Math.PI*2,base=((-i*SEG-th)%T2+T2)%T2,jit=(Math.random()-.5)*SEG*.62,turns=still.matches?2:5+(Math.random()*2|0);
-  spin={t:0,T:still.matches?2.4:4.6+Math.random()*.8,a0:th,a1:th+turns*T2+base+jit,over:.03};
-  go.disabled=true;out.textContent=P.busy;out.className='gm-out';buzz(h=>h.impactOccurred('medium'));kick()})}
+  spin={t:0,T:still.matches?2.4:4.6+Math.random()*.8,a0:th,a1:th+turns*T2+base+jit,over:.03};kick()})}
 
 /* Weekly Rewards label: shine once per trophy loop, at the moment the trophy sparkles (frame 50 of 180) */
 {const c=$('#lbOpen canvas'),t=$('#lbOpen .lb-otx'),AT=50;

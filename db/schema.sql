@@ -25,7 +25,11 @@ CREATE TABLE users (
   streak_count INTEGER NOT NULL DEFAULT 0,            -- days claimed in a row
   streak_last_claim_date TEXT,
   best_streak INTEGER NOT NULL DEFAULT 0,             -- Profile: Best streak
-  gold_earned INTEGER NOT NULL DEFAULT 0              -- Profile: Gold earned (only grows)
+  gold_earned INTEGER NOT NULL DEFAULT 0,             -- Profile: Gold earned (only grows)
+  -- Stage 3: Games
+  games_date TEXT,                                    -- UTC day of games_mask
+  games_mask INTEGER NOT NULL DEFAULT 0,              -- games played that day, one bit per game (GAMES in worker.js)
+  games_played INTEGER NOT NULL DEFAULT 0             -- Profile: Games played (all time)
 );
 
 -- Each phone (random id kept by the app) and the first account opened on it
