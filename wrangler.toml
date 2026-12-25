@@ -15,4 +15,8 @@ binding = "DB"
 database_name = "lootrush_users"
 database_id = "068d1c08-2973-4769-a795-dd2f7761085e"
 
+# يشغّل scheduled() في worker.js كل يوم 00:00 UTC: يختار رمز Daily Lock ويرسله للأدمن فقط
+[triggers]
+crons = ["0 0 * * *"]
+
 # BOT_TOKEN و TELEGRAM_WEBHOOK_SECRET يُضبطان كـ Secrets في لوحة Cloudflare (لا تضعهما هنا)
