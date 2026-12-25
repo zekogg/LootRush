@@ -471,7 +471,7 @@ background:linear-gradient(180deg,#5cb2f9,#2f88e6);box-shadow:0 4px 0 #1c5fa8,in
 .fr .inv svg{width:20px;height:20px;stroke-width:2.3}
 .fr .cpy{flex:none;width:50px;height:42px;border-radius:15px;display:grid;place-items:center;color:#d5deea;background:#243142;box-shadow:0 4px 0 #111923,inset 0 1px 0 rgba(255,255,255,.08)}
 .fr .cpy svg{width:21px;height:21px}.fr .cpy.ok{color:#3ddc96}
-.fr .tbtn:disabled{filter:saturate(.55);opacity:.6;pointer-events:none}
+.fr .tbtn:disabled{filter:saturate(.55);opacity:.6;pointer-events:none}.fr .tbtn.dim{filter:saturate(.55);opacity:.6}
 .fr .info b{color:#fff;font-weight:700}
 .f3{gap:7px}.f3 .cta{margin-bottom:3px}.f3 .fx-info b{color:#fff;font-weight:700}
 .f3 .fx-hero{position:relative;overflow:hidden;isolation:isolate;border-radius:18px;padding:7px 13px 8px;
@@ -1489,7 +1489,7 @@ function render(){
   if(run){$('#collectIn').textContent=fmtT(Math.ceil((mine.ms-gone)/1000));act.style.setProperty('--fill',(gone/mine.ms*100).toFixed(2)+'%')}
   act.disabled=mineBusy||m==='done'||run||m==='load'}
 const setMining=d=>{mine={...mine,...d};if(d.gold)$('#goldRate b').textContent='+'+d.gold;render()};
-setInterval(()=>{render();renderStreak();renderGames();renderLock();tickTasks();if(cur==='friends'&&!frPage&&!document.hidden)loadFriends()},1000);
+setInterval(()=>{render();renderStreak();renderGames();renderLock();tickTasks();if(cur==='friends'&&frShown<=10&&!document.hidden)loadFriends()},1000);
 /* a request of a button: when the server refuses, it sends what is really stored and the page shows that */
 const stored=d=>{if(d.gold!=null)setBalance(d);if(d.mining)setMining(d.mining);if(d.streak)setStreak(d.streak);if(d.games)setGames(d.games);if(d.lock)setLock(d.lock);if(d.checkin)setCheckin(d.checkin)};
 const ask=async(path,data)=>{try{return await srv(path,data)}catch(e){stored(e.data||{});return null}};
@@ -1696,29 +1696,30 @@ async function loadTasks(){if(!checkin||Date.now()-tasksAt<6e5)return;tasksAt=Da
     const row=taskRow(t.id,c,{first:'Start',act:()=>openTask(t.link),why:CK_JOIN,path:'tasks/claim',data:{id:t.id},ready:()=>true,done:()=>done,paid:()=>{done='Done'},
       gone:()=>{c.remove();taskRows.splice(taskRows.indexOf(row),1);none();tkRefresh()}})}
   const none=()=>$('#tkPaNo').classList.toggle('on',!box.partner.children.length);none();tkRefresh()}
-/* ---------- Friends: asked for when the section opens, then every 10 min; the first page is kept on the phone, as MinerX does, so reopening
-   the app within 10 min asks nothing. frRates = {join, active, percent, ads} from the server ---------- */
-let frRates=null,frData=null,frAt=0,frPage=0,frBusy=false;const FR_MS=6e5,FR_KEY='lr_friends_'+(tg?.initDataUnsafe?.user?.id||0);
+/* ---------- Friends: asked for when the section opens, then every 10 min; the first 50 friends come at once (shown 10 at a time) and are
+   kept on the phone, so reopening the app within 10 min asks nothing. frRates = {join, active, percent, ads, min} from the server ---------- */
+let frRates=null,frData=null,frAt=0,frPage=0,frList=[],frShown=0,frMore=false,frBusy=false;const FR_MS=6e5,FR_KEY='lr_friends_'+(tg?.initDataUnsafe?.user?.id||0);
 try{const c=JSON.parse(localStorage.getItem(FR_KEY));if(c&&Date.now()-c.at<FR_MS&&c.at<=Date.now()){frAt=c.at;frData=c.d}}catch(_){}
 const frAgo=t=>{const m=Math.max(0,Math.floor((serverNow()-t)/6e4)),f=(n,u)=>`Joined ${n} ${u}${n===1?'':'s'} ago`;return m<1?'Joined just now':m<60?f(m,'minute'):m<1440?f(Math.floor(m/60),'hour'):f(Math.floor(m/1440),'day')};
 const frRow=f=>{const c=document.createElement('div'),n=frRates.ads;c.className='fx-fc';
   c.innerHTML=`<div class="fx-fc-r1"><span class="fx-av${f.active?'':' fx-av2'}"></span><div class="fx-nm"><b></b><span>${frAgo(f.joined_at)}</span></div><div class="fx-ea"><span class="fx-ea-v"><span class="goldCoin"></span>+${fmtGold(f.gold)}</span><span>You earned</span></div></div><div class="fx-fc-r2"><div class="fx-pr"><span>Ads <b>${f.ads}/${n}</b></span><i><u${f.ads<n?' class="fx-go"':''} style="width:${f.ads/n*100}%"></u></i></div><span class="fx-ok${f.channel?'':' fx-no'}"><svg viewBox="0 0 24 24" class="s"><path d="${f.channel?'M5 12.5l4.5 4.5L19 7.5':'M7 7l10 10M17 7 7 17'}"/></svg>News channel</span><span class="fx-on${f.active?'':' fx-off'}">${f.active?'Active':'Inactive'}</span></div>`;
   c.querySelector('.fx-av').textContent=[...f.name][0].toUpperCase();c.querySelector('.fx-nm b').textContent=f.name;return c};
-const frStats=()=>{const d=frData;$('#frEarned').textContent=fmtGold(d.earned);$('#frCount').textContent=fmtGold(d.count);$('#frActive').textContent=fmtGold(d.active);$('#frReady').textContent=fmtGold(d.ready);$('#frClaim').disabled=frBusy||!(d.ready>0)};
-const frShow=()=>{frStats();$('#frRows').replaceChildren(...frData.friends.map(frRow));$('#frMore').hidden=!frData.more};
+const frStats=()=>{const d=frData;$('#frEarned').textContent=fmtGold(d.earned);$('#frCount').textContent=fmtGold(d.count);$('#frActive').textContent=fmtGold(d.active);$('#frReady').textContent=fmtGold(d.ready);const b=$('#frClaim');b.disabled=frBusy||!(d.ready>0);b.classList.toggle('dim',d.ready>0&&d.ready<frRates.min)}; /* dim: under the minimum, a tap says so */
+const frNext=()=>{$('#frRows').append(...frList.slice(frShown,frShown+10).map(frRow));frShown=Math.min(frShown+10,frList.length);$('#frMore').hidden=frShown>=frList.length&&!frMore};
+const frShow=()=>{frStats();frList=[...frData.friends];frMore=frData.more;frPage=frShown=0;$('#frRows').replaceChildren();frNext()};
 const frKeep=()=>{try{localStorage.setItem(FR_KEY,JSON.stringify({at:frAt,d:frData}))}catch(_){}};
 let frTry=0;
 async function loadFriends(now){if(!frRates||!now&&(Date.now()-frAt<FR_MS||Date.now()-frTry<3e4))return;frTry=Date.now();
   let d;try{d=await srv('friends',{page:0})}catch(_){return}
-  frData=d;frAt=Date.now();frPage=0;frShow();frKeep()}
+  frData=d;frAt=Date.now();frShow();frKeep()}
 const setFriends=d=>{frRates=d;const g=d.join+d.active;$('#frMax').textContent=fmtGold(g);$('#frUsd').textContent=+(g/1e5).toFixed(3);$('#frJoin').textContent=fmtGold(d.join);$('#frAct').textContent=fmtGold(d.active);$('#frAds').textContent=d.ads;
   document.querySelectorAll('.frPct').forEach(e=>e.textContent=d.percent);if(frData)frShow();if(cur==='friends')loadFriends()};
-$('#frMore').addEventListener('click',async e=>{const b=e.currentTarget,at=frAt;if(b.disabled)return;b.disabled=true;
-  try{const d=await srv('friends',{page:frPage+1});if(at===frAt){frPage++;$('#frRows').append(...d.friends.map(frRow));b.hidden=!d.more}}catch(x){if(x.message==='network')Toast.say('No connection. Please try again')}
+$('#frMore').addEventListener('click',async e=>{const b=e.currentTarget,at=frAt;if(b.disabled)return;if(frShown<frList.length)return frNext();b.disabled=true;
+  try{const d=await srv('friends',{page:frPage+1});if(at===frAt){frPage++;frList.push(...d.friends);frMore=d.more;frNext()}}catch(x){if(x.message==='network')Toast.say('No connection. Please try again')}
   b.disabled=false});
-$('#frClaim').addEventListener('click',async()=>{if(frBusy||!frData)return;frBusy=true;frStats();
+$('#frClaim').addEventListener('click',async()=>{if(frBusy||!frData)return;if(frData.ready<frRates.min)return Toast.say(`Minimum ${fmtGold(frRates.min)} Gold to claim`);frBusy=true;frStats();
   try{const d=await srv('friends/claim');setBalance(d);frData.earned=d.earned;frData.ready=0;frKeep();Toast.show('+'+fmtGold(d.reward))}
-  catch(e){stored(e.data||{});if(e.message==='nothing_to_claim')loadFriends(true);else if(e.message!=='blocked')Toast.say(e.message==='network'?'No connection. Please try again':'Something went wrong')}
+  catch(e){stored(e.data||{});if(e.message==='below_minimum')loadFriends(true);else if(e.message!=='blocked')Toast.say(e.message==='network'?'No connection. Please try again':'Something went wrong')}
   frBusy=false;frStats()});
 
 /* ---------- Wallet sheets: Deposit / Withdraw, two steps each (UI only — address, memo, balance checks and payouts are backend work) ---------- */

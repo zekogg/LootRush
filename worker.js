@@ -29,7 +29,8 @@ const FRIEND_JOIN_GOLD = 50;
 const FRIEND_ACTIVE_GOLD = 950;
 const FRIEND_TASKS_PERCENT = 10;
 const FRIEND_ACTIVE_ADS = 10;
-const FRIENDS_PAGE = 10;
+const FRIENDS_MIN_CLAIM = 500;
+const FRIENDS_PAGE = 50; // sent at once: every page reads all the friends' rows, and the app shows them 10 at a time
 // Nothing is written on the inviter's row: it is all counted from the friends' own rows when the inviter opens Friends.
 // FRIENDS_OF: the friends of player ?1 (users_referred_by index); a linked (second) account is not a friend
 const FRIENDS_OF = "referred_by = ?1 AND linked_to IS NULL";
@@ -159,7 +160,7 @@ async function handleGetUser(request, env, url, ctx) {
       games: { ...gamesView(user), prizes: GAME_PRIZES },
       lock: { ...lockView(user), reward: LOCK_REWARD_GOLD },
       checkin: { ...checkinView(user), rewards: CHECKIN_REWARDS, story_ms: STORY_EVERY_MS },
-      friends: { join: FRIEND_JOIN_GOLD, active: FRIEND_ACTIVE_GOLD, percent: FRIEND_TASKS_PERCENT, ads: FRIEND_ACTIVE_ADS }
+      friends: { join: FRIEND_JOIN_GOLD, active: FRIEND_ACTIVE_GOLD, percent: FRIEND_TASKS_PERCENT, ads: FRIEND_ACTIVE_ADS, min: FRIENDS_MIN_CLAIM }
     }
   });
 }
@@ -531,7 +532,7 @@ async function handleTasksClaim(request, env) {
   return jsonResponse({ gold: row.gold, reward: task.reward });
 }
 
-// /api/friends {page}: the player's friends, 10 a page, active ones first, then the newest. Page 0 also has the totals,
+// /api/friends {page}: the player's friends, 50 a page, active ones first, then the newest. Page 0 also has the totals,
 // counted in the same reading of the friends' rows
 async function handleFriends(request, env) {
   let body;
@@ -565,7 +566,7 @@ async function handleFriends(request, env) {
   return jsonResponse(answer);
 }
 
-// /api/friends/claim: pays what the friends brought and was not collected yet. The UPDATE goes through only if
+// /api/friends/claim: pays what the friends brought and was not collected yet, from FRIENDS_MIN_CLAIM on. The UPDATE goes through only if
 // gold_from_friends is still what was read, so two taps at once are paid once
 async function handleFriendsClaim(request, env) {
   const auth = await authenticateRequest(request, env);
@@ -576,11 +577,11 @@ async function handleFriendsClaim(request, env) {
      FROM users WHERE telegram_id = ?1`
   ).bind(telegramId).first();
   const reward = now ? now.earned - now.collected : 0;
-  const row = reward > 0 ? await env.DB.prepare(
+  const row = reward >= FRIENDS_MIN_CLAIM ? await env.DB.prepare(
     `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, gold_from_friends = gold_from_friends + ?1
      WHERE telegram_id = ?2 AND gold_from_friends = ?3 AND ${CAN_PLAY} RETURNING gold`
   ).bind(reward, telegramId, now.collected).first() : null;
-  if (!row) return refused(env, telegramId, "nothing_to_claim");
+  if (!row) return refused(env, telegramId, "below_minimum");
   return jsonResponse({ gold: row.gold, reward, earned: now.earned });
 }
 
