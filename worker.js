@@ -17,6 +17,12 @@ const GAMES = ["bowling", "football", "basketball", "darts", "dice", "plinko", "
 // Daily Lock: a new 3-digit code every day (chosen by the cron at 00:00 UTC and sent to the admin), one try a day
 const LOCK_REWARD_GOLD = 200;
 const ADMIN_TELEGRAM_ID = 1018495986;
+// Check-in: every task once a UTC day, the story every 72 hours. A daily task's place in CHECKIN_DAILY is its bit in
+// users.checkin_mask: add new ones at the end, never move one. The bot must be an admin of the three channels
+const CHECKIN_DAILY = ["news", "share", "partner", "next", "name", "bio"];
+const CHECKIN_CHANNELS = { news: "@LootRushNews", partner: "@XTreasuryX", next: "@NextCryptoEarn" };
+const CHECKIN_REWARDS = { news: 5, share: 5, partner: 5, next: 5, name: 20, bio: 20, story: 30 };
+const STORY_EVERY_MS = 72 * 60 * 60 * 1000;
 // the signed data Telegram gives the app when it opens is refused after this long, so a stolen copy cannot be used for ever
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const DEVICE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -39,6 +45,9 @@ export default {
         if (url.pathname === "/api/game/play") return await handleGamePlay(request, env);
         if (url.pathname === "/api/lock/open") return await handleLockOpen(request, env);
         if (url.pathname === "/api/promo/redeem") return await handlePromoRedeem(request, env);
+        if (url.pathname === "/api/checkin/claim") return await handleCheckinClaim(request, env);
+        if (url.pathname === "/api/tasks") return await handleTasksList(request, env);
+        if (url.pathname === "/api/tasks/claim") return await handleTasksClaim(request, env);
       } catch (e) {
         console.error(e);
         return jsonResponse({ error: "server_error" }, 500);
@@ -71,6 +80,7 @@ async function handleGetUser(request, env, url, ctx) {
     `SELECT u.username, u.first_name, u.photo_url, u.gold, u.usdt, u.gift_at, u.device_date,
             u.mining_started_at, u.mining_cycle_date, u.mining_cycles_today, u.streak_count, u.streak_last_claim_date,
             u.games_date, u.games_mask, u.lock_date, u.lock_solved,
+            u.checkin_date, u.checkin_mask, u.story_at,
             u.linked_to, u.banned_at, d.telegram_id AS device_owner
      FROM users u LEFT JOIN devices d ON d.device_id = ?2
      WHERE u.telegram_id = ?1`
@@ -133,7 +143,8 @@ async function handleGetUser(request, env, url, ctx) {
       mining: { ...miningView(user), gold: MINING_REWARD_GOLD, max: MINING_DAILY_LIMIT, ms: MINING_CYCLE_MS },
       streak: { ...streakView(user), rewards: STREAK_REWARDS },
       games: { ...gamesView(user), prizes: GAME_PRIZES },
-      lock: { ...lockView(user), reward: LOCK_REWARD_GOLD }
+      lock: { ...lockView(user), reward: LOCK_REWARD_GOLD },
+      checkin: { ...checkinView(user), rewards: CHECKIN_REWARDS, story_ms: STORY_EVERY_MS }
     }
   });
 }
@@ -149,7 +160,7 @@ async function handleGift(request, env) {
   return row ? jsonResponse({ gold: row.gold }) : jsonResponse({ error: "not_available" }, 409);
 }
 
-// Mining, streak, games and Daily Lock as the app needs them. They go out as stored, with their UTC day: the app compares the day with the
+// Mining, streak, games, Daily Lock and Check-in as the app needs them. They go out as stored, with their UTC day: the app compares the day with the
 // server's time, so at midnight it starts the new day by itself, without a request
 function miningView(row) {
   return { date: row.mining_cycle_date, done: row.mining_cycles_today, started_at: row.mining_started_at };
@@ -163,16 +174,22 @@ function gamesView(row) {
 function lockView(row) {
   return { date: row.lock_date, solved: !!row.lock_solved };
 }
+function checkinView(row) {
+  return { date: row.checkin_date, done: CHECKIN_DAILY.filter((t, i) => row.checkin_mask & (1 << i)), story_at: row.story_at };
+}
 
 // The answer when an UPDATE changed nothing: what is really stored, so the app corrects itself
 async function refused(env, telegramId, error) {
   const row = await env.DB.prepare(
     `SELECT gold, mining_started_at, mining_cycle_date, mining_cycles_today, streak_count, streak_last_claim_date,
-            games_date, games_mask, lock_date, lock_solved
+            games_date, games_mask, lock_date, lock_solved, checkin_date, checkin_mask, story_at
      FROM users WHERE telegram_id = ? AND ${CAN_PLAY}`
   ).bind(telegramId).first();
   if (!row) return jsonResponse({ error: "blocked" }, 403);
-  return jsonResponse({ error, gold: row.gold, mining: miningView(row), streak: streakView(row), games: gamesView(row), lock: lockView(row) }, 409);
+  return jsonResponse({
+    error, gold: row.gold, mining: miningView(row), streak: streakView(row), games: gamesView(row), lock: lockView(row),
+    checkin: checkinView(row)
+  }, 409);
 }
 
 // /api/mine/start: one UPDATE checks and starts, so two taps at once start one cycle
@@ -377,6 +394,191 @@ async function handlePromoRedeem(request, env) {
   return jsonResponse({ gold: row.gold, usdt: row.usdt, reward: promo.reward, currency: usdt ? "usdt" : "gold" });
 }
 
+// /api/checkin/claim {task}: checks the task with Telegram and pays it. Telegram cannot tell whether a link was shared or a
+// story was posted, so those two are paid without a check
+async function handleCheckinClaim(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  const { task } = body;
+  const bit = 1 << CHECKIN_DAILY.indexOf(task);
+  if (task !== "story" && !CHECKIN_DAILY.includes(task)) return jsonResponse({ error: "invalid_task" }, 400);
+  if (CHECKIN_CHANNELS[task]) {
+    const membership = await getTaskChannelMembership(env, CHECKIN_CHANNELS[task], telegramId);
+    if (membership.state === "unverifiable") console.error("the bot is not an admin of " + CHECKIN_CHANNELS[task]);
+    if (membership.state === "not_member") return jsonResponse({ error: "not_verified" }, 400);
+    if (membership.state !== "member") return jsonResponse({ error: "verify_failed", retry_after: membership.retryAfter || null }, 503);
+  } else if (task === "name" || task === "bio") {
+    const hasName = (u) => `${u.first_name || ""} ${u.last_name || ""}`.toLowerCase().includes("loot_rushbot");
+    // the name in the app's signed data is the one from when the app was opened; Telegram is asked for the present one
+    if (task !== "name" || !hasName({ first_name: auth.firstName, last_name: auth.lastName })) {
+      const chat = await getPlayerChat(env, telegramId);
+      if (!chat) return jsonResponse({ error: "verify_failed" }, 503);
+      const done = task === "name" ? hasName(chat) : new RegExp(`loot_rushbot/play\\?startapp=${telegramId}(?!\\d)`, "i").test(chat.bio || "");
+      if (!done) return jsonResponse({ error: "not_verified" }, 400);
+    }
+  }
+  const reward = CHECKIN_REWARDS[task];
+  const now = Date.now();
+  const paid = "gold = gold + ?1, gold_earned = gold_earned + ?1, tasks_done = tasks_done + 1";
+  const back = "RETURNING gold, checkin_date, checkin_mask, story_at";
+  // news_at: the first time the news channel task was done (a condition for an active friend)
+  const row = await (task === "story"
+    ? env.DB.prepare(
+        `UPDATE users SET ${paid}, story_at = ?2
+         WHERE telegram_id = ?3 AND ${CAN_PLAY} AND (story_at IS NULL OR story_at <= ?4) ${back}`
+      ).bind(reward, now, telegramId, now - STORY_EVERY_MS + 2000)
+    : env.DB.prepare(
+        `UPDATE users SET ${paid}, checkin_mask = CASE WHEN checkin_date = ?2 THEN checkin_mask | ?3 ELSE ?3 END, checkin_date = ?2,
+                news_at = COALESCE(news_at, ?5)
+         WHERE telegram_id = ?4 AND ${CAN_PLAY} AND (checkin_date IS NOT ?2 OR checkin_mask & ?3 = 0) ${back}`
+      ).bind(reward, todayUTC(), bit, telegramId, task === "news" ? now : null)
+  ).first();
+  if (!row) return refused(env, telegramId, "already_claimed");
+  return jsonResponse({ gold: row.gold, reward, checkin: checkinView(row) });
+}
+
+// the player as Telegram knows them now (name and bio), null when Telegram does not say
+async function getPlayerChat(env, telegramId) {
+  try {
+    const res = await fetch(telegramApiUrl(env, "getChat", { chat_id: telegramId }), { signal: AbortSignal.timeout(TASK_VERIFY_TIMEOUT_MS) });
+    const data = await res.json();
+    return data.ok ? data.result : null;
+  } catch (e) {
+    console.error("getChat failed:", e?.message || e);
+    return null;
+  }
+}
+
+// /api/tasks: the Exclusive and Partner tasks this player can still do. Pinned ones first, then Exclusive from the
+// oldest and Partner from the newest
+async function handleTasksList(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  const { results } = await env.DB.prepare(
+    `SELECT id, section, title, description, icon, link, reward FROM tasks t
+     WHERE (max_claims IS NULL OR claims_count < max_claims)
+       AND NOT EXISTS (SELECT 1 FROM task_claims WHERE telegram_id = ? AND task_id = t.id)
+     ORDER BY pinned_at IS NULL, pinned_at, CASE section WHEN 'partner' THEN -id ELSE id END`
+  ).bind(auth.telegramId).all();
+  return jsonResponse({ tasks: results });
+}
+
+// /api/tasks/claim {id}
+async function handleTasksClaim(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  if (!Number.isInteger(body.id)) return jsonResponse({ error: "invalid_task" }, 400);
+  const task = await env.DB.prepare("SELECT id, link, reward FROM tasks WHERE id = ?").bind(body.id).first();
+  // deleted while the player had it on the screen
+  if (!task) return jsonResponse({ error: "task_full" }, 400);
+  const channel = taskChannelFromLink(task.link);
+  if (channel) {
+    // a channel where the bot is not an admin can't be checked, so the task is accepted
+    const membership = await getTaskChannelMembership(env, channel, telegramId);
+    if (membership.state === "not_member") return jsonResponse({ error: "not_verified" }, 400);
+    if (membership.state === "retry") return jsonResponse({ error: "verify_failed", retry_after: membership.retryAfter || null }, 503);
+  }
+  // one batch: the claim row only while the task has room, then the counter and the reward, each only when the
+  // write before it went through (changes() is the row count of the statement just before it)
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO task_claims (telegram_id, task_id)
+       SELECT ?1, id FROM tasks WHERE id = ?2 AND (max_claims IS NULL OR claims_count < max_claims)
+         AND EXISTS (SELECT 1 FROM users WHERE telegram_id = ?1 AND ${CAN_PLAY})`
+    ).bind(telegramId, task.id),
+    env.DB.prepare("UPDATE tasks SET claims_count = claims_count + 1 WHERE id = ? AND changes() = 1").bind(task.id),
+    env.DB.prepare(
+      `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, tasks_done = tasks_done + 1
+       WHERE telegram_id = ?2 AND changes() = 1 RETURNING gold`
+    ).bind(task.reward, telegramId)
+  ]);
+  const row = results[2].results[0];
+  if (!row) {
+    const claimed = await env.DB.prepare(
+      "SELECT 1 FROM task_claims WHERE telegram_id = ? AND task_id = ?"
+    ).bind(telegramId, task.id).first();
+    return refused(env, telegramId, claimed ? "already_claimed" : "task_full");
+  }
+  return jsonResponse({ gold: row.gold, reward: task.reward });
+}
+
+// Channel checks, the same as MinerX Realm's
+function telegramApiUrl(env, method, params) {
+  const url = new URL(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, String(value));
+  }
+  return url.toString();
+}
+
+// Partner/Special task channel: the public @username of a t.me link (a post link or a ?start link still names it).
+// Private invite links (+ / joinchat), folders and bots have none, so those tasks are not checked.
+const TASK_LINK_PATTERN = /^(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\/([A-Za-z][A-Za-z0-9_]{3,31})(?:[/?#].*)?$/i;
+function taskChannelFromLink(link) {
+  const match = typeof link === "string" ? link.trim().match(TASK_LINK_PATTERN) : null;
+  if (!match) return null;
+  const username = match[1];
+  if (/bot$/i.test(username) || /^(joinchat|addlist|share|proxy|socks|addstickers|addemoji|iv)$/i.test(username)) return null;
+  return "@" + username;
+}
+const TASK_VERIFY_TIMEOUT_MS = 4000;
+const TASK_VERIFY_RETRY_DELAY_MS = 500;
+async function fetchChatMemberOnce(env, chat, telegramId) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TASK_VERIFY_TIMEOUT_MS);
+  try {
+    const res = await fetch(telegramApiUrl(env, "getChatMember", { chat_id: chat, user_id: telegramId }), { signal: controller.signal });
+    let data = null;
+    try { data = await res.json(); } catch (e) {   }
+    if (data && data.ok) {
+      const member = data.result || {};
+      if (member.status === "member" || member.status === "administrator" || member.status === "creator") return { state: "member" };
+      if (member.status === "restricted") return { state: member.is_member ? "member" : "not_member" };
+      return { state: "not_member" };
+    }
+    if (data && data.error_code === 429) {
+      return { state: "rate_limited", retryAfter: Number(data.parameters && data.parameters.retry_after) || 10 };
+    }
+    if (data && (data.error_code === 400 || data.error_code === 403)) {
+      const description = String(data.description || "").toLowerCase();
+      if (description.includes("user not found") || description.includes("participant_id_invalid")) return { state: "not_member" };
+      // the bot is not an admin there (member list is inaccessible / chat not found / not a member / kicked)
+      return { state: "unverifiable" };
+    }
+    return { state: "retry" };
+  } catch (e) {
+    return { state: "retry" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+// member / not_member / unverifiable, or retry (with retryAfter seconds when Telegram set one) once a second attempt
+// inside the same request has failed too: a dropped connection, a timeout, a 5xx or a rate limit of a second or less
+async function getTaskChannelMembership(env, chat, telegramId) {
+  let result = await fetchChatMemberOnce(env, chat, telegramId);
+  const quickRateLimit = result.state === "rate_limited" && result.retryAfter <= 1;
+  if (result.state === "retry" || quickRateLimit) {
+    await new Promise((resolve) => setTimeout(resolve, quickRateLimit ? result.retryAfter * 1000 : TASK_VERIFY_RETRY_DELAY_MS));
+    result = await fetchChatMemberOnce(env, chat, telegramId);
+  }
+  if (result.state === "rate_limited") return { state: "retry", retryAfter: result.retryAfter };
+  return result;
+}
+
 // a random number from 0 to n - 1, every one with the same chance
 function randomIndex(n) {
   const buf = new Uint32Array(1);
@@ -427,6 +629,7 @@ async function authenticateRequest(request, env, preParsedBody) {
     telegramId,
     username: tgUser.username || null,
     firstName: tgUser.first_name || null,
+    lastName: tgUser.last_name || null,
     photoUrl: tgUser.photo_url || null,
     referredBy,
     trackingCode

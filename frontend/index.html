@@ -345,7 +345,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .tk-cat.on .tile svg{stroke:#fff}
 .tk-cat.on .nm{background:linear-gradient(180deg,var(--k),var(--k2));color:#fff}
 .tk-cat .badge{top:-6px;left:auto;right:-7px;border-color:#1c2430}
-.tk-cat .badge:empty{display:none}
+.badge:empty{display:none}
 @media(max-width:359px){.tk-cat .nm{padding:3px 6px;font-size:12px}}
 /* Advertise: icon in the free space right of the money bag, and a dashed card after the last Exclusive task */
 .sx-icon>.pa{position:absolute;left:calc(50% + min(50vw,220px) - 56px);top:calc(50% + 12px);width:76px;height:auto;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;z-index:3;-webkit-tap-highlight-color:transparent;transition:transform .12s}.sx-icon>.pa:active{transform:translate(-50%,-50%) scale(.92)}
@@ -388,6 +388,8 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 /* emerald Claim (same family as Collect Rewards), easing slightly darker toward the bottom */
 .tbtn.claim{background:linear-gradient(180deg,#3ddc96,#14a466);box-shadow:0 3px 0 #0c7046,inset 0 1px 0 rgba(255,255,255,.42);text-shadow:0 1px 0 rgba(0,70,40,.25)}
 .tbtn.claim:active{box-shadow:0 1px 0 #0c7046}
+.tbtn.off,.tbtn.num{background:rgba(255,255,255,.07);color:var(--hint);box-shadow:none;text-shadow:none;justify-content:center}.tbtn.off{color:#3ddc96}.tk .tbtn:disabled{pointer-events:none}.tk .tbtn:disabled:not(.off):not(.num){opacity:.6}
+#tkEx .tbtn,#tkPa .tbtn{width:70px;padding:0;justify-content:center}
 .tbtn svg{width:12px;height:12px;fill:#fff}
 .spn{position:relative;padding:14px 12px 12px;border-radius:20px;overflow:hidden;background:radial-gradient(120% 80% at 100% 0,rgba(157,123,255,.22),transparent 60%),#1f2935;border:1px solid rgba(157,123,255,.25)}
 .spn .spn-top{display:flex;align-items:center;gap:12px}
@@ -649,7 +651,6 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .vp-m.dn .vp-r7 circle{stroke:#3fd08a;filter:none;animation:none}.vp-m.dn .vp-r7 b{color:#3fd08a}
 @media (prefers-reduced-motion:reduce){.vp-r7 circle.cur{animation:none}}
 .vp-eq{display:flex;align-items:center;gap:4px;width:max-content;margin-top:5px;padding:3px 9px 3px 7px;border-radius:999px;background:rgba(63,208,138,.14);color:#3fd08a;font:normal 800 11px var(--font)}.vp-eq svg{width:12px;height:12px;stroke-width:2.8}
-/* Check-in tasks: two buttons side by side (Join/Copy + Check), "Available" tag */
 /* Check-in tasks: title on one line, reward on the left and button(s) on the right below it */
 .tk-pan[data-p="checkin"] .tk{gap:10px}
 .tk-pan[data-p="checkin"] .ti{width:42px;height:42px;border-radius:13px}.tk-pan[data-p="checkin"] .ti svg{width:23px;height:23px;stroke-width:2.3;filter:drop-shadow(0 1px 1px rgba(0,0,0,.16))}
@@ -1058,7 +1059,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
         <button class="tk-cat" data-p="exclusive" style="--k:#a98bff;--k2:#7049e6" type="button"><span class="tile"><svg viewBox="0 0 24 24"><path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/></svg><span class="badge"></span></span><span class="nm">Exclusive</span></button>
         <button class="tk-cat" data-p="partner" style="--k:#ffa24a;--k2:#ea6f12" type="button"><span class="tile"><svg viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg><span class="badge"></span></span><span class="nm">Partner</span></button>
       </div>
-      <!-- task panels: each .tk with data-r (reward in Gold) counts toward "done" and "Still to earn" -->
+      <!-- task panels: each .tk with data-r (reward in Gold; 0 until the server's answer) counts toward "done" and "Still to earn" -->
       <div id="tkPans">
         <div class="tk-pan" data-p="daily">
           <div class="tk-h" style="--k:#35cde3"><i></i><b>Daily</b><span class="dn">0/0 done</span></div>
@@ -1081,40 +1082,37 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
         </div>
         <div class="tk-pan" data-p="checkin" hidden>
           <div class="tk-h" style="--k:#a3e635"><i></i><b>Check-in</b><span class="dn">0/0 done</span></div>
-          <div class="tk" data-r="5" style="--t1:#5cb2f9;--t2:#2a7de1"><span class="ti"><svg viewBox="0 0 24 24"><path d="M21.2 3.6 2.6 10.8c-.9.4-.9 1.6.1 1.9l4.6 1.5 1.8 5.6c.3.8 1.3 1 1.9.4l2.6-2.5 4.9 3.6c.7.5 1.7.1 1.9-.7l3.2-15.6c.2-1-.7-1.7-1.6-1.4z" fill="#fff" stroke="none"/><path d="m8.2 14.1 9.6-6.6-7.3 7.6-.6 3.6" stroke="#2a7de1" stroke-width="1.6" fill="none"/></svg></span>
-            <div class="bd"><b>Join Our News Channel</b><span class="rw"><span class="goldCoin"></span>+5</span></div>
-            <button class="tbtn ck-go" type="button" data-tg="news">Go</button></div>
-          <div class="tk" data-r="5" style="--t1:#b392ff;--t2:#7a4ff0"><span class="ti"><svg viewBox="0 0 24 24"><path d="m7.5 10.9 9-5M7.5 13.1l9 5" stroke-width="2.6"/><circle cx="18" cy="5.3" r="3.3" fill="#fff" stroke="none"/><circle cx="6" cy="12" r="3.3" fill="#fff" stroke="none"/><circle cx="18" cy="18.7" r="3.3" fill="#fff" stroke="none"/></svg></span>
-            <div class="bd"><b>Share with Friends</b><span class="rw"><span class="goldCoin"></span>+5</span></div>
-            <button class="tbtn ck-go" type="button" data-share>Go</button></div>
-          <div class="tk" data-r="5" style="--t1:#a3e635;--t2:#5d9a0c"><span class="ti"><svg viewBox="0 0 24 24"><path d="M12 22s-7.5-6.5-7.5-12.2a7.5 7.5 0 0 1 15 0C19.5 15.5 12 22 12 22z" fill="#fff" stroke="none"/><path d="m8.9 9.8 2.2 2.2 4-4.1" stroke="#5d9a0c" stroke-width="2.6"/></svg></span>
-            <div class="bd"><b>Check Our Partner Channel</b><span class="rw"><span class="goldCoin"></span>+5</span></div>
-            <button class="tbtn ck-go" type="button" data-tg="partner">Go</button></div>
-          <div class="tk" data-r="5" style="--t1:#3ee0d0;--t2:#119c9a"><span class="ti"><svg viewBox="0 0 24 24"><path d="M20.6 3.4c-4.6-.3-8.4 1.6-11.2 5.4l-3.1.4c-.5.1-.9.4-1.1.8L3.6 13l4 .5 3 3 .5 4 2.9-1.6c.4-.2.7-.6.8-1.1l.4-3.1c3.8-2.8 5.7-6.6 5.4-11.2z" fill="#fff" stroke="none"/><circle cx="15" cy="9" r="2" fill="#119c9a" stroke="none"/><path d="M6.6 16.6c-1.4.3-2.4 1.5-2.6 3.4 1.9-.2 3.1-1.2 3.4-2.6" stroke="#fff" stroke-width="2"/></svg></span>
-            <div class="bd"><b>Join NextCryptoEarn Channel</b><span class="rw"><span class="goldCoin"></span>+5</span></div>
-            <button class="tbtn ck-go" type="button" data-tg="next">Go</button></div>
-          <div class="tk" data-r="20" style="--t1:#ff7ab8;--t2:#e0457f"><span class="ti"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.8"/><path d="M15.8 8.5v4.6a2.6 2.6 0 0 0 5.2 0V12a9 9 0 1 0-3.6 7.2"/></svg></span>
-            <div class="bd"><b>Add @Loot_RushBot To Name</b><span class="rw"><span class="goldCoin"></span>+20</span></div>
-            <button class="tbtn join ck-go ck-step" type="button" data-ck="name">Copy</button></div>
-          <div class="tk" data-r="20" style="--t1:#3fd08a;--t2:#138a52"><span class="ti"><svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.1 1.1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.1-1.1"/></svg></span>
-            <div class="bd"><b>Put Your Invite Link In Bio</b><span class="rw"><span class="goldCoin"></span>+20</span></div>
-            <button class="tbtn join ck-go ck-step" type="button" data-ck="bio">Copy</button></div>
-          <div class="tk" data-r="30" style="--t1:#ffb057;--t2:#ea6f12"><span class="ti"><svg viewBox="0 0 24 24"><path d="M12 2.6a9.4 9.4 0 0 1 9.4 9.4" stroke="#fff" stroke-width="2.4"/><path d="M21.1 14.6a9.4 9.4 0 0 1-3.6 5.1M14.6 21.1a9.4 9.4 0 0 1-5.2 0M6.5 19.7a9.4 9.4 0 0 1-3.6-5.1M2.6 12a9.4 9.4 0 0 1 4-7.7" stroke="#fff" stroke-width="2.4"/><path d="M12 8v8M8 12h8" stroke="#fff" stroke-width="2.8"/></svg></span>
-            <div class="bd"><b>Post A Story About Us</b><span class="rwl"><span class="rw"><span class="goldCoin"></span>+30</span><span class="tk-ev"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>EVERY 72h</span></span></div>
-            <button class="tbtn ck-go" type="button" data-story>Go</button></div>
+          <div class="tk" data-r="0" data-ck="news" style="--t1:#5cb2f9;--t2:#2a7de1"><span class="ti"><svg viewBox="0 0 24 24"><path d="M21.2 3.6 2.6 10.8c-.9.4-.9 1.6.1 1.9l4.6 1.5 1.8 5.6c.3.8 1.3 1 1.9.4l2.6-2.5 4.9 3.6c.7.5 1.7.1 1.9-.7l3.2-15.6c.2-1-.7-1.7-1.6-1.4z" fill="#fff" stroke="none"/><path d="m8.2 14.1 9.6-6.6-7.3 7.6-.6 3.6" stroke="#2a7de1" stroke-width="1.6" fill="none"/></svg></span>
+            <div class="bd"><b>Join Our News Channel</b><span class="rw"><span class="goldCoin"></span></span></div>
+            <button class="tbtn ck-go" type="button" disabled>Go</button></div>
+          <div class="tk" data-r="0" data-ck="share" style="--t1:#b392ff;--t2:#7a4ff0"><span class="ti"><svg viewBox="0 0 24 24"><path d="m7.5 10.9 9-5M7.5 13.1l9 5" stroke-width="2.6"/><circle cx="18" cy="5.3" r="3.3" fill="#fff" stroke="none"/><circle cx="6" cy="12" r="3.3" fill="#fff" stroke="none"/><circle cx="18" cy="18.7" r="3.3" fill="#fff" stroke="none"/></svg></span>
+            <div class="bd"><b>Share with Friends</b><span class="rw"><span class="goldCoin"></span></span></div>
+            <button class="tbtn ck-go" type="button" disabled>Go</button></div>
+          <div class="tk" data-r="0" data-ck="partner" style="--t1:#a3e635;--t2:#5d9a0c"><span class="ti"><svg viewBox="0 0 24 24"><path d="M12 22s-7.5-6.5-7.5-12.2a7.5 7.5 0 0 1 15 0C19.5 15.5 12 22 12 22z" fill="#fff" stroke="none"/><path d="m8.9 9.8 2.2 2.2 4-4.1" stroke="#5d9a0c" stroke-width="2.6"/></svg></span>
+            <div class="bd"><b>Check Our Partner Channel</b><span class="rw"><span class="goldCoin"></span></span></div>
+            <button class="tbtn ck-go" type="button" disabled>Go</button></div>
+          <div class="tk" data-r="0" data-ck="next" style="--t1:#3ee0d0;--t2:#119c9a"><span class="ti"><svg viewBox="0 0 24 24"><path d="M20.6 3.4c-4.6-.3-8.4 1.6-11.2 5.4l-3.1.4c-.5.1-.9.4-1.1.8L3.6 13l4 .5 3 3 .5 4 2.9-1.6c.4-.2.7-.6.8-1.1l.4-3.1c3.8-2.8 5.7-6.6 5.4-11.2z" fill="#fff" stroke="none"/><circle cx="15" cy="9" r="2" fill="#119c9a" stroke="none"/><path d="M6.6 16.6c-1.4.3-2.4 1.5-2.6 3.4 1.9-.2 3.1-1.2 3.4-2.6" stroke="#fff" stroke-width="2"/></svg></span>
+            <div class="bd"><b>Join NextCryptoEarn Channel</b><span class="rw"><span class="goldCoin"></span></span></div>
+            <button class="tbtn ck-go" type="button" disabled>Go</button></div>
+          <div class="tk" data-r="0" data-ck="name" style="--t1:#ff7ab8;--t2:#e0457f"><span class="ti"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.8"/><path d="M15.8 8.5v4.6a2.6 2.6 0 0 0 5.2 0V12a9 9 0 1 0-3.6 7.2"/></svg></span>
+            <div class="bd"><b>Add @Loot_RushBot To Name</b><span class="rw"><span class="goldCoin"></span></span></div>
+            <button class="tbtn join ck-go" type="button" disabled>Copy</button></div>
+          <div class="tk" data-r="0" data-ck="bio" style="--t1:#3fd08a;--t2:#138a52"><span class="ti"><svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.1 1.1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.1-1.1"/></svg></span>
+            <div class="bd"><b>Put Your Invite Link In Bio</b><span class="rw"><span class="goldCoin"></span></span></div>
+            <button class="tbtn join ck-go" type="button" disabled>Copy</button></div>
+          <div class="tk" data-r="0" data-ck="story" style="--t1:#ffb057;--t2:#ea6f12"><span class="ti"><svg viewBox="0 0 24 24"><path d="M12 2.6a9.4 9.4 0 0 1 9.4 9.4" stroke="#fff" stroke-width="2.4"/><path d="M21.1 14.6a9.4 9.4 0 0 1-3.6 5.1M14.6 21.1a9.4 9.4 0 0 1-5.2 0M6.5 19.7a9.4 9.4 0 0 1-3.6-5.1M2.6 12a9.4 9.4 0 0 1 4-7.7" stroke="#fff" stroke-width="2.4"/><path d="M12 8v8M8 12h8" stroke="#fff" stroke-width="2.8"/></svg></span>
+            <div class="bd"><b>Post A Story About Us</b><span class="rwl"><span class="rw"><span class="goldCoin"></span></span><span class="tk-ev"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>EVERY 72h</span></span></div>
+            <button class="tbtn ck-go" type="button" disabled>Go</button></div>
         </div>
         <div class="tk-pan" data-p="exclusive" hidden>
           <div class="tk-h" style="--k:#a98bff"><i></i><b>Exclusive</b><span class="dn">0/0 done</span></div>
-          <div class="tk" data-r="20" style="--t1:#a98bff;--t2:#7049e6"><span class="ti"><svg viewBox="0 0 24 24"><path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/></svg></span>
-            <div class="bd"><b>Exclusive task name here</b><p>Short task description goes here</p><span class="rw"><span class="goldCoin"></span>+20</span></div>
-            <button class="tbtn" type="button">Start</button></div>
+          <div id="tkEx"></div>
           <div class="ya"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mgArt"/></svg><div><b>Your task could be here</b><p>Show it to all Loot Rush players</p></div><button class="tbtn join" type="button" data-promo>Add</button></div>
         </div>
         <div class="tk-pan" data-p="partner" hidden>
           <div class="tk-h" style="--k:#ffa24a"><i></i><b>Partner</b><span class="dn">0/0 done</span></div>
-          <div class="tk" data-r="10" style="--t1:#ffa24a;--t2:#ea6f12"><span class="ti"><svg viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg></span>
-            <div class="bd"><b>Partner task name here</b><p>Complete tasks and withdraw your rewards</p><span class="rw"><span class="goldCoin"></span>+10</span></div>
-            <button class="tbtn" type="button">Start</button></div>
+          <div id="tkPa"></div>
+          <div class="em" id="tkPaNo" style="--c:#ffa24a"><div class="em-i"><svg class="em-s" aria-hidden="true" viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg></div><b>No partner tasks yet</b></div>
         </div>
       </div>
     </section>
@@ -1168,7 +1166,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
     <svg class="bg" id="navbg" aria-hidden="true"><path id="nb"/><path class="hl" id="nbh"/></svg>
     <div class="tabs" id="tabs">
       <div class="blob" id="blob"></div>
-      <button class="tab" data-k="tasks" style="--c:#9d7bff" type="button"><span class="ic"><svg class="i" width="24" height="24" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></span><span class="lb">Tasks</span><span class="badge">1</span></button>
+      <button class="tab" data-k="tasks" style="--c:#9d7bff" type="button"><span class="ic"><svg class="i" width="24" height="24" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></span><span class="lb">Tasks</span><span class="badge"></span></button>
       <button class="tab" data-k="friends" style="--c:#5ec4f3" type="button"><span class="ic"><svg class="i" width="24" height="24" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="lb">Friends</span></button>
       <div class="mid on" id="midlb">Earn</div>
       <button class="tab" data-k="vip" style="--c:#f5b400" type="button"><span class="ic"><svg class="i" width="24" height="24" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg></span><span class="lb">VIP</span></button>
@@ -1384,16 +1382,16 @@ const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me
 const shareInvite=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.'));
 /* Post A Story: Telegram's story editor with our picture and the user's invite link in the caption (200 characters at most without Premium);
    a link button on the picture is allowed for Premium users only. Telegram does not say whether the story was posted */
-const shareStory=()=>{if(!(tg&&tg.shareToStory&&tg.isVersionAtLeast&&tg.isVersionAtLeast('7.8'))){const m='To post a story, open Loot Rush in the latest Telegram app on your phone.';try{tg.showAlert(m)}catch(_){alert(m)}return}
+const shareStory=()=>{if(!(tg&&tg.shareToStory&&tg.isVersionAtLeast&&tg.isVersionAtLeast('7.8'))){const m='To post a story, open Loot Rush in the latest Telegram app on your phone.';try{tg.showAlert(m)}catch(_){alert(m)}return false}
   const url=inviteLink(),o={text:'🎁 Join me on Loot Rush! Play free mini games and earn Gold and USDT 👇\n'+url};if(tg.initDataUnsafe?.user?.is_premium)o.widget_link={url,name:'Play Loot Rush'};
-  tg.shareToStory(new URL('img/story.jpg',location.href).href,o)};
+  tg.shareToStory(new URL('img/story.jpg',location.href).href,o);return true};
 /* copies a text, true once it is really copied; the second way is for phones that refuse the first */
 const copyText=async t=>{try{await navigator.clipboard.writeText(t);return true}catch(_){}
   const a=document.createElement('textarea');a.value=t;a.readOnly=true;a.style.cssText='position:fixed;left:0;top:0;opacity:0;font-size:16px';document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);
   let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok};
 const buzzOk=()=>{try{if(tg?.isVersionAtLeast?.('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}};
 window.openSupport=()=>tgLink(LINKS.support);
-document.addEventListener('click',e=>{const b=e.target.closest('[data-tg],[data-share],[data-story]');if(!b||b.disabled)return;b.dataset.tg?tgLink(LINKS[b.dataset.tg]):'story' in b.dataset?shareStory():shareInvite()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tg],[data-share]');if(!b||b.disabled)return;b.dataset.tg?tgLink(LINKS[b.dataset.tg]):shareInvite()});
 /* ---------- Gold coin (Canvas 2D), the coin of the bot's logo: thick polished rim, sunken amber face, raised crown with
    three balls ----------
    Coin.draw(g, cx, cy, R) paints it into any canvas (fine lines are left out when it is small); every .goldCoin in the
@@ -1490,9 +1488,10 @@ function render(){
   if(run){$('#collectIn').textContent=fmtT(Math.ceil((mine.ms-gone)/1000));act.style.setProperty('--fill',(gone/mine.ms*100).toFixed(2)+'%')}
   act.disabled=mineBusy||m==='done'||run||m==='load'}
 const setMining=d=>{mine={...mine,...d};if(d.gold)$('#goldRate b').textContent='+'+d.gold;render()};
-setInterval(()=>{render();renderStreak();renderGames();renderLock()},1000);
+setInterval(()=>{render();renderStreak();renderGames();renderLock();tickTasks()},1000);
 /* a request of a button: when the server refuses, it sends what is really stored and the page shows that */
-const ask=async(path,data)=>{try{return await srv(path,data)}catch(e){const d=e.data||{};if(d.gold!=null)setBalance(d);if(d.mining)setMining(d.mining);if(d.streak)setStreak(d.streak);if(d.games)setGames(d.games);if(d.lock)setLock(d.lock);return null}};
+const stored=d=>{if(d.gold!=null)setBalance(d);if(d.mining)setMining(d.mining);if(d.streak)setStreak(d.streak);if(d.games)setGames(d.games);if(d.lock)setLock(d.lock);if(d.checkin)setCheckin(d.checkin)};
+const ask=async(path,data)=>{try{return await srv(path,data)}catch(e){stored(e.data||{});return null}};
 act.addEventListener('click',async()=>{
   if(mineBusy||mode!=='start'&&mode!=='collect')return;const collect=mode==='collect';mineBusy=true;render();
   const d=await ask(collect?'mine/claim':'mine/start');mineBusy=false;if(!d)return render();
@@ -1588,7 +1587,7 @@ function wakeIcons(k){setTimeout(()=>{if(cur!==k||document.hidden)return;
   document.querySelectorAll(k==='earn'?'#lbOpen canvas':`.view[data-v="${k}"] .sx-icon>canvas`).forEach(async c=>{if(!c._lottie)return;
     try{const p=await c._lottie;if(await p.isFrozen)await p.unfreeze();if(!(await p.isPlaying))await p.play()}catch(_){}})},380)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeIcons(cur)});
-function go(k){if(k===cur)return;const prev=cur;cur=k;$('#scroll').dataset.v=k;blob.getAnimations().forEach(a=>a.cancel());
+function go(k){if(k===cur)return;const prev=cur;cur=k;if(k==='tasks'){taskRows.forEach(r=>r.draw());loadTasks()}$('#scroll').dataset.v=k;blob.getAnimations().forEach(a=>a.cancel());
   tabs.forEach(t=>t.classList.toggle('on',t.dataset.k===k));earn.classList.toggle('on',k==='earn');$('#midlb').classList.toggle('on',k==='earn');
   const a=geo(prev),b=geo(k),col=k==='earn'?'#dfe6ef':colOf(k);
   /* the chrome line drops its gradient as it grows back; the colour slides to the new tab's */
@@ -1631,6 +1630,7 @@ function tkRefresh(){let left=0;
     pn.querySelector('.dn').textContent=done.length+'/'+all.length+' done';
     all.forEach(t=>{if(!t.classList.contains('done'))left+=+t.dataset.r});
     const b=document.querySelector(`.tk-cat[data-p="${pn.dataset.p}"] .badge`);b.textContent=all.length-done.length||''});
+  $('.tab[data-k="tasks"] .badge').textContent=checkin&&document.querySelectorAll('.tk[data-ck]:not(.done)').length||''; /* Check-in tasks still to do */
   $('#steVal').textContent=left.toLocaleString('en-US')}
 function tkShow(p){tkCats.forEach(c=>c.classList.toggle('on',c.dataset.p===p));tkPans.forEach(pn=>pn.hidden=pn.dataset.p!==p)}
 tkCats.forEach(c=>{c.addEventListener('click',()=>tkShow(c.dataset.p));
@@ -1642,10 +1642,58 @@ document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',
 /* Friends: copy the invite link; the tick shows only once it is really copied */
 $('#frCopy').addEventListener('click',async e=>{const b=e.currentTarget,s=b.querySelector('svg');b._i=b._i||s.innerHTML;if(!await copyText(inviteLink()))return;
   buzzOk();b.classList.add('ok');s.innerHTML='<path d="m5 12.5 4.5 4.5L19 7.5"/>';clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');s.innerHTML=b._i},1500)});
-/* Check-in: name / bio tasks use one button that steps Copy → Check → Claim; Copy really copies the bot's name or the invite link (UI only: Check and Claim are backend work) */
-document.querySelectorAll('.ck-step').forEach(b=>b.addEventListener('click',async()=>{
-  if(b.textContent==='Copy'){if(!await copyText(b.dataset.ck==='name'?'@Loot_RushBot':inviteLink()))return;buzzOk();b.textContent='Check';b.classList.remove('join')}
-  else if(b.textContent==='Check'){b.textContent='Claim';b.classList.add('claim')}}));
+/* ---------- Check-in, Exclusive and Partner: one button that steps Go / Copy / Start → 3, 2, 1 → Check (the server checks and pays) → Done.
+   Share and the story cannot be checked: 5 s, then Claim. The seconds count only while the app is on the screen, so they wait for the
+   player to come back. The step is kept on the phone (lr_step_…), since Telegram may reload the app meanwhile; Check-in starts over every UTC day.
+   A task whose channel was not joined goes back to Start, from the second time on after 60 s; when Telegram does not answer, Check waits 10 s ---------- */
+const taskRows=[];
+function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;let s={},wait=0,busy=false;
+  try{s=JSON.parse(localStorage.getItem(K))||{}}catch(_){}
+  const save=v=>{s=v;try{Object.keys(v).length?localStorage.setItem(K,JSON.stringify(v)):localStorage.removeItem(K)}catch(_){}},day=()=>dayUTC(serverNow());
+  const view=()=>{const done=o.done(),left=Math.ceil(((s.until||0)-Date.now())/1000),on=s.day&&(!o.daily||s.day===day());
+    return done?['off',done]:left>0?['num',left]:!on?[o.first==='Copy'?'join':'',o.first]:wait>0?['num',wait]:o.free?['claim','Claim']:['','Check']};
+  const draw=()=>{const [k,t]=view(),off=k==='off';if(b.textContent!==String(t))b.textContent=t;for(const c of ['off','num','join','claim'])b.classList.toggle(c,c===k);
+    b.disabled=busy||off||k==='num'||!o.ready();if(card.classList.contains('done')!==off){card.classList.toggle('done',off);tkRefresh()}};
+  b.addEventListener('click',async()=>{const t=view()[1];if(busy||!o.ready())return;
+    if(t===o.first){if(await o.act()===false)return;if(t==='Copy')buzzOk();wait=o.free?5:3;save({...s,day:day()});return draw()}
+    if(t!=='Check'&&t!=='Claim')return;busy=true;draw();
+    try{const d=await srv(o.path,o.data);save({});o.paid(d);setBalance(d);Toast.show('+'+d.reward)}
+    catch(e){const d=e.data||{},m=e.message;stored(d);
+      if(m==='already_claimed'){save({});o.paid(d)}
+      else if(m==='task_full'){save({});o.gone();Toast.say('This task is no longer available')}
+      else if(m==='not_verified'){const n=(s.rejects||0)+1;save(o.daily?{}:{rejects:n,until:n>1?Date.now()+6e4:0});Toast.say(o.why)}
+      else if(m==='verify_failed'){save({...s,until:Date.now()+(d.retry_after||10)*1e3});Toast.say('Telegram is busy. Please try again')}
+      else if(m!=='blocked')Toast.say(m==='network'?'No connection. Please try again':'Something went wrong')}
+    busy=false;draw()});
+  const row={draw,tick(){if(wait>0&&!document.hidden)wait--;draw()}};taskRows.push(row);draw();return row}
+const tickTasks=()=>{if(cur==='tasks')taskRows.forEach(r=>r.tick())};
+const goldTag=(card,n)=>{card.dataset.r=n;card.querySelector('.rw').innerHTML='<span class="goldCoin"></span>+'+n};
+
+/* Check-in: checkin = {date, done: [ids], story_at} as stored + rewards of every task, story_ms (time between two stories) */
+let checkin=null;const CK_JOIN='Join the channel first, then try again';
+const CK={news:{act:()=>tgLink(LINKS.news),why:CK_JOIN},share:{act:shareInvite,free:true},partner:{act:()=>tgLink(LINKS.partner),why:CK_JOIN},next:{act:()=>tgLink(LINKS.next),why:CK_JOIN},
+  name:{first:'Copy',act:()=>copyText('@Loot_RushBot'),why:'Add @Loot_RushBot to your Telegram name first'},bio:{first:'Copy',act:()=>copyText(inviteLink()),why:'Put your invite link in your Telegram bio first'},story:{act:shareStory,free:true}};
+const ckDone=id=>{if(!checkin)return '';if(id!=='story')return checkin.date===dayUTC(serverNow())&&checkin.done.includes(id)?'Done':'';
+  const m=checkin.story_at?Math.ceil((checkin.story_at+checkin.story_ms-serverNow())/6e4):0;return m<=0?'':m>60?'In '+Math.ceil(m/60)+'h':'In '+m+'m'};
+const ckCards=[...document.querySelectorAll('.tk[data-ck]')],ckRows=ckCards.map(c=>{const id=c.dataset.ck;
+  return taskRow('ck_'+id,c,{first:'Go',daily:true,path:'checkin/claim',data:{task:id},ready:()=>!!checkin,done:()=>ckDone(id),paid:d=>{if(d.checkin)setCheckin(d.checkin)},...CK[id]})});
+const setCheckin=d=>{checkin={...checkin,...d};if(d.rewards)ckCards.forEach(c=>goldTag(c,d.rewards[c.dataset.ck]));ckRows.forEach(r=>r.draw());tkRefresh();if(cur==='tasks')loadTasks()};
+
+/* Exclusive and Partner: the tasks this player can still do, asked for when Tasks opens (again after 10 min). One that was done stays
+   with its tick until then */
+const TK_ICON={exclusive:['#a98bff','#7049e6',`<svg viewBox="0 0 24 24"><path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/></svg>`],partner:['#ffa24a','#ea6f12',`<svg viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg>`]};
+let tasksAt=0;
+const openTask=u=>{if(/^https:\/\/(www\.)?(t|telegram)\.me\//i.test(u))return tgLink(u);if(!/^https:\/\//i.test(u))return false;try{tg.openLink(u)}catch(_){window.open(u,'_blank')}};
+async function loadTasks(){if(!checkin||Date.now()-tasksAt<6e5)return;tasksAt=Date.now();let d;try{d=await srv('tasks')}catch(_){tasksAt=0;return}
+  taskRows.length=ckRows.length;const box={exclusive:$('#tkEx'),partner:$('#tkPa')};for(const k in box)box[k].replaceChildren();
+  for(const t of d.tasks){const [c1,c2,svg]=TK_ICON[t.section],c=document.createElement('div');let done='';c.className='tk';c.style.cssText=`--t1:${c1};--t2:${c2}`;
+    c.innerHTML=`<span class="ti">${svg}</span><div class="bd"><b></b><p></p><span class="rw"></span></div><button class="tbtn" type="button">Start</button>`;
+    c.querySelector('b').textContent=t.title;const p=c.querySelector('p');t.description?p.textContent=t.description:p.remove();goldTag(c,t.reward);
+    if(t.icon){const im=new Image(),ti=c.querySelector('.ti');im.alt='';im.draggable=false;im.src=t.icon;ti.classList.add('im');ti.replaceChildren(im)}
+    box[t.section].appendChild(c);
+    const row=taskRow(t.id,c,{first:'Start',act:()=>openTask(t.link),why:CK_JOIN,path:'tasks/claim',data:{id:t.id},ready:()=>true,done:()=>done,paid:()=>{done='Done'},
+      gone:()=>{c.remove();taskRows.splice(taskRows.indexOf(row),1);none();tkRefresh()}})}
+  const none=()=>$('#tkPaNo').classList.toggle('on',!box.partner.children.length);none();tkRefresh()}
 /* ---------- Wallet sheets: Deposit / Withdraw, two steps each (UI only — address, memo, balance checks and payouts are backend work) ---------- */
 {const rm=matchMedia('(prefers-reduced-motion: reduce)');
  const step=(w,n)=>{const anim=w.classList.contains('on')&&w.dataset.step!=n&&!rm.matches;w.dataset.step=n;w.querySelector('.ws-p1').hidden=n!==1;w.querySelector('.ws-p2').hidden=n!==2;
@@ -1839,7 +1887,7 @@ const loadUser=async(n=0)=>{let d;
   try{d=await srv('user',{device_id:getDeviceId()})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else retryUser=true;return}
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
   if(d.linked)return blockedScreen('link',{account:d.linked.account});
-  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);
+  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);
   if(d.user.gift){window.LR_GIFT={gold:d.user.gift,collect:()=>{const take=n=>srv('gift').then(setBalance,e=>{if(e.message==='not_available')loadUser();else if(n)setTimeout(()=>take(n-1),3000)});take(2);askMessages()}};
     const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}
   else if($('#ld')&&!$('.ld.out'))addEventListener('loading-done',askMessages,{once:true});else askMessages()};
@@ -2573,7 +2621,7 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  $('#dlGo').addEventListener('click',async()=>{haptic('medium');if(!lock||lockBusy||lock.date===dayUTC(serverNow()))return;
     const code=[0,1,2].map(i=>wrap(Math.round(tgt[i]??val[i]))).join('');if(code==='000'){Toast.say('Roll the dials first');return} /* 000 is never the code */
     lockBusy=true;renderLock();let d=null;
-    try{d=await srv('lock/open',{code})}catch(e){const s=e.data||{};if(s.gold!=null)setBalance(s);if(s.lock)setLock(s.lock);
+    try{d=await srv('lock/open',{code})}catch(e){if(e.data?.gold!=null)stored(e.data);
       else if(e.message!=='blocked')Toast.say({not_ready:'Today\'s code is not ready yet',network:'No connection. Please try again'}[e.message]||'Something went wrong')}
     lockBusy=false;if(d)setLock(d.lock);renderLock();if(!d)return;const pad=$('#dlPad');
     if(!d.reward){try{tg.HapticFeedback.notificationOccurred('error')}catch(_){}pad.animate([0,-6,6,-4,4,0].map(x=>({transform:`translateX(${x}px)`})),{duration:380});return}
