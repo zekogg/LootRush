@@ -1545,7 +1545,7 @@ async function prepareWithdrawAutoSend(env, storage, row) {
 }
 // The transactions of an address after lt, newest first. toncenter's ordinary nodes no longer have the old ones, and fail the whole
 // request when they reach one (to_lt keeps them from going further back than needed): the nodes with the full history answer then
-const TRANSACTIONS_LIMIT = 30;
+const TRANSACTIONS_LIMIT = 10;
 async function transactionsAfter(env, address, lt) {
   const path = "/getTransactions?address=" + encodeURIComponent(address) + `&limit=${TRANSACTIONS_LIMIT}&to_lt=${lt}&archival=`;
   let txs;
