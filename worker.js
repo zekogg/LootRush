@@ -122,6 +122,8 @@ async function handleGetUser(request, env, url, ctx) {
             u.games_date, u.games_mask, u.lock_date, u.lock_solved,
             u.checkin_date, u.checkin_mask, u.story_at, u.gold_from_friends,
             u.ads_today, u.ads_today_date, u.last_withdraw_request_at,
+            u.created_at, u.gold_earned, u.ads_watched, u.games_played, u.best_streak,
+            (SELECT COALESCE(SUM(net_usdt), 0) FROM withdrawals WHERE telegram_id = u.telegram_id AND status = 'approved') AS withdrawn,
             u.linked_to, u.banned_at, d.telegram_id AS device_owner
      FROM users u LEFT JOIN devices d ON d.device_id = ?2
      WHERE u.telegram_id = ?1`
@@ -197,6 +199,11 @@ async function handleGetUser(request, env, url, ctx) {
         join: FRIEND_JOIN_GOLD, active: FRIEND_ACTIVE_GOLD, percent: FRIEND_TASKS_PERCENT, ads: FRIEND_ACTIVE_ADS, min: FRIENDS_MIN_CLAIM,
         // the app asks for the totals only when the ones it keeps are older than 10 minutes
         totals: body.friends === true ? await friendsTotals(env, telegramId, user.gold_from_friends) : null
+      },
+      // all time; the friends' tiles of the Profile come from the totals above
+      profile: {
+        joined_at: user.created_at, gold: user.gold_earned, withdrawn: user.withdrawn, ads: user.ads_watched, games: user.games_played,
+        best_streak: user.best_streak
       }
     }
   });
@@ -569,13 +576,15 @@ async function handleTasksClaim(request, env) {
   return jsonResponse({ gold: row.gold, reward: task.reward });
 }
 
-// what the friends brought: reads one row for each friend. collected = the inviter's gold_from_friends
+// what the friends brought: reads one row for each friend. collected = the inviter's gold_from_friends; share = the part of
+// earned that is the share of their tasks (without the Gold for joining and being active), for the Profile
 async function friendsTotals(env, telegramId, collected) {
   const row = await env.DB.prepare(
-    `SELECT COUNT(*) AS count, COALESCE(SUM(${FRIEND_ACTIVE}), 0) AS active, COALESCE(SUM(${FRIEND_GOLD}), 0) AS earned
+    `SELECT COUNT(*) AS count, COALESCE(SUM(${FRIEND_ACTIVE}), 0) AS active, COALESCE(SUM(${FRIEND_GOLD}), 0) AS earned,
+            COALESCE(SUM(gold_from_tasks * ${FRIEND_TASKS_PERCENT} / 100), 0) AS share
      FROM users WHERE ${FRIENDS_OF}`
   ).bind(telegramId).first();
-  return { count: row.count, active: row.active, earned: row.earned, ready: Math.max(0, row.earned - collected) };
+  return { count: row.count, active: row.active, earned: row.earned, ready: Math.max(0, row.earned - collected), share: row.share };
 }
 
 // /api/friends {before, totals}: My Friends, the newest first, 30 at a time. before = joined_at of the last friend the app
