@@ -15,8 +15,20 @@ binding = "DB"
 database_name = "lootrush_users"
 database_id = "068d1c08-2973-4769-a795-dd2f7761085e"
 
+# زر Accept في رسالة السحب: طابور يرسل السحوبات واحداً تلو الآخر من محفظة البوت
+[[durable_objects.bindings]]
+name = "WITHDRAW_SENDER"
+class_name = "WithdrawSender"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WithdrawSender"]
+
 # يشغّل scheduled() في worker.js كل يوم 00:00 UTC: يختار رمز Daily Lock ويرسله للأدمن فقط
 [triggers]
 crons = ["0 0 * * *"]
 
 # BOT_TOKEN و TELEGRAM_WEBHOOK_SECRET يُضبطان كـ Secrets في لوحة Cloudflare (لا تضعهما هنا)
+
+# WITHDRAW_WALLET_MNEMONIC (كلمات محفظة البوت) و WITHDRAW_WALLET_ADDRESS (عنوانها) و TONCENTER_API_KEY (اختياري) تُضبط أيضاً كـ Secrets
+# لزر Accept في رسائل السحب؛ بدون كلمات المحفظة وعنوانها لا يُرسل شيء ويبقى السحب يدوياً
