@@ -38,8 +38,14 @@ CREATE TABLE users (
   checkin_mask INTEGER NOT NULL DEFAULT 0,            -- Check-in tasks done that day, one bit per task (CHECKIN_DAILY in worker.js)
   story_at INTEGER,                                   -- the last "Post A Story" paid
   joined_news_channel_at INTEGER,                     -- the first "Join Our News Channel" done (a condition for an active friend)
-  tasks_done INTEGER NOT NULL DEFAULT 0               -- Profile: Tasks done (all time)
+  tasks_done INTEGER NOT NULL DEFAULT 0,              -- Profile: Tasks done (all time)
+  -- Stage 6: Friends
+  ads_watched INTEGER NOT NULL DEFAULT 0,             -- ads watched, all time (a friend is active from 10 on)
+  gold_from_tasks INTEGER NOT NULL DEFAULT 0,         -- Gold from Check-in, Exclusive and Partner, all time: the inviter gets 10% of it
+  gold_from_friends INTEGER NOT NULL DEFAULT 0        -- Gold this player has collected from their friends, all time
 );
+-- Stage 6: the friends of a player
+CREATE INDEX users_referred_by ON users (referred_by) WHERE referred_by IS NOT NULL;
 
 -- Each phone (random id kept by the app) and the first account opened on it
 CREATE TABLE devices (
