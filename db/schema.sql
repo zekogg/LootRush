@@ -42,10 +42,16 @@ CREATE TABLE users (
   -- Stage 6: Friends
   ads_watched INTEGER NOT NULL DEFAULT 0,             -- ads watched, all time (a friend is active from 10 on)
   gold_from_tasks INTEGER NOT NULL DEFAULT 0,         -- Gold from Check-in, Exclusive and Partner, all time: the inviter gets 10% of it
-  gold_from_friends INTEGER NOT NULL DEFAULT 0        -- Gold this player has collected from their friends, all time
+  gold_from_friends INTEGER NOT NULL DEFAULT 0,       -- Gold this player has collected from their friends, all time
+  -- Stage 7: Withdraw
+  ads_today INTEGER NOT NULL DEFAULT 0,               -- ads watched on the day below (a condition for a withdrawal)
+  ads_today_date TEXT,                                -- UTC day of ads_today
+  last_withdraw_request_at INTEGER                    -- one request every 24 hours, counted from here
 );
 -- Stage 6: the friends of a player, by the day they joined
 CREATE INDEX users_referred_by ON users (referred_by, created_at) WHERE referred_by IS NOT NULL;
+-- Stage 7: the accounts linked to a player
+CREATE INDEX users_linked_to ON users (linked_to) WHERE linked_to IS NOT NULL;
 
 -- Each phone (random id kept by the app) and the first account opened on it
 CREATE TABLE devices (
@@ -92,3 +98,22 @@ CREATE TABLE task_claims (
   task_id INTEGER NOT NULL,
   PRIMARY KEY (telegram_id, task_id)
 ) WITHOUT ROWID;
+
+-- Stage 7: withdrawals. Amounts in millionths of a USDT
+CREATE TABLE withdrawals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  telegram_id INTEGER NOT NULL,
+  username TEXT,                                      -- as they were at the request; shown half hidden in Payout proof
+  first_name TEXT,
+  amount_usdt INTEGER NOT NULL CHECK (amount_usdt > 0), -- taken from the balance = fee_usdt + net_usdt; a reject gives it back
+  fee_usdt INTEGER NOT NULL,
+  net_usdt INTEGER NOT NULL CHECK (net_usdt > 0),     -- what is sent
+  address TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sending', 'approved', 'rejected')),
+  tx_hash TEXT,                                       -- the TxID, once approved
+  created_at INTEGER NOT NULL,
+  resolved_at INTEGER,                                -- when it was approved or rejected
+  admin_message_id INTEGER,                           -- the admin's copy in the bot; NULL = it never arrived
+  auto_send TEXT                                      -- 'unknown' = Accept could not learn the result, so it is off
+);
+CREATE INDEX withdrawals_telegram_id ON withdrawals (telegram_id);

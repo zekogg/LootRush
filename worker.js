@@ -36,6 +36,18 @@ const FRIENDS_PAGE = 30; // friends sent at once; the app shows them 10 at a tim
 const FRIENDS_OF = "referred_by = ?1 AND linked_to IS NULL";
 const FRIEND_ACTIVE = `(ads_watched >= ${FRIEND_ACTIVE_ADS} AND joined_news_channel_at IS NOT NULL)`;
 const FRIEND_GOLD = `(${FRIEND_JOIN_GOLD} + ${FRIEND_ACTIVE_GOLD} * ${FRIEND_ACTIVE} + gold_from_tasks * ${FRIEND_TASKS_PERCENT} / 100)`;
+// Convert: Gold into USDT, one way. 1 Gold = 10 millionths, so 10,000 Gold = 0.1 USDT
+const CONVERT_USDT_PER_GOLD = 10;
+const CONVERT_MIN_GOLD = 1000;
+// Withdraw: USDT on TON. One request every 24 hours, with the day's ads watched and an active friend. The fee is taken from
+// the amount; what is sent has 2 decimals
+const WITHDRAW_MIN_CENTS = 10; // 0.1 USDT
+const WITHDRAW_FEE_PERCENT = 5;
+const WITHDRAW_EVERY_MS = 24 * 60 * 60 * 1000;
+const WITHDRAW_ADS_TODAY = 10;
+const WITHDRAW_ACTIVE_FRIENDS = 1;
+const HISTORY_ROWS = 5;
+const PAYOUTS_ROWS = 15;
 // the signed data Telegram gives the app when it opens is refused after this long, so a stolen copy cannot be used for ever
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const DEVICE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -63,6 +75,10 @@ export default {
         if (url.pathname === "/api/tasks/claim") return await handleTasksClaim(request, env);
         if (url.pathname === "/api/friends") return await handleFriends(request, env);
         if (url.pathname === "/api/friends/claim") return await handleFriendsClaim(request, env);
+        if (url.pathname === "/api/convert") return await handleConvert(request, env);
+        if (url.pathname === "/api/withdraw") return await handleWithdraw(request, env, ctx);
+        if (url.pathname === "/api/history") return await handleHistory(request, env);
+        if (url.pathname === "/api/payouts") return await handlePayouts(request, env);
       } catch (e) {
         console.error(e);
         return jsonResponse({ error: "server_error" }, 500);
@@ -92,10 +108,11 @@ async function handleGetUser(request, env, url, ctx) {
   // random id the app keeps in localStorage; accounts opened on the same device share it
   const deviceId = typeof body.device_id === "string" && DEVICE_ID_PATTERN.test(body.device_id) ? body.device_id : null;
   const readUser = env.DB.prepare(
-    `SELECT u.username, u.first_name, u.photo_url, u.gold, u.usdt, u.gift_at, u.device_date,
+    `SELECT u.username, u.first_name, u.photo_url, u.gold, u.usdt, u.locked_usdt, u.gift_at, u.device_date,
             u.mining_started_at, u.mining_cycle_date, u.mining_cycles_today, u.streak_count, u.streak_last_claim_date,
             u.games_date, u.games_mask, u.lock_date, u.lock_solved,
             u.checkin_date, u.checkin_mask, u.story_at, u.gold_from_friends,
+            u.ads_today, u.ads_today_date, u.last_withdraw_request_at,
             u.linked_to, u.banned_at, d.telegram_id AS device_owner
      FROM users u LEFT JOIN devices d ON d.device_id = ?2
      WHERE u.telegram_id = ?1`
@@ -154,6 +171,12 @@ async function handleGetUser(request, env, url, ctx) {
     user: {
       gold: user.gold,
       usdt: user.usdt, // millionths of a USDT
+      locked_usdt: user.locked_usdt, // the part of usdt that cannot be withdrawn
+      convert: { usdt: CONVERT_USDT_PER_GOLD, min: CONVERT_MIN_GOLD },
+      withdraw: {
+        ...withdrawView(user), min: WITHDRAW_MIN_CENTS * 10000, fee: WITHDRAW_FEE_PERCENT, every_ms: WITHDRAW_EVERY_MS,
+        need_ads: WITHDRAW_ADS_TODAY, need_friends: WITHDRAW_ACTIVE_FRIENDS
+      },
       gift: user.gift_at ? 0 : WELCOME_GIFT_GOLD,
       mining: { ...miningView(user), gold: MINING_REWARD_GOLD, max: MINING_DAILY_LIMIT, ms: MINING_CYCLE_MS },
       streak: { ...streakView(user), rewards: STREAK_REWARDS },
@@ -201,13 +224,13 @@ function checkinView(row) {
 // The answer when an UPDATE changed nothing: what is really stored, so the app corrects itself
 async function refused(env, telegramId, error, extra) {
   const row = await env.DB.prepare(
-    `SELECT gold, mining_started_at, mining_cycle_date, mining_cycles_today, streak_count, streak_last_claim_date,
+    `SELECT gold, usdt, locked_usdt, mining_started_at, mining_cycle_date, mining_cycles_today, streak_count, streak_last_claim_date,
             games_date, games_mask, lock_date, lock_solved, checkin_date, checkin_mask, story_at
      FROM users WHERE telegram_id = ? AND ${CAN_PLAY}`
   ).bind(telegramId).first();
   if (!row) return jsonResponse({ error: "blocked" }, 403);
   return jsonResponse({
-    error, gold: row.gold, mining: miningView(row), streak: streakView(row), games: gamesView(row), lock: lockView(row),
+    error, gold: row.gold, usdt: row.usdt, locked_usdt: row.locked_usdt, mining: miningView(row), streak: streakView(row), games: gamesView(row), lock: lockView(row),
     checkin: checkinView(row), ...extra
   }, 409);
 }
@@ -595,6 +618,1124 @@ async function handleFriendsClaim(request, env) {
   return jsonResponse({ gold: row.gold, reward: ready, earned });
 }
 
+// /api/convert {gold}
+async function handleConvert(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  if (!Number.isSafeInteger(body.gold) || body.gold < CONVERT_MIN_GOLD) return jsonResponse({ error: "below_minimum" }, 400);
+  const row = await env.DB.prepare(
+    `UPDATE users SET gold = gold - ?1, usdt = usdt + ?1 * ${CONVERT_USDT_PER_GOLD}
+     WHERE telegram_id = ?2 AND gold >= ?1 AND ${CAN_PLAY} RETURNING gold, usdt`
+  ).bind(body.gold, auth.telegramId).first();
+  if (!row) return refused(env, auth.telegramId, "not_enough_gold");
+  return jsonResponse({ gold: row.gold, usdt: row.usdt, received: body.gold * CONVERT_USDT_PER_GOLD });
+}
+
+// ===== Withdraw =====
+// The same steps as in MinerX Realm: the balance is charged with the request, the admin gets it in the bot with Accept and
+// Reject, and a reject gives the balance back. Accept sends it from the bot wallet, here as USDT on TON
+function withdrawView(row) {
+  return { ads: row.ads_today, ads_date: row.ads_today_date, last_at: row.last_withdraw_request_at };
+}
+function gramUnits(value, decimals) {
+  const n = Number(value) || 0;
+  const scale = 10 ** decimals;
+  let units = Math.floor(Math.round(n * 1e9) / (1e9 / scale));
+  if (units / scale > n) units--;
+  return units;
+}
+
+// The address a player typed or pasted, as it is saved, or null. Taken: UQ… and EQ… (also written with + and /), the raw
+// 0:<hex> form (saved as UQ…) and a link that holds one (ton://transfer/…, Tonkeeper, Tonviewer, Tonscan). Refused: a wrong
+// checksum, a test network address, and the masterchain, where USDT cannot be sent
+function withdrawAddress(text) {
+  const s = String(text || "").replace(/[\s\u200b-\u200f\u2060\ufeff]/g, "");
+  if (s.length > 300) return null;
+  for (const part of [s, ...s.replace(/%3a/gi, ":").split(/[/?#&=]/)]) {
+    const a = parseTonAddress(part);
+    if (!a) continue;
+    if (a.wc !== 0) return null;
+    if (part.startsWith("0:")) return friendlyTonAddress(a);
+    return /^[EU]/.test(part) ? part : null; // k… and 0… are test network addresses
+  }
+  return null;
+}
+// UQ…: the form wallets show
+function friendlyTonAddress(a) {
+  const b = concatBytes([Uint8Array.from([0x51, a.wc & 255]), a.hash]);
+  const crc = crc16(b);
+  return btoa(String.fromCharCode(...b, crc >> 8, crc & 255)).replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+// /api/withdraw {amount, address}. The request is saved (and the balance charged) before its messages go out; waitUntil, set
+// before anything runs, lets both finish even if the app is closed in between
+async function handleWithdraw(request, env, ctx) {
+  const work = saveWithdrawRequest(request, env);
+  ctx.waitUntil(work.then((w) => w.request && sendWithdrawRequest(env, w.request)).catch((e) => console.error("withdraw messages failed:", e?.message || e)));
+  return (await work).response;
+}
+async function saveWithdrawRequest(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return { response: jsonResponse({ error: "invalid_body" }, 400) };
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return { response: auth.response };
+  const { telegramId, username, firstName } = auth;
+  const cents = gramUnits(body.amount, 2);
+  if (!Number.isSafeInteger(cents) || cents < WITHDRAW_MIN_CENTS) return { response: jsonResponse({ error: "below_minimum" }, 400) };
+  const address = withdrawAddress(body.address);
+  if (!address) return { response: jsonResponse({ error: "invalid_address" }, 400) };
+  // in millionths. What is sent is the amount without the fee, cut to 2 decimals; the balance is charged only what is sent plus
+  // the fee, so the cut-off part stays in it. e.g. 0.1 asked: fee 0.005, sent 0.09, charged 0.095, 0.005 stays
+  const fee = cents * WITHDRAW_FEE_PERCENT * 100;
+  const net = Math.floor(cents * (100 - WITHDRAW_FEE_PERCENT) / 100) * 10000;
+  const now = Date.now();
+  const activeFriends = `(SELECT COUNT(*) FROM (SELECT 1 FROM users WHERE ${FRIENDS_OF} AND ${FRIEND_ACTIVE} LIMIT ${WITHDRAW_ACTIVE_FRIENDS}))`;
+  // one batch: all of it or nothing. changes() is the row count of the UPDATE just before it, so a refused request saves nothing
+  const [charged, saved] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE users SET usdt = usdt - ?2, last_withdraw_request_at = ?3
+       WHERE telegram_id = ?1 AND ${CAN_PLAY} AND usdt - locked_usdt >= ?2
+         AND (last_withdraw_request_at IS NULL OR last_withdraw_request_at <= ?4)
+         AND ads_today_date = ?5 AND ads_today >= ${WITHDRAW_ADS_TODAY}
+         AND ${activeFriends} >= ${WITHDRAW_ACTIVE_FRIENDS}
+       RETURNING usdt, locked_usdt, ads_today, ads_today_date, last_withdraw_request_at`
+    ).bind(telegramId, net + fee, now, now - WITHDRAW_EVERY_MS, todayUTC()),
+    env.DB.prepare(
+      `INSERT INTO withdrawals (telegram_id, username, first_name, amount_usdt, fee_usdt, net_usdt, address, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE changes() = 1 RETURNING *`
+    ).bind(telegramId, username, firstName, net + fee, fee, net, address, now)
+  ]);
+  const user = charged.results[0];
+  if (user) {
+    return {
+      request: saved.results[0],
+      response: jsonResponse({ usdt: user.usdt, locked_usdt: user.locked_usdt, withdraw: withdrawView(user), net })
+    };
+  }
+  const row = await env.DB.prepare(
+    `SELECT usdt, locked_usdt, ads_today, ads_today_date, last_withdraw_request_at, ${activeFriends} AS friends
+     FROM users WHERE telegram_id = ?1 AND ${CAN_PLAY}`
+  ).bind(telegramId).first();
+  if (!row) return { response: jsonResponse({ error: "blocked" }, 403) };
+  const error = row.last_withdraw_request_at > now - WITHDRAW_EVERY_MS ? "too_soon"
+    : row.usdt - row.locked_usdt < net + fee ? "not_enough_usdt"
+    : "requirements_not_met";
+  return { response: jsonResponse({ error, usdt: row.usdt, locked_usdt: row.locked_usdt, withdraw: withdrawView(row), friends: row.friends }, 409) };
+}
+
+// The request goes to the admin, and the player gets a message. Telegram answering that the admin's copy failed (a rate limit,
+// an outage) means it was not sent, so it is sent once more; no answer in time may mean it was sent, so it is not sent again.
+// A request that did not arrive keeps admin_message_id NULL: Resend in the admin panel sends those (stage 13)
+async function sendWithdrawRequest(env, row) {
+  const copy = {
+    chat_id: ADMIN_TELEGRAM_ID,
+    text: buildAdminWithdrawText("pending", row, { info: await withdrawAdminInfo(env, row.telegram_id) }),
+    parse_mode: "HTML",
+    reply_markup: withdrawAdminKeyboard(row)
+  };
+  let sent = await withdrawTelegramCall(env, "sendMessage", copy);
+  if (sent.state === "failed") {
+    const retryAfter = Number(sent.data.parameters && sent.data.parameters.retry_after) || 0;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(retryAfter, 0.5), 3) * 1000));
+    sent = await withdrawTelegramCall(env, "sendMessage", copy);
+  }
+  if (sent.state === "ok") {
+    await env.DB.prepare("UPDATE withdrawals SET admin_message_id = ? WHERE id = ?").bind(sent.result.message_id, row.id).run()
+      .catch((e) => console.error("withdraw admin copy number not saved:", e?.message || e));
+  } else {
+    console.error("withdraw admin copy not sent:", row.id, sent.state, JSON.stringify(sent.data || sent.error || null));
+  }
+  await sendMessage(env, row.telegram_id, {
+    text:
+      `📨 Withdrawal Request Created\n\n` +
+      `Your request for ${usdtText(row.net_usdt)} USDT has been received and is being processed.\n\n` +
+      `⏱ This usually takes a few minutes, but can sometimes take up to 24 hours.`
+  });
+}
+
+// /api/history: the player's last withdrawals (and deposits, from stage 8), newest first
+async function handleHistory(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  const { results } = await env.DB.prepare(
+    `SELECT net_usdt, address, status, created_at FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT ${HISTORY_ROWS}`
+  ).bind(auth.telegramId).all();
+  return jsonResponse({
+    items: results.map((w) => ({
+      type: "withdraw", usdt: w.net_usdt, address: shortAddress(w.address), at: w.created_at,
+      status: w.status === "sending" ? "pending" : w.status // being sent by the Accept button
+    }))
+  });
+}
+
+// /api/payouts: the last successful withdrawals of all players. The names leave the server hidden
+async function handlePayouts(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  const { results } = await env.DB.prepare(
+    `SELECT COALESCE(username, first_name, 'Player') AS name, net_usdt, address, tx_hash, resolved_at
+     FROM withdrawals WHERE status = 'approved' ORDER BY id DESC LIMIT ${PAYOUTS_ROWS}`
+  ).all();
+  return jsonResponse({
+    items: results.sort((a, b) => b.resolved_at - a.resolved_at).map((w) => ({
+      name: hiddenName(w.name), usdt: w.net_usdt, address: shortAddress(w.address), tx: w.tx_hash, at: w.resolved_at
+    }))
+  });
+}
+function shortAddress(address) {
+  return address.slice(0, 4) + "…" + address.slice(-4);
+}
+// "zekogg" → "ze****"
+function hiddenName(name) {
+  const letters = Array.from(name);
+  const shown = letters.length > 3 ? 2 : 1;
+  return letters.slice(0, shown).join("") + "*".repeat(Math.min(Math.max(letters.length - shown, 2), 6));
+}
+
+// --- The withdrawal messages ---
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function sendMessage(env, chatId, payload) {
+  return withdrawTelegramCall(env, "sendMessage", { chat_id: chatId, ...payload });
+}
+function answerButton(env, id, text) {
+  return withdrawTelegramCall(env, "answerCallbackQuery", { callback_query_id: id, text });
+}
+// Telegram calls that end within WITHDRAW_TELEGRAM_TIMEOUT_MS and never throw, as "ok" (done), "failed" (Telegram answered
+// that it was not done, with its reason) or "unknown" (no answer in time or the connection dropped: it may have been done)
+const WITHDRAW_TELEGRAM_TIMEOUT_MS = 8000;
+async function withdrawTelegramCall(env, method, payload) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WITHDRAW_TELEGRAM_TIMEOUT_MS);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) {   }
+    if (data && data.ok) return { state: "ok", result: data.result };
+    if (data) return { state: "failed", data };
+    return { state: "unknown", error: `HTTP ${res.status}` };
+  } catch (e) {
+    return { state: "unknown", error: e?.message || String(e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// millionths → "0.47": what is sent always has 2 decimals
+function usdtText(usdt) {
+  return (usdt / 1000000).toFixed(2);
+}
+// txHash is 64 lowercase hex characters (parseTxHash), so it needs no escaping
+function txLinkHtml(txHash) {
+  return `<a href="https://tonviewer.com/transaction/${txHash}">${txHash.slice(0, 8)}…${txHash.slice(-8)}</a>`;
+}
+// The admin's copy of a request; its first line carries "Withdrawal #<id>", which tells a reply which request it is for.
+// info: the account's lines (withdrawAdminInfo); note: a line from the Accept button; wallet: what is left in the bot wallet
+// (info and note are HTML already)
+function buildAdminWithdrawText(status, row, { info = null, note = null, reason = null, wallet = null } = {}) {
+  const name = `Withdrawal #${row.id}`;
+  const title = status === "approved" ? `✅ ${name} Approved`
+    : status === "rejected" ? `❌ ${name} Rejected`
+    : status === "sending" ? `⏳ ${name} Sending`
+    : `🆕 ${name}`;
+  const footer = status === "approved" ? "\n↩️ Reply with a new TxID to correct it"
+    : status === "pending" ? "\n↩️ Reply with the TxID to approve\n↩️ Reply with reject to reject"
+    : "";
+  return (
+    `${title}\n` +
+    `👤 ${row.username ? "@" + escapeHtml(row.username) : row.first_name ? escapeHtml(row.first_name) : `ID: ${row.telegram_id}`}\n` +
+    `🆔 <code>${row.telegram_id}</code>\n` +
+    `💵 Amount: ${usdtText(row.net_usdt)} USDT\n\n` +
+    `📍 Address:\n<code>${escapeHtml(row.address)}</code>` +
+    (info ? `\n\n${info}` : "") +
+    (status === "approved" && row.tx_hash ? `\n🔗 TxID:\n${txLinkHtml(row.tx_hash)}` : "") +
+    (wallet ? `\n💼 Bot wallet: ≈ ${wallet}` : "") +
+    (reason ? `\n📝 Reason: ${escapeHtml(reason)}` : "") +
+    (note ? `\n\n${note}` : "") +
+    footer
+  );
+}
+// Puts the admin's copy in the given state; without a keyboard its buttons go. Pending and approved ones show the account's
+// lines, read now
+async function editWithdrawAdminCopy(env, messageId, status, row, extra = {}, keyboard) {
+  if (!messageId) return;
+  const info = status === "pending" || status === "approved" ? await withdrawAdminInfo(env, row.telegram_id) : null;
+  const payload = {
+    chat_id: ADMIN_TELEGRAM_ID, message_id: messageId,
+    text: buildAdminWithdrawText(status, row, { info, ...extra }), parse_mode: "HTML", link_preview_options: { is_disabled: true }
+  };
+  if (keyboard) payload.reply_markup = keyboard;
+  const edited = await withdrawTelegramCall(env, "editMessageText", payload);
+  if (edited.state !== "ok") console.error("withdraw admin copy not edited:", row.id, JSON.stringify(edited.data || edited.error || null));
+}
+function withdrawAdminNotice(env, row, text) {
+  const payload = { text };
+  if (row.admin_message_id) payload.reply_parameters = { message_id: row.admin_message_id, allow_sending_without_reply: true };
+  return sendMessage(env, ADMIN_TELEGRAM_ID, payload);
+}
+// Lines on the admin's copy, from what the database already holds: when the account registered and its ads; its friends
+// (active / invited) and the last active one; who invited it (or its ad link) and how many accounts are linked to it. Null when
+// it can't be read (the request is shown without them)
+async function withdrawAdminInfo(env, telegramId) {
+  try {
+    const [userRes, countRes, friendRes, linkedRes] = await env.DB.batch([
+      env.DB.prepare("SELECT created_at, ads_watched, referred_by, tracking_code FROM users WHERE telegram_id = ?1").bind(telegramId),
+      env.DB.prepare(`SELECT COUNT(*) AS invited, COALESCE(SUM(${FRIEND_ACTIVE}), 0) AS active FROM users WHERE ${FRIENDS_OF}`).bind(telegramId),
+      env.DB.prepare(
+        `SELECT telegram_id, created_at, ads_watched FROM users WHERE ${FRIENDS_OF} AND ${FRIEND_ACTIVE} ORDER BY created_at DESC LIMIT 1`
+      ).bind(telegramId),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE linked_to = ?1").bind(telegramId)
+    ]);
+    const u = userRes.results[0];
+    if (!u) return null;
+    const { invited, active } = countRes.results[0];
+    const friend = friendRes.results[0];
+    const source = u.referred_by || (u.tracking_code ? `trk_${u.tracking_code}` : null);
+    return (
+      `🕒 Registered: ${formatDateTimeUTC(u.created_at)} · 📺 Ads: ${u.ads_watched}\n` +
+      (invited ? `👥 Friends: ${active} active / ${invited}` : "👥 Friends: 0") +
+      (friend ? ` · Last: <code>${friend.telegram_id}</code> · ${formatDateTimeUTC(friend.created_at)} · 📺 ${friend.ads_watched}` : "") + "\n" +
+      `🔗 Invited by: ${source ? `<code>${source}</code>` : "none"} · 📱 Linked Accounts: ${linkedRes.results[0].n}`
+    );
+  } catch (e) {
+    console.error("withdraw admin info failed:", e?.message || e);
+    return null;
+  }
+}
+function formatDateDDMMYYYY(ms) {
+  const d = new Date(ms);
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const yyyy = d.getUTCFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+}
+function formatDateTimeUTC(ms) {
+  const d = new Date(ms);
+  return `${formatDateDDMMYYYY(ms)} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+// The transaction hash as 64 lowercase hex characters, from what the admin sent: the hash itself (hex, base64 or
+// base64url) or an explorer link ending in it (Tonviewer, Tonscan...); null for anything else
+function parseTxHash(text) {
+  let s = String(text || "").trim();
+  if (/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+\//i.test(s)) {
+    const segments = s.split(/[?#]/)[0].split("/").filter(Boolean);
+    s = segments.length ? segments[segments.length - 1] : "";
+    try { s = decodeURIComponent(s); } catch (e) { return null; }
+  }
+  if (/^[0-9a-f]{64}$/i.test(s)) return s.toLowerCase();
+  if (!/^[A-Za-z0-9+/_-]{43}=?$/.test(s)) return null;
+  let bytes;
+  try {
+    bytes = atob(s.replace(/-/g, "+").replace(/_/g, "/").replace(/=$/, "") + "=");
+  } catch (e) {
+    return null;
+  }
+  if (bytes.length !== 32) return null;
+  return Array.from(bytes, (c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+}
+
+// --- Approve and reject ---
+const WITHDRAW_REJECT_REASON_MAX = 200;
+const WITHDRAW_REASON_PROMPT_PATTERN = /^✍️ Reply with the reason to reject Withdrawal #(\d+)/;
+const WITHDRAW_SENDING_TEXT = "⏳ This withdrawal is being sent by the Accept button right now. Wait for the result.";
+function withdrawNotPendingText(row) {
+  return !row ? "⚠️ Withdrawal not found."
+    : row.status === "approved" ? "⚠️ This withdrawal was already approved, it can't be rejected."
+    : row.status === "sending" ? WITHDRAW_SENDING_TEXT
+    : "⚠️ This withdrawal was already rejected.";
+}
+
+// The admin's reply to a request: its TxID approves it (or corrects the TxID of an approved one), "reject", optionally with a
+// reason, rejects it. A reply to the question of the Reject button is the reason
+async function handleWithdrawReply(message, env) {
+  const replied = message.reply_to_message;
+  const botId = Number(String(env.BOT_TOKEN || "").split(":")[0]);
+  if (!replied.from || replied.from.id !== botId || typeof replied.text !== "string") return;
+  const answer = (text) => sendMessage(env, ADMIN_TELEGRAM_ID, { text, reply_parameters: { message_id: message.message_id } });
+  const text = typeof message.text === "string" ? message.text.trim() : "";
+  const asReason = (s) => Array.from(s.trim()).slice(0, WITHDRAW_REJECT_REASON_MAX).join("").trim();
+  try {
+    const prompt = replied.text.match(WITHDRAW_REASON_PROMPT_PATTERN);
+    if (prompt) {
+      const id = Number(prompt[1]);
+      if (!text) return void await answer("⚠️ Send the reason as text, as a reply to the question.");
+      if (await rejectAndTell(env, id, asReason(text), null, answer)) {
+        await answer(`❌ Withdrawal #${id} rejected. The user got the reason and the refund.`);
+      }
+      return;
+    }
+    const request = replied.text.match(/^[^\n]*Withdrawal #(\d+)/);
+    if (!request) return;
+    const id = Number(request[1]);
+    const reject = text.match(/^reject(?:\s+([\s\S]*))?$/i);
+    if (reject) return void await rejectAndTell(env, id, asReason(reject[1] || "") || null, replied.message_id, answer);
+    const txHash = parseTxHash(text);
+    if (!txHash) return void await answer("⚠️ Invalid reply. Send the transaction hash, its Tonviewer / Tonscan link, or reject.");
+    await approveWithdrawal(env, id, txHash, { fromStatus: "pending", messageId: replied.message_id, answer });
+  } catch (e) {
+    console.error("withdraw reply failed:", e?.message || e);
+    await answer("⚠️ Something went wrong, try again.");
+  }
+}
+
+// Approves a request with its TxID, once (from fromStatus: "pending" for a reply, "sending" for the Accept button), and tells the
+// player once. One already approved only gets the new TxID. The TxID is saved: Payout proof links to it
+async function approveWithdrawal(env, id, txHash, { fromStatus, messageId = null, answer, wallet = null }) {
+  const approved = await env.DB.prepare(
+    "UPDATE withdrawals SET status = 'approved', resolved_at = ?1, tx_hash = ?2 WHERE id = ?3 AND status = ?4 RETURNING *"
+  ).bind(Date.now(), txHash, id, fromStatus).first();
+  const row = approved ||
+    await env.DB.prepare("UPDATE withdrawals SET tx_hash = ?1 WHERE id = ?2 AND status = 'approved' RETURNING *").bind(txHash, id).first();
+  if (!row) {
+    const current = await env.DB.prepare("SELECT status FROM withdrawals WHERE id = ?").bind(id).first();
+    await answer(!current ? "⚠️ Withdrawal not found." : current.status === "sending" ? WITHDRAW_SENDING_TEXT : "⚠️ This withdrawal was rejected.");
+    return;
+  }
+  const jobs = [editWithdrawAdminCopy(env, messageId || row.admin_message_id, "approved", row, { wallet })];
+  if (approved) {
+    jobs.push(sendMessage(env, row.telegram_id, {
+      text:
+        `✅ Withdrawal Successful\n\nYour withdrawal of ${usdtText(row.net_usdt)} USDT has been sent to your wallet.\n\n` +
+        `🔗 TxID: ${txLinkHtml(txHash)}`,
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true }
+    }));
+  }
+  await Promise.all(jobs);
+}
+
+// Status change + refund in one batch: changes() is the row count of the status change just before it, so a request already
+// processed is neither changed nor refunded again; returns the request row, or null when it was not pending
+async function rejectWithdrawal(env, id) {
+  const [rejected] = await env.DB.batch([
+    env.DB.prepare("UPDATE withdrawals SET status = 'rejected', resolved_at = ?1 WHERE id = ?2 AND status = 'pending' RETURNING *")
+      .bind(Date.now(), id),
+    env.DB.prepare(
+      `UPDATE users SET usdt = usdt + (SELECT amount_usdt FROM withdrawals WHERE id = ?1)
+       WHERE telegram_id = (SELECT telegram_id FROM withdrawals WHERE id = ?1) AND changes() = 1`
+    ).bind(id)
+  ]);
+  return rejected.results[0] || null;
+}
+async function rejectAndTell(env, id, reason, messageId, answer) {
+  const row = await rejectWithdrawal(env, id);
+  if (!row) {
+    await answer(withdrawNotPendingText(await env.DB.prepare("SELECT status FROM withdrawals WHERE id = ?").bind(id).first()));
+    return false;
+  }
+  await Promise.all([
+    editWithdrawAdminCopy(env, messageId || row.admin_message_id, "rejected", row, { reason }),
+    // plain text, so the reason shows exactly as the admin wrote it
+    sendMessage(env, row.telegram_id, {
+      text: reason
+        ? `❌ Withdrawal Rejected\n\nYour withdrawal request could not be processed.\n\n📝 Reason: ${reason}\n\nYour balance has been refunded.`
+        : `❌ Withdrawal Rejected\n\nYour withdrawal request could not be processed. Please try again later.\n\nYour balance has been refunded.`
+    })
+  ]);
+  return true;
+}
+
+// --- The Accept button: sends the request from the bot wallet (WITHDRAW_WALLET_MNEMONIC) ---
+// Requests up to WITHDRAW_AUTO_MAX_USDT get ✅ Accept and ❌ Reject on the admin's copy (bigger ones only Reject; they are paid by
+// hand with a TxID reply). Accept asks to confirm; Yes moves the request to "sending" (so a reply cannot touch it meanwhile) and
+// queues it in WithdrawSender, which sends one at a time: exactly net_usdt, with the comment WITHDRAW_AUTO_COMMENT, the network
+// fee paid by the bot wallet in Gram. It then looks for the transfer on the chain: the USDT left → approved, as with a TxID reply;
+// surely not sent → back to pending with the reason (Accept can be pressed again); not known → back to pending with Accept turned
+// off, so it is never sent twice, and the admin checks the wallet
+const WITHDRAW_AUTO_MAX_USDT = 500000; // 0.5 USDT
+const WITHDRAW_AUTO_COMMENT = "LootRush";
+// USDT on TON, a token with 6 decimals: the wallet asks its own USDT account to move the amount. The Gram sent along pays the
+// network; what is not used comes back to the wallet. The reserve is for the wallet's own fee
+const USDT_MASTER = "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs";
+const USDT_TRANSFER_NANO = 50000000n; // 0.05 Gram
+const WITHDRAW_AUTO_FEE_RESERVE_NANO = 10000000n;
+// the signed transfer is valid this long; after it (plus the margin below) it can no longer be sent. Meanwhile the wallet is
+// checked every WITHDRAW_AUTO_POLL_MS. Once it has left the wallet, the USDT account has WITHDRAW_AUTO_USDT_MS to answer
+const WITHDRAW_AUTO_VALID_S = 30;
+const WITHDRAW_AUTO_SETTLE_S = 15;
+const WITHDRAW_AUTO_USDT_MS = 120000;
+const WITHDRAW_AUTO_POLL_MS = 5000;
+const TONCENTER_URL = "https://toncenter.com/api";
+const TONCENTER_TIMEOUT_MS = 10000;
+// wallet v5r1 (W5) on mainnet, workchain 0, subwallet 0: its wallet id, and its code cell's hash and depth (only these two enter
+// the address)
+const W5R1_WALLET_ID = 2147483409;
+const W5R1_CODE_HASH = "20834b7b72b112147e1b2fb457b84e74d1a30f04f737d4f62a668e9552d2b72f";
+const W5R1_CODE_DEPTH = 6;
+
+function withdrawCanAutoSend(row) {
+  return row.net_usdt <= WITHDRAW_AUTO_MAX_USDT && !row.auto_send;
+}
+function withdrawAdminKeyboard(row) {
+  const reject = { text: "❌ Reject", callback_data: `wd_rj_${row.id}` };
+  return { inline_keyboard: [withdrawCanAutoSend(row) ? [{ text: "✅ Accept", callback_data: `wd_ac_${row.id}` }, reject] : [reject]] };
+}
+
+// The buttons on the admin's copy: wd_ac (Accept) asks to confirm, wd_yes sends, wd_back returns, wd_rj (Reject) asks for the
+// reason. The webhook's secret (handleTelegram) proves that the press came from Telegram
+async function handleWithdrawButton(cbq, env) {
+  const match = String(cbq.data || "").match(/^wd_(ac|yes|back|rj)_(\d+)$/);
+  if (!match) return;
+  const say = (text) => answerButton(env, cbq.id, text);
+  if (cbq.from.id !== ADMIN_TELEGRAM_ID) return void await say("⛔ Not authorized");
+  const action = match[1];
+  const id = Number(match[2]);
+  const messageId = cbq.message && cbq.message.message_id;
+  try {
+    let row = await env.DB.prepare("SELECT * FROM withdrawals WHERE id = ?").bind(id).first();
+    if (!row) return void await say("⚠️ Withdrawal not found");
+    if (messageId && row.admin_message_id !== messageId) {
+      await env.DB.prepare("UPDATE withdrawals SET admin_message_id = ? WHERE id = ?").bind(messageId, id).run();
+      row = { ...row, admin_message_id: messageId };
+    }
+    const showPending = (note, keyboard = withdrawAdminKeyboard(row)) => editWithdrawAdminCopy(env, messageId, "pending", row, { note }, keyboard);
+    if (row.status !== "pending") {
+      await say(row.status === "sending" ? "⏳ Being sent right now" : row.status === "approved" ? "⚠️ Already approved" : "⚠️ Already rejected");
+      if (row.status !== "sending") {
+        await withdrawTelegramCall(env, "editMessageReplyMarkup", {
+          chat_id: ADMIN_TELEGRAM_ID, message_id: messageId, reply_markup: { inline_keyboard: [] }
+        });
+      }
+      return;
+    }
+    const amount = usdtText(row.net_usdt);
+    if (action === "rj") {
+      await sendMessage(env, ADMIN_TELEGRAM_ID, {
+        text: `✍️ Reply with the reason to reject Withdrawal #${id}\n\n💵 ${amount} USDT · 🆔 ${row.telegram_id}\nThe user gets the reason and the refund.`,
+        reply_parameters: { message_id: messageId, allow_sending_without_reply: true },
+        reply_markup: { force_reply: true, input_field_placeholder: "Reason" }
+      });
+      return void await say("✍️ Write the reason");
+    }
+    if (action === "back") {
+      await showPending(null);
+      return void await say("");
+    }
+    if (!withdrawCanAutoSend(row)) {
+      await showPending(null);
+      return void await say("⚠️ Send this one yourself and reply with the TxID");
+    }
+    if (action === "ac") {
+      await showPending(`❓ <b>Send ${amount} USDT?</b>`, {
+        inline_keyboard: [[{ text: "✅ Yes", callback_data: `wd_yes_${id}` }, { text: "↩️ Back", callback_data: `wd_back_${id}` }]]
+      });
+      return void await say("");
+    }
+    const missing = ["WITHDRAW_WALLET_MNEMONIC", "WITHDRAW_WALLET_ADDRESS"].filter((k) => !env[k]);
+    if (missing.length) {
+      await showPending(`⚠️ Not sent: ${missing.join(", ")} missing in Cloudflare`);
+      return void await say("⚠️ Not sent: wallet settings missing");
+    }
+    const sending = await env.DB.prepare(
+      "UPDATE withdrawals SET status = 'sending' WHERE id = ?1 AND status = 'pending' AND auto_send IS NULL AND net_usdt <= ?2 RETURNING *"
+    ).bind(id, WITHDRAW_AUTO_MAX_USDT).first();
+    if (!sending) return void await say("⚠️ Already processed");
+    await editWithdrawAdminCopy(env, messageId, "sending", sending, { note: `⏳ Sending ${amount} USDT…` });
+    let queued = false;
+    try {
+      const stub = env.WITHDRAW_SENDER.get(env.WITHDRAW_SENDER.idFromName("main"));
+      const res = await stub.fetch("https://do/enqueue", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id })
+      });
+      queued = res.ok;
+    } catch (e) {
+      console.error("withdraw queue failed:", e?.message || e);
+    }
+    if (!queued) {
+      // nothing was signed or sent: back to pending
+      await env.DB.prepare("UPDATE withdrawals SET status = 'pending' WHERE id = ? AND status = 'sending'").bind(id).run();
+      await showPending("⚠️ Not sent: the send could not start. Press Accept to try again");
+      return void await say("⚠️ Not sent, try again");
+    }
+    await say("⏳ Sending…");
+  } catch (e) {
+    console.error("withdraw button failed:", e?.message || e);
+    await say("⚠️ Something went wrong");
+  }
+}
+
+// --- TON: cells, addresses and the W5 transfer (built here, without libraries) ---
+function tonBuilder() {
+  const bits = [];
+  const refs = [];
+  const b = {
+    uint(value, n) {
+      const v = BigInt(value);
+      for (let i = n - 1; i >= 0; i--) bits.push(Number((v >> BigInt(i)) & 1n));
+      return b;
+    },
+    bytes(u8) {
+      for (const x of u8) b.uint(x, 8);
+      return b;
+    },
+    // VarUInteger 16 (Grams)
+    coins(value) {
+      const v = BigInt(value);
+      let len = 0;
+      while ((v >> BigInt(8 * len)) > 0n) len++;
+      b.uint(len, 4);
+      if (len) b.uint(v, 8 * len);
+      return b;
+    },
+    // MsgAddressInt addr_std, no anycast
+    address(a) {
+      return b.uint(2, 2).uint(0, 1).uint(BigInt.asUintN(8, BigInt(a.wc)), 8).bytes(a.hash);
+    },
+    ref(cell) {
+      refs.push(cell);
+      return b;
+    },
+    // another cell's bits and refs, appended
+    append(cell) {
+      bits.push(...cell.bits);
+      refs.push(...cell.refs);
+      return b;
+    },
+    end() {
+      if (bits.length > 1023 || refs.length > 4) throw new Error("cell overflow");
+      return { bits, refs };
+    }
+  };
+  return b;
+}
+function tonCellData(cell) {
+  const n = cell.bits.length;
+  const out = new Uint8Array(Math.ceil(n / 8));
+  cell.bits.forEach((bit, i) => { if (bit) out[i >> 3] |= 0x80 >> (i & 7); });
+  if (n % 8) out[n >> 3] |= 0x80 >> (n % 8);
+  return out;
+}
+function concatBytes(parts) {
+  const out = new Uint8Array(parts.reduce((sum, p) => sum + p.length, 0));
+  let offset = 0;
+  for (const p of parts) { out.set(p, offset); offset += p.length; }
+  return out;
+}
+function hexToBytes(hex) {
+  return Uint8Array.from(hex.match(/../g).map((h) => parseInt(h, 16)));
+}
+function bytesToHex(u8) {
+  return Array.from(u8, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+// The cell's representation hash (ordinary cells); a cell given only as { hash, depth } is used as is
+async function tonCellHash(cell) {
+  if (cell.hash) return cell.hash;
+  let depth = 0;
+  for (const r of cell.refs) {
+    await tonCellHash(r);
+    depth = Math.max(depth, r.depth + 1);
+  }
+  const n = cell.bits.length;
+  const repr = concatBytes([
+    Uint8Array.from([cell.refs.length, Math.floor(n / 8) + Math.ceil(n / 8)]),
+    tonCellData(cell),
+    ...cell.refs.map((r) => Uint8Array.from([r.depth >> 8, r.depth & 255])),
+    ...cell.refs.map((r) => r.hash)
+  ]);
+  cell.depth = depth;
+  cell.hash = new Uint8Array(await crypto.subtle.digest("SHA-256", repr));
+  return cell.hash;
+}
+function crc32c(bytes) {
+  let crc = 0xffffffff;
+  for (const x of bytes) {
+    crc ^= x;
+    for (let k = 0; k < 8; k++) crc = crc & 1 ? (crc >>> 1) ^ 0x82f63b78 : crc >>> 1;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+// Bag of cells with one root and a CRC32C, as base64
+async function tonBocBase64(root) {
+  await tonCellHash(root);
+  const order = [];
+  const seen = new Set();
+  const visit = (cell) => {
+    const key = bytesToHex(cell.hash);
+    if (seen.has(key)) return;
+    seen.add(key);
+    cell.refs.forEach(visit);
+    order.push(cell);
+  };
+  visit(root);
+  order.reverse(); // the root first, every cell before the cells it refers to
+  const index = new Map(order.map((cell, i) => [bytesToHex(cell.hash), i]));
+  const byteLen = (v) => { let n = 1; while (v >= 256 ** n) n++; return n; };
+  const sizeBytes = byteLen(order.length);
+  const num = (v, n) => Array.from({ length: n }, (_, i) => Number((BigInt(v) >> BigInt(8 * (n - 1 - i))) & 255n));
+  const cellsData = concatBytes(order.map((cell) => {
+    const n = cell.bits.length;
+    return concatBytes([
+      Uint8Array.from([cell.refs.length, Math.floor(n / 8) + Math.ceil(n / 8)]),
+      tonCellData(cell),
+      Uint8Array.from(cell.refs.flatMap((r) => num(index.get(bytesToHex(r.hash)), sizeBytes)))
+    ]);
+  }));
+  const offBytes = byteLen(cellsData.length);
+  const head = concatBytes([
+    Uint8Array.from([0xb5, 0xee, 0x9c, 0x72, 0x40 | sizeBytes, offBytes]),
+    Uint8Array.from([...num(order.length, sizeBytes), ...num(1, sizeBytes), ...num(0, sizeBytes)]),
+    Uint8Array.from([...num(cellsData.length, offBytes), ...num(0, sizeBytes)]),
+    cellsData
+  ]);
+  const crc = crc32c(head);
+  const boc = concatBytes([head, Uint8Array.from([crc & 255, (crc >>> 8) & 255, (crc >>> 16) & 255, crc >>> 24])]);
+  let bin = "";
+  for (const x of boc) bin += String.fromCharCode(x);
+  return btoa(bin);
+}
+function crc16(bytes) {
+  let crc = 0;
+  for (const x of bytes) {
+    crc ^= x << 8;
+    for (let k = 0; k < 8; k++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc;
+}
+// A TON address on workchain 0 or -1 (user-friendly, with its checksum, or raw "0:<hex>") → { wc, hash }, or null
+function parseTonAddress(text) {
+  const s = String(text || "").trim();
+  const raw = s.match(/^(0|-1):([0-9a-fA-F]{64})$/);
+  if (raw) return { wc: Number(raw[1]), hash: hexToBytes(raw[2].toLowerCase()) };
+  if (!/^[A-Za-z0-9+/_-]{48}$/.test(s)) return null;
+  let bin;
+  try {
+    bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  } catch (e) {
+    return null;
+  }
+  const b = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  if (b.length !== 36 || ((b[0] & 0x7f) !== 0x11 && (b[0] & 0x7f) !== 0x51)) return null;
+  if (crc16(b.subarray(0, 34)) !== ((b[34] << 8) | b[35])) return null;
+  if (b[1] !== 0 && b[1] !== 0xff) return null;
+  return { wc: b[1] === 0xff ? -1 : 0, hash: b.slice(2, 34) };
+}
+function sameTonAddress(a, b) {
+  return !!a && !!b && a.wc === b.wc && bytesToHex(a.hash) === bytesToHex(b.hash);
+}
+async function hmacSha512(key, data) {
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, data));
+}
+// The bot wallet's keys from its words: BIP-39 seed, then SLIP-0010 ed25519 m/44'/607'/0' (Tonkeeper multichain).
+// Kept in memory while this instance lives, so the next send does not spend CPU on them again
+let withdrawKeysMemo = { words: null, keys: null };
+async function withdrawWalletKeys(env) {
+  const words = String(env.WITHDRAW_WALLET_MNEMONIC || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length !== 12 && words.length !== 24) throw new Error("the wallet words must be 12 or 24 words");
+  const phrase = words.join(" ");
+  if (withdrawKeysMemo.words === phrase) return withdrawKeysMemo.keys;
+  const enc = new TextEncoder();
+  const password = await crypto.subtle.importKey("raw", enc.encode(phrase.normalize("NFKD")), "PBKDF2", false, ["deriveBits"]);
+  const seed = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-512", salt: enc.encode("mnemonic"), iterations: 2048 }, password, 512
+  ));
+  let node = await hmacSha512(enc.encode("ed25519 seed"), seed);
+  for (const index of [44, 607, 0]) {
+    const data = new Uint8Array(37);
+    data.set(node.subarray(0, 32), 1);
+    new DataView(data.buffer).setUint32(33, (index | 0x80000000) >>> 0);
+    node = await hmacSha512(node.slice(32), data);
+  }
+  const pkcs8 = concatBytes([hexToBytes("302e020100300506032b657004220420"), node.subarray(0, 32)]);
+  const privateKey = await crypto.subtle.importKey("pkcs8", pkcs8, { name: "Ed25519" }, true, ["sign"]);
+  const jwk = await crypto.subtle.exportKey("jwk", privateKey);
+  const publicKey = Uint8Array.from(atob(jwk.x.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  withdrawKeysMemo = { words: phrase, keys: { privateKey, publicKey } };
+  return withdrawKeysMemo.keys;
+}
+// The W5 (v5r1) wallet address of this public key
+async function w5r1Address(publicKey) {
+  const data = tonBuilder().uint(1, 1).uint(0, 32).uint(W5R1_WALLET_ID, 32).bytes(publicKey).uint(0, 1).end();
+  const code = { hash: hexToBytes(W5R1_CODE_HASH), depth: W5R1_CODE_DEPTH };
+  // StateInit: no split_depth, no special, code, data, no library
+  const stateInit = tonBuilder().uint(0, 1).uint(0, 1).uint(1, 1).uint(1, 1).uint(0, 1).ref(code).ref(data).end();
+  return { wc: 0, hash: await tonCellHash(stateInit) };
+}
+
+// The signed external message (BOC, base64) that makes the W5 wallet ask its USDT account (usdtWallet) to move `usdt` to dest,
+// with the comment; send mode 3 (the fee paid on top, errors ignored as W5 requires for signed messages). Its two hashes find
+// it on the chain later: request, the body that reaches the USDT account (unique by queryId), and signed, the body of the message
+async function buildUsdtTransfer(keys, wallet, seqno, validUntil, usdtWallet, dest, usdt, queryId, comment) {
+  const note = tonBuilder().uint(0, 32).bytes(new TextEncoder().encode(comment)).end();
+  const request = tonBuilder()
+    .uint(0x0f8a7ea5, 32)        // transfer (TEP-74)
+    .uint(queryId, 64)
+    .coins(usdt)
+    .address(dest)
+    .address(wallet)             // the Gram that is left comes back to the bot wallet
+    .uint(0, 1)                  // no custom payload
+    .coins(1)                    // 1 nano goes with the comment, so the receiver sees it
+    .uint(1, 1).ref(note)
+    .end();
+  const message = tonBuilder()
+    .uint(0, 1)                  // int_msg_info
+    .uint(1, 1)                  // ihr_disabled
+    .uint(1, 1)                  // bounce: refused by the USDT account, the Gram comes back
+    .uint(0, 1)                  // bounced
+    .uint(0, 2)                  // src: addr_none (the wallet's own)
+    .address(usdtWallet)
+    .coins(USDT_TRANSFER_NANO)
+    .uint(0, 1)                  // no other currencies
+    .coins(0).coins(0)           // ihr_fee, fwd_fee
+    .uint(0, 64).uint(0, 32)     // created_lt, created_at
+    .uint(0, 1)                  // no init
+    .uint(1, 1).ref(request)     // the body, in its own cell
+    .end();
+  const outList = tonBuilder().ref({ bits: [], refs: [] }).uint(0x0ec3c86d, 32).uint(3, 8).ref(message).end();
+  const signing = tonBuilder()
+    .uint(0x7369676e, 32)        // auth_signed_external
+    .uint(W5R1_WALLET_ID, 32)
+    .uint(validUntil, 32)
+    .uint(seqno, 32)
+    .uint(1, 1).ref(outList)     // the actions
+    .uint(0, 1)                  // no extended actions
+    .end();
+  const signature = new Uint8Array(await crypto.subtle.sign("Ed25519", keys.privateKey, await tonCellHash(signing)));
+  const body = tonBuilder().append(signing).bytes(signature).end();
+  const external = tonBuilder()
+    .uint(2, 2)                  // ext_in_msg_info
+    .uint(0, 2)                  // src: addr_none
+    .address(wallet)
+    .coins(0)                    // import_fee
+    .uint(0, 1)                  // no init
+    .uint(0, 1)                  // body here
+    .append(body)
+    .end();
+  return { boc: await tonBocBase64(external), request: bytesToHex(await tonCellHash(request)), signed: bytesToHex(await tonCellHash(body)) };
+}
+
+// toncenter (TONCENTER_API_KEY raises its limit); a rate limit is retried once. Returns { status, data }
+async function toncenterFetch(env, path, body) {
+  for (let attempt = 0; ; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TONCENTER_TIMEOUT_MS);
+    let res, data = null;
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (env.TONCENTER_API_KEY) headers["X-API-Key"] = env.TONCENTER_API_KEY;
+      res = await fetch(TONCENTER_URL + path, {
+        method: body ? "POST" : "GET",
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal
+      });
+      try { data = await res.json(); } catch (e) {   }
+    } finally {
+      clearTimeout(timer);
+    }
+    if (res.status === 429 && attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      continue;
+    }
+    return { status: res.status, data };
+  }
+}
+// API v2: returns result, throws on failure
+async function toncenterCall(env, path, body) {
+  const { status, data } = await toncenterFetch(env, "/v2" + path, body);
+  if (data && data.ok) return data.result;
+  throw new Error((data && data.error) || `toncenter HTTP ${status}`);
+}
+// The wallet's seqno (it goes up by one with every transfer the wallet sends)
+async function readWalletSeqno(env, walletRaw) {
+  const got = await toncenterCall(env, "/runGetMethod", { address: walletRaw, method: "seqno", stack: [] });
+  const top = got && got.exit_code === 0 && got.stack && got.stack[0];
+  if (!top || top[0] !== "num") throw new Error("the bot wallet's seqno could not be read");
+  return Number(BigInt(top[1]));
+}
+
+// The address of the bot wallet's USDT account (raw), or null when it has none yet; it never changes, so it is kept in storage
+async function usdtWalletOf(env, storage, walletRaw) {
+  const key = "usdt_wallet:" + walletRaw;
+  const kept = await storage.get(key);
+  if (kept) return kept;
+  const { status, data } = await toncenterFetch(env, "/v3/jetton/wallets?owner_address=" + encodeURIComponent(walletRaw) +
+    "&jetton_address=" + encodeURIComponent(USDT_MASTER) + "&limit=1");
+  if (!data || !Array.isArray(data.jetton_wallets)) throw new Error((data && data.error) || `toncenter HTTP ${status}`);
+  const found = data.jetton_wallets.find((w) => sameTonAddress(parseTonAddress(w.owner), parseTonAddress(walletRaw)) &&
+    sameTonAddress(parseTonAddress(w.jetton), parseTonAddress(USDT_MASTER)));
+  const address = found && parseTonAddress(found.address);
+  if (!address) return null;
+  const raw = "0:" + bytesToHex(address.hash);
+  await storage.put(key, raw);
+  return raw;
+}
+// The USDT (millionths) in that account
+async function readUsdtBalance(env, usdtWalletRaw) {
+  const got = await toncenterCall(env, "/runGetMethod", { address: usdtWalletRaw, method: "get_wallet_data", stack: [] });
+  const top = got && got.exit_code === 0 && got.stack && got.stack[0];
+  if (!top || top[0] !== "num") throw new Error("the bot wallet's USDT could not be read");
+  return BigInt(top[1]);
+}
+function formatNanoGram(nano) {
+  return (Number(nano) / 1e9).toFixed(3);
+}
+// Everything before sending: the words give WITHDRAW_WALLET_ADDRESS, the wallet is active with enough USDT, and Gram for the
+// fee; then the signed transfer. { ok: false, reason } means nothing was sent
+async function prepareWithdrawAutoSend(env, storage, row) {
+  const fail = (reason) => ({ ok: false, reason });
+  const dest = parseTonAddress(row.address);
+  if (!dest || dest.wc !== 0) return fail("the address is not a valid TON address");
+  let keys;
+  try {
+    keys = await withdrawWalletKeys(env);
+  } catch (e) {
+    return fail("WITHDRAW_WALLET_MNEMONIC is not valid (" + (e?.message || e) + ")");
+  }
+  const wallet = await w5r1Address(keys.publicKey);
+  if (!sameTonAddress(wallet, parseTonAddress(env.WITHDRAW_WALLET_ADDRESS))) {
+    return fail("Wallet not matched: the words do not give the address in WITHDRAW_WALLET_ADDRESS");
+  }
+  if (sameTonAddress(wallet, dest)) return fail("the address is the bot wallet itself");
+  if (!(row.net_usdt > 0) || row.net_usdt > WITHDRAW_AUTO_MAX_USDT) return fail("the amount can't be sent automatically");
+  const amount = BigInt(row.net_usdt);
+  const walletRaw = "0:" + bytesToHex(wallet.hash);
+  let info, seqno, gram, usdt, usdtWallet;
+  try {
+    // the seqno before the last transaction (info): one that another bot sends in between is then never counted twice
+    seqno = await readWalletSeqno(env, walletRaw);
+    info = await toncenterCall(env, "/getAddressInformation?address=" + encodeURIComponent(walletRaw));
+    if (info.state !== "active") return fail("the bot wallet is not active yet: send any small amount from it once in Tonkeeper");
+    gram = BigInt(info.balance || 0);
+    if (gram < USDT_TRANSFER_NANO + WITHDRAW_AUTO_FEE_RESERVE_NANO) {
+      return fail(`not enough Gram in the bot wallet for the network fee (it has ${formatNanoGram(gram)}, keep at least 0.06)`);
+    }
+    usdtWallet = await usdtWalletOf(env, storage, walletRaw);
+    if (!usdtWallet) return fail("the bot wallet has no USDT");
+    usdt = await readUsdtBalance(env, usdtWallet);
+    if (usdt < amount) return fail(`not enough USDT in the bot wallet (it has ${(Number(usdt) / 1e6).toFixed(2)})`);
+  } catch (e) {
+    return fail("network error (" + (e?.message || e) + ")");
+  }
+  const startedAt = Date.now();
+  const validUntil = Math.floor(startedAt / 1000) + WITHDRAW_AUTO_VALID_S;
+  const queryId = BigInt(row.id) * 4294967296n + BigInt(validUntil); // another one every time it is sent
+  const { boc, request, signed } = await buildUsdtTransfer(
+    keys, wallet, seqno, validUntil, parseTonAddress(usdtWallet), dest, amount, queryId, WITHDRAW_AUTO_COMMENT
+  );
+  return {
+    ok: true,
+    boc,
+    attempt: {
+      seqno, validUntil, request, signed, wallet: walletRaw, usdtWallet, lastLt: String(info.last_transaction_id.lt),
+      walletAfter: `${(Math.floor(Number(usdt - amount) / 1e4) / 100).toFixed(2)} USDT · ${formatNanoGram(gram)} Gram`
+    }
+  };
+}
+// Our transfer among the bot wallet's transactions made since we signed: { txHash } it left the wallet; { notSent } it surely did
+// not and never will, with the reason; {} not seen (yet). Throws when toncenter can't be read
+async function findWithdrawAutoTx(env, attempt, afterDeadline) {
+  const limit = 30;
+  // read before the transactions, so that every transfer it counts must be among them
+  const seqnoNow = afterDeadline ? await readWalletSeqno(env, attempt.wallet) : null;
+  const txs = (await toncenterCall(env,
+    "/getTransactions?address=" + encodeURIComponent(attempt.wallet) + `&limit=${limit}&archival=false`)) || [];
+  const newer = txs.filter((tx) => BigInt(tx.transaction_id.lt) > BigInt(attempt.lastLt));
+  let others = 0;
+  let unsure = false;
+  for (const tx of newer) {
+    const out = tx.out_msgs || [];
+    if (out.some((m) => parseTxHash(m.body_hash) === attempt.request)) return { txHash: parseTxHash(tx.transaction_id.hash) };
+    // the wallet took our message but sent nothing
+    if (tx.in_msg && parseTxHash(tx.in_msg.body_hash) === attempt.signed && !out.length) {
+      return { notSent: "the bot wallet could not send it (check its Gram)" };
+    }
+    if (tx.in_msg && !tx.in_msg.source) others++;
+    if (out.some((m) => sameTonAddress(parseTonAddress(m.destination), parseTonAddress(attempt.usdtWallet)))) unsure = true;
+  }
+  if (!afterDeadline) return {};
+  if (seqnoNow === attempt.seqno) {
+    return { notSent: attempt.sendError ? `the network did not accept it (${attempt.sendError})` : "the network did not accept it" };
+  }
+  // The same wallet pays for another bot too. A seqno is used once: when every one used since we signed belongs to another
+  // transfer that we can see, ours can no longer go
+  const seenAll = txs.length < limit || newer.length < txs.length;
+  if (seenAll && !unsure && others >= seqnoNow - attempt.seqno) {
+    return { notSent: "the wallet was sending another transfer at the same moment" };
+  }
+  return { unknown: `the bot wallet sent a transfer (seqno ${attempt.seqno} → ${seqnoNow}) but it was not found in its latest transactions` };
+}
+// The answer of the USDT account to our request: true it moved the USDT, false it refused (nothing left), null not seen yet
+async function usdtMoved(env, attempt) {
+  const txs = await toncenterCall(env,
+    "/getTransactions?address=" + encodeURIComponent(attempt.usdtWallet) + "&limit=20&archival=false");
+  const tx = (txs || []).find((t) => t.in_msg && parseTxHash(t.in_msg.body_hash) === attempt.request);
+  if (!tx) return null;
+  // moved: it sends on to the receiver's USDT account; refused: the Gram goes back to the bot wallet
+  return (tx.out_msgs || []).some((m) => m.destination && !sameTonAddress(parseTonAddress(m.destination), parseTonAddress(attempt.wallet)));
+}
+async function finishWithdrawAutoFailed(env, row, reason) {
+  const w = await env.DB.prepare("UPDATE withdrawals SET status = 'pending' WHERE id = ? AND status = 'sending' RETURNING *").bind(row.id).first() || row;
+  await editWithdrawAdminCopy(env, w.admin_message_id, "pending", w, { note: `⚠️ Not sent: ${escapeHtml(reason)}` }, withdrawAdminKeyboard(w));
+  await withdrawAdminNotice(env, w,
+    `⚠️ Auto-send failed for request #${w.id}\n${reason}\n\nNothing was sent. Press Accept to try again, or send it yourself and reply to the request with the TxID.`);
+}
+async function finishWithdrawAutoUnknown(env, row, detail) {
+  const w = await env.DB.prepare(
+    "UPDATE withdrawals SET status = 'pending', auto_send = 'unknown' WHERE id = ? AND status = 'sending' RETURNING *"
+  ).bind(row.id).first() || { ...row, auto_send: "unknown" };
+  await editWithdrawAdminCopy(env, w.admin_message_id, "pending", w,
+    { note: "⚠️ Auto-send result unknown: check the bot wallet on Tonviewer first. Accept is off for this request" }, withdrawAdminKeyboard(w));
+  await withdrawAdminNotice(env, w,
+    `⚠️ Auto-send result unknown for request #${w.id}\n${detail}\n\nCheck the bot wallet on Tonviewer:\n• Sent: reply to the request with its TxID\n• Not sent: send it yourself and reply with the TxID, or reject it\n\nAccept is turned off for this request, so it is never sent twice.`);
+}
+// One step of the queued request; returns true when it is finished, false when the next step is due in WITHDRAW_AUTO_POLL_MS.
+// Each step is its own alarm run, so every run stays small: the first checks, signs and sends; each later one looks once for the
+// transfer, first leaving the wallet, then moving the USDT. The attempt is saved before sending, so a run that stops in the middle
+// continues by looking for the transfer and never signs a second one
+async function stepWithdrawAutoSend(env, storage, withdrawalId) {
+  const row = await env.DB.prepare("SELECT * FROM withdrawals WHERE id = ?").bind(withdrawalId).first();
+  if (!row || row.status !== "sending") return true;
+  const key = "attempt:" + withdrawalId;
+  const attempt = await storage.get(key);
+  if (!attempt) {
+    const prepared = await prepareWithdrawAutoSend(env, storage, row);
+    if (!prepared.ok) {
+      await finishWithdrawAutoFailed(env, row, prepared.reason);
+      return true;
+    }
+    await storage.put(key, prepared.attempt);
+    try {
+      await toncenterCall(env, "/sendBoc", { boc: prepared.boc });
+    } catch (e) {
+      // it may still have reached the network: the chain decides in the next steps
+      await storage.put(key, { ...prepared.attempt, sendError: String(e?.message || e) });
+    }
+    return false;
+  }
+  const afterDeadline = Date.now() >= (attempt.txHash ? attempt.answerBy : (attempt.validUntil + WITHDRAW_AUTO_SETTLE_S) * 1000);
+  let moved = null;
+  try {
+    if (!attempt.txHash) {
+      const found = await findWithdrawAutoTx(env, attempt, afterDeadline);
+      if (found.notSent) {
+        await finishWithdrawAutoFailed(env, row, found.notSent);
+        return true;
+      }
+      if (found.unknown) {
+        await finishWithdrawAutoUnknown(env, row, found.unknown);
+        return true;
+      }
+      if (found.txHash) await storage.put(key, { ...attempt, txHash: found.txHash, answerBy: Date.now() + WITHDRAW_AUTO_USDT_MS, lateErrors: 0 });
+      return false;
+    }
+    moved = await usdtMoved(env, attempt);
+    if (moved === null && afterDeadline) {
+      await finishWithdrawAutoUnknown(env, row, `the transfer left the bot wallet, but the USDT did not answer in time\nTxID: ${attempt.txHash}`);
+      return true;
+    }
+  } catch (e) {
+    // toncenter could not be read: tried again in the next step; after the deadline, 3 failures make it unknown
+    const errors = (attempt.lateErrors || 0) + (afterDeadline ? 1 : 0);
+    if (errors >= 3) {
+      await finishWithdrawAutoUnknown(env, row, `toncenter could not be reached (${e?.message || e})`);
+      return true;
+    }
+    await storage.put(key, { ...attempt, lateErrors: errors });
+    return false;
+  }
+  if (moved === null) return false;
+  if (moved === false) {
+    await finishWithdrawAutoFailed(env, row, "the USDT account refused the transfer (check the USDT in the bot wallet)");
+    return true;
+  }
+  await approveWithdrawal(env, withdrawalId, attempt.txHash, {
+    fromStatus: "sending",
+    answer: (text) => withdrawAdminNotice(env, row, text),
+    wallet: attempt.walletAfter
+  });
+  return true;
+}
+
+// WithdrawSender (Durable Object, one instance): the queue of accepted requests, sent one at a time by its alarm,
+// one small step per alarm run
+export class WithdrawSender {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.running = false;
+  }
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname !== "/enqueue" || request.method !== "POST") return new Response("not found", { status: 404 });
+    const { id } = await request.json();
+    const queue = (await this.state.storage.get("queue")) || [];
+    if (!queue.includes(id)) queue.push(id);
+    await this.state.storage.put("queue", queue);
+    if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(Date.now());
+    return jsonResponse({ ok: true });
+  }
+  // one step of the first queued request per run (see stepWithdrawAutoSend); the next request starts once it is done
+  async alarm() {
+    if (this.running) return;
+    this.running = true;
+    try {
+      const storage = this.state.storage;
+      const queue = (await storage.get("queue")) || [];
+      if (!queue.length) return;
+      const id = queue[0];
+      // runs of this request that stopped in a row (an error, a restart or a limit; counted before the run, cleared
+      // after a normal step). After 3 it is let go: with an attempt saved it may have been sent, so it is marked
+      // unknown; without one nothing was sent
+      const stops = ((await storage.get("stops:" + id)) || 0) + 1;
+      await storage.put("stops:" + id, stops);
+      let done;
+      if (stops > 3) {
+        const row = await this.env.DB.prepare("SELECT * FROM withdrawals WHERE id = ?").bind(id).first().catch(() => null);
+        if (row && row.status === "sending") {
+          if (await storage.get("attempt:" + id)) {
+            await finishWithdrawAutoUnknown(this.env, row, "the send stopped 3 times").catch(() => null);
+          } else {
+            await finishWithdrawAutoFailed(this.env, row, "the send stopped 3 times").catch(() => null);
+          }
+        }
+        done = true;
+      } else {
+        try {
+          done = await stepWithdrawAutoSend(this.env, storage, id);
+          await storage.put("stops:" + id, 0);
+        } catch (e) {
+          console.error("withdraw auto-send step failed:", id, e?.message || e);
+          await storage.setAlarm(Date.now() + 10000);
+          return;
+        }
+      }
+      if (!done) {
+        await storage.setAlarm(Date.now() + WITHDRAW_AUTO_POLL_MS);
+        return;
+      }
+      const rest = ((await storage.get("queue")) || []).filter((x) => x !== id);
+      await storage.put("queue", rest);
+      await storage.delete(["attempt:" + id, "stops:" + id]);
+      if (rest.length) await storage.setAlarm(Date.now());
+    } finally {
+      this.running = false;
+    }
+  }
+}
+
+
 // Channel checks, the same as MinerX Realm's
 function telegramApiUrl(env, method, params) {
   const url = new URL(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`);
@@ -775,6 +1916,12 @@ async function handleTelegram(request, env, url) {
       // the player tapped Allow in the app's "allow messages" window: they came from a link and never pressed Start,
       // so this is their first message from the bot
       await sendWelcome(env, msg.chat.id, url.origin);
+    } else if (msg && msg.reply_to_message && msg.chat && msg.chat.id === ADMIN_TELEGRAM_ID &&
+               msg.from && msg.from.id === ADMIN_TELEGRAM_ID) {
+      // the admin's reply to a withdrawal request: its TxID, or a reject
+      await handleWithdrawReply(msg, env);
+    } else if (update.callback_query) {
+      await handleWithdrawButton(update.callback_query, env);
     }
   } catch (e) {
     console.error(e);
