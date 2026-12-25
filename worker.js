@@ -1543,15 +1543,25 @@ async function prepareWithdrawAutoSend(env, storage, row) {
     }
   };
 }
+// The transactions of an address after lt, newest first. toncenter's ordinary nodes no longer have the old ones, and fail the whole
+// request when they reach one (to_lt keeps them from going further back than needed): the nodes with the full history answer then
+const TRANSACTIONS_LIMIT = 10;
+async function transactionsAfter(env, address, lt) {
+  const path = "/getTransactions?address=" + encodeURIComponent(address) + `&limit=${TRANSACTIONS_LIMIT}&to_lt=${lt}&archival=`;
+  let txs;
+  try {
+    txs = await toncenterCall(env, path + "false");
+  } catch (e) {
+    txs = await toncenterCall(env, path + "true");
+  }
+  return (txs || []).filter((tx) => BigInt(tx.transaction_id.lt) > BigInt(lt));
+}
 // Our transfer among the bot wallet's transactions made since we signed: { txHash } it left the wallet; { notSent } it surely did
 // not and never will, with the reason; {} not seen (yet). Throws when toncenter can't be read
 async function findWithdrawAutoTx(env, attempt, afterDeadline) {
-  const limit = 30;
   // read before the transactions, so that every transfer it counts must be among them
   const seqnoNow = afterDeadline ? await readWalletSeqno(env, attempt.wallet) : null;
-  const txs = (await toncenterCall(env,
-    "/getTransactions?address=" + encodeURIComponent(attempt.wallet) + `&limit=${limit}&archival=false`)) || [];
-  const newer = txs.filter((tx) => BigInt(tx.transaction_id.lt) > BigInt(attempt.lastLt));
+  const newer = await transactionsAfter(env, attempt.wallet, attempt.lastLt);
   let others = 0;
   let unsure = false;
   for (const tx of newer) {
@@ -1570,17 +1580,15 @@ async function findWithdrawAutoTx(env, attempt, afterDeadline) {
   }
   // The same wallet pays for another bot too. A seqno is used once: when every one used since we signed belongs to another
   // transfer that we can see, ours can no longer go
-  const seenAll = txs.length < limit || newer.length < txs.length;
-  if (seenAll && !unsure && others >= seqnoNow - attempt.seqno) {
+  if (newer.length < TRANSACTIONS_LIMIT && !unsure && others >= seqnoNow - attempt.seqno) {
     return { notSent: "the wallet was sending another transfer at the same moment" };
   }
   return { unknown: `the bot wallet sent a transfer (seqno ${attempt.seqno} → ${seqnoNow}) but it was not found in its latest transactions` };
 }
 // The answer of the USDT account to our request: true it moved the USDT, false it refused (nothing left), null not seen yet
 async function usdtMoved(env, attempt) {
-  const txs = await toncenterCall(env,
-    "/getTransactions?address=" + encodeURIComponent(attempt.usdtWallet) + "&limit=20&archival=false");
-  const tx = (txs || []).find((t) => t.in_msg && parseTxHash(t.in_msg.body_hash) === attempt.request);
+  // logical times only grow along a transfer, so what the wallet had before it is also the limit here
+  const tx = (await transactionsAfter(env, attempt.usdtWallet, attempt.lastLt)).find((t) => t.in_msg && parseTxHash(t.in_msg.body_hash) === attempt.request);
   if (!tx) return null;
   // moved: it sends on to the receiver's USDT account; refused: the Gram goes back to the bot wallet
   return (tx.out_msgs || []).some((m) => m.destination && !sameTonAddress(parseTonAddress(m.destination), parseTonAddress(attempt.wallet)));
@@ -1649,7 +1657,7 @@ async function stepWithdrawAutoSend(env, storage, withdrawalId) {
     // toncenter could not be read: tried again in the next step; after the deadline, 3 failures make it unknown
     const errors = (attempt.lateErrors || 0) + (afterDeadline ? 1 : 0);
     if (errors >= 3) {
-      await finishWithdrawAutoUnknown(env, row, `toncenter could not be reached (${e?.message || e})`);
+      await finishWithdrawAutoUnknown(env, row, `toncenter could not be reached (${e?.message || e})${attempt.txHash ? `\nIt left the bot wallet. TxID: ${attempt.txHash}` : ""}`);
       return true;
     }
     await storage.put(key, { ...attempt, lateErrors: errors });
