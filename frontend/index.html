@@ -1662,7 +1662,7 @@ function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;
       if(m==='already_claimed'){save({});o.paid(d)}
       else if(m==='task_full'){save({});o.gone();Toast.say('This task is no longer available')}
       else if(m==='not_verified'){const n=(s.rejects||0)+1;save(o.daily?{}:{rejects:n,until:n>1?Date.now()+6e4:0});Toast.say(o.why)}
-      else if(m==='verify_failed'){save({...s,until:Date.now()+(d.retry_after||10)*1e3});Toast.say('Telegram is busy. Please try again')}
+      else if(m==='verify_failed'){const n=d.retry_after||10;save({...s,until:Date.now()+n*1e3});Toast.say(`We couldn’t check. Try again in ${n} seconds`)}
       else if(m!=='blocked')Toast.say(m==='network'?'No connection. Please try again':'Something went wrong')}
     busy=false;draw()});
   const row={draw,tick(){if(wait>0&&!document.hidden)wait--;draw()}};taskRows.push(row);draw();return row}
