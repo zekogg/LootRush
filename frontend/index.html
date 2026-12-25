@@ -1368,6 +1368,20 @@ document.addEventListener('touchstart',()=>{},{passive:true}); /* lets :active p
 const tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand()}
 /* our Telegram links: [data-tg="news"] opens one of them, [data-share] opens Telegram's "send to a friend" with the user's invite link */
 const LINKS={news:'https://t.me/LootRushNews',support:'https://t.me/Player_HelpBot',partner:'https://t.me/XTreasuryX',next:'https://t.me/NextCryptoEarn'};
+/* Coming back from a page opened over the app (openLink) or from another app: some phones have thrown the app's drawings out of graphics
+   memory by then. redrawn(canvas, draw) draws a canvas again when its memory was lost, and wakeScreen leaves the page out for one
+   frame, so the parts the phone keeps as pictures of their own (they came back as white boxes) are made anew.
+   After openLink it is done once more a moment later, when the page above has finished closing */
+const stills=[],redrawn=(cv,draw,still)=>{cv.addEventListener('contextrestored',draw);if(still)stills.push(draw)};
+let leftByLink=false,wokeAt=0;
+const wakeScreen=()=>{if(document.hidden)return;const s=$('.phone').style;requestAnimationFrame(()=>{const f=document.activeElement;s.contentVisibility='hidden';
+  requestAnimationFrame(()=>{s.contentVisibility='';if(f&&f.matches('input,textarea'))f.focus({preventScroll:true})})})};
+/* pictures that stand still draw nothing new by themselves: the moon, Saturn, the dials (stills), and an animation that is stopped
+   (the padlock, a finished game), which resize() makes draw its picture again */
+const wakeStills=()=>{stills.forEach(d=>d());document.querySelectorAll('canvas[data-lottie]').forEach(async c=>{try{const p=await c._lottie;if(p&&!(await p.isPlaying))await p.resize()}catch(_){}})};
+const cameBack=()=>{if(document.hidden||performance.now()-wokeAt<300)return;wokeAt=performance.now();wakeScreen();setTimeout(wakeStills,700);if(leftByLink){leftByLink=false;setTimeout(wakeScreen,600)}};
+document.addEventListener('visibilitychange',cameBack);
+try{tg.onEvent('activated',cameBack)}catch(_){}
 const tgLink=u=>{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1')&&tg.openTelegramLink)tg.openTelegramLink(u);else window.open(u,'_blank')};
 const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me/Loot_RushBot/play'+(id?'?startapp='+id:'')};
 const shareInvite=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.'));
@@ -1677,7 +1691,7 @@ const setCheckin=d=>{checkin={...checkin,...d};if(d.rewards)ckCards.forEach(c=>g
    with its tick until then */
 const TK_ICON={exclusive:['#a98bff','#7049e6',`<svg viewBox="0 0 24 24"><path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/></svg>`],partner:['#ffa24a','#ea6f12',`<svg viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg>`]};
 let tasksAt=0;
-const openTask=u=>{if(/^https:\/\/(www\.)?(t|telegram)\.me\//i.test(u))return tgLink(u);if(!/^https:\/\//i.test(u))return false;try{tg.openLink(u)}catch(_){window.open(u,'_blank')}};
+const openTask=u=>{if(/^https:\/\/(www\.)?(t|telegram)\.me\//i.test(u))return tgLink(u);if(!/^https:\/\//i.test(u))return false;leftByLink=true;try{tg.openLink(u)}catch(_){window.open(u,'_blank')}};
 async function loadTasks(){if(!checkin||Date.now()-tasksAt<6e5)return;tasksAt=Date.now();let d;try{d=await srv('tasks')}catch(_){tasksAt=0;return}
   taskRows.length=ckRows.length;const box={exclusive:$('#tkEx'),partner:$('#tkPa')};for(const k in box)box[k].replaceChildren();
   for(const t of d.tasks){const [c1,c2,svg]=TK_ICON[t.section],c=document.createElement('div');let done='';c.className='tk';c.style.cssText=`--t1:${c1};--t2:${c2}`;
@@ -2007,7 +2021,7 @@ function drawMoon(c){
   g.restore();
   g.beginPath();g.arc(cx,cy,R-.35,Math.PI*1.05,Math.PI*1.65);g.lineWidth=.7;g.strokeStyle='rgba(255,255,255,.75)';g.stroke();
 }
-drawSaturn($('#saturn'));drawMoon($('#moon'));
+for(const [c,d] of [[$('#saturn'),drawSaturn],[$('#moon'),drawMoon]]){const w=c.width,h=c.height;d(c);redrawn(c,()=>{c.width=w;c.height=h;d(c)},true)}
 /* ---------- VIP avatar frame: polished gold + royal-purple channel-set diamonds, Canvas 2D (no library) ----------
    VipFrame.attach(el): puts the frame on the round avatar el (absolutely positioned canvas, so nothing moves).
    The static frame is drawn once per size into a sprite; a light sweep and a few twinkles animate on top,
@@ -2176,6 +2190,7 @@ const VipFrame=(()=>{
    const kick=()=>{if(!raf&&vis&&!document.hidden)raf=requestAnimationFrame(loop)};
    new IntersectionObserver(es=>{vis=es[es.length-1].isIntersecting;kick()}).observe(cv);
    document.addEventListener('visibilitychange',kick);
+   redrawn(cv,()=>{delete sprites[a+'@'+dpr];fit();frame(g,a,dpr,0)});
    frame(g,a,dpr,0);return cv}
  return {attach,frame,sprite,K}})();
 /* VIP page: preview of the frame under the Unlock button */
@@ -2362,6 +2377,7 @@ const VipChest=(()=>{
    const kick=()=>{if(!still&&!raf&&vis&&!document.hidden)raf=requestAnimationFrame(loop)};
    new IntersectionObserver(es=>{vis=es[es.length-1].isIntersecting;kick()}).observe(cv);
    document.addEventListener('visibilitychange',kick);
+   redrawn(cv,()=>{for(const k in sprites)delete sprites[k];cv.width=cv.width;frame(g,dpr,1.3)});
    frame(g,dpr,1.3);return cv}
  return {attach,art:{body,lid,rr,lin,star}}})();
 VipChest.attach($('#vpChest'));
@@ -2686,6 +2702,7 @@ window.Toast=Toast;window.VipFrame=VipFrame;
     if(!d.reward){try{tg.HapticFeedback.notificationOccurred('error')}catch(_){}pad.animate([0,-6,6,-4,4,0].map(x=>({transform:`translateX(${x}px)`})),{duration:380});return}
     setBalance(d);Toast.show('+'+d.reward);if(pad._lottie)try{const p=await pad._lottie;await p.stop();await p.play()}catch(_){}});
  size();if(window.ResizeObserver)new ResizeObserver(size).observe(cv.parentElement);else addEventListener('resize',size);
+ redrawn(cv,()=>{W=0;size()},true);
  document.fonts&&document.fonts.ready.then(()=>draw())}
 
 /* gold reward stamp (same as Daily Lock's), top-left of a game card: coin + 2 short lines */
@@ -2908,6 +2925,7 @@ const GAMES=[
  const loop=t=>{raf=0;if(!live())return;const dt=tPrev?Math.min(.05,(t-tPrev)/1000):0;tPrev=t;step(dt);draw(t/1000);raf=requestAnimationFrame(loop)};
  const kick=()=>{if(!raf&&live()){tPrev=0;raf=requestAnimationFrame(loop)}};
  if(layout())draw(0);
+ redrawn(cv,()=>{W=0;if(layout())draw(performance.now()/1000)});
  new ResizeObserver(()=>{if(cv.clientWidth&&cv.clientWidth!==W){layout();draw(performance.now()/1000)}}).observe(cv);
  document.fonts&&document.fonts.ready.then(()=>{if(W){font=getComputedStyle(card).fontFamily||font;sprites();draw(performance.now()/1000)}});
  new IntersectionObserver(es=>{const e=es[es.length-1];vis=e.isIntersecting;
@@ -3068,6 +3086,7 @@ const GAMES=[
  const loop=t=>{raf=0;if(!live())return;const dt=tPrev?Math.min(.05,(t-tPrev)/1000):0;tPrev=t;step(dt);draw();raf=requestAnimationFrame(loop)};
  const kick=()=>{if(!raf&&live()){tPrev=0;raf=requestAnimationFrame(loop)}};
  if(layout())draw();
+ redrawn(cv,()=>{W=0;if(layout())draw()});
  new ResizeObserver(()=>{if(cv.clientWidth&&cv.clientWidth!==W){layout();draw()}}).observe(cv);
  document.fonts&&document.fonts.ready.then(()=>{if(W){font=getComputedStyle(card).fontFamily||font;sprites();draw()}});
  new IntersectionObserver(es=>{const e=es[es.length-1];vis=e.isIntersecting;if(!vis){away=true;return}if(!W)layout();kick();
@@ -3221,7 +3240,8 @@ function part(c,w){const r=R(5),X=50,Y=50,P=Math.PI;
  }}
  const cv=$('#vault'),CSS=76,k=Math.max(3,Math.ceil(devicePixelRatio||1)),W=CSS*k,S=W/100;cv.width=cv.height=W;
  const mk=w=>{const o=document.createElement('canvas');o.width=o.height=W;const c=o.getContext('2d');c.S=S;c.setTransform(S,0,0,S,0,0);part(c,w);return o};
- const LB=mk('base'),LD=mk('dial'),LS=mk('shadow'),LK=mk('knob'),LT=mk('top'),g=cv.getContext('2d');g.S=S;
+ let LB,LD,LS,LK,LT;const parts=()=>{LB=mk('base');LD=mk('dial');LS=mk('shadow');LK=mk('knob');LT=mk('top')};parts();
+ const g=cv.getContext('2d');g.S=S;
  /* knob angle keyframes (s, deg): right, hold, left, hold, home, rest */
  const KF=[[0,0],[1.1,38],[1.7,38],[2.9,-24],[3.5,-24],[4.5,0],[6,0]],CYC=6;
  const ang=t=>{t%=CYC;for(let i=1;i<KF.length;i++)if(t<=KF[i][0]){const [a0,v0]=KF[i-1],[a1,v1]=KF[i],u=(t-a0)/(a1-a0),e=u*u*(3-2*u);return (v0+(v1-v0)*e)*Math.PI/180}return 0};
@@ -3236,6 +3256,7 @@ function part(c,w){const r=R(5),X=50,Y=50,P=Math.PI;
  function sync(){const on=cur==='earn'&&!document.hidden&&!calm.matches;
   if(on){stop=false;if(!raf){t0=0;raf=requestAnimationFrame(loop)}}
   else if(raf){if(document.hidden||calm.matches){cancelAnimationFrame(raf);raf=0;frame(0)}else stop=true}}
+ redrawn(cv,()=>{parts();cv.width=W;frame(0)});
  frame(0);calm.addEventListener&&calm.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);sync();
  return {sync};
 })();
