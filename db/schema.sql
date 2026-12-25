@@ -46,7 +46,13 @@ CREATE TABLE users (
   -- Stage 7: Withdraw
   ads_today INTEGER NOT NULL DEFAULT 0,               -- ads watched on the day below (a condition for a withdrawal)
   ads_today_date TEXT,                                -- UTC day of ads_today
-  last_withdraw_request_at INTEGER                    -- one request every 24 hours, counted from here
+  last_withdraw_request_at INTEGER,                   -- one request every 24 hours, counted from here
+  -- Stage 10: Ads. How many of each Daily task on the UTC day ads_today_date
+  adsgram_ads_today INTEGER NOT NULL DEFAULT 0,
+  gigapub_ads_today INTEGER NOT NULL DEFAULT 0,
+  bonus_ads_today INTEGER NOT NULL DEFAULT 0,
+  sponsored_tasks_today INTEGER NOT NULL DEFAULT 0,
+  bonus_ad_at INTEGER                                 -- the last Bonus Ad: one every 10 minutes
 );
 -- Stage 6: the friends of a player, by the day they joined
 CREATE INDEX users_referred_by ON users (referred_by, created_at) WHERE referred_by IS NOT NULL;

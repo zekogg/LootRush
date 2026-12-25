@@ -378,7 +378,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .tk-ad{align-items:stretch}.tk-ad .bd{align-self:center}.tk-ad>.tbtn{align-self:center}
 .tk-ad .tk-col{justify-content:space-between}.tk-ad .tk-col .rw{margin-bottom:-3px}
 .tk-col .rw{height:20px;gap:3px;padding:0 7px 0 2px;border-radius:10px;font-size:11px}.tk-col .rw .goldCoin{width:15px;height:15px}
-.tk-watch svg{width:16px;height:16px}
+.tk-watch{min-width:92px;justify-content:center}.tk-watch svg{width:16px;height:16px}
 .tk-nr{display:flex;align-items:center;gap:6px;margin-top:5px}.tk-nr .tk-next{margin-top:0}.tk-nr .tk-ev{margin:-1px 0}
 .tk-next{display:block;margin-top:5px;font-style:normal;color:#ffcf4a;font:700 11.5px var(--font);white-space:nowrap}
 .rwl em{font-style:normal;color:#ffcf4a;font:700 11.5px var(--font);white-space:nowrap}
@@ -405,7 +405,26 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .spn-btn{position:relative;top:-4px;flex:none;display:flex}
 .spn-cnt{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;height:18px;padding:0 7px;border-radius:9px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.32);color:#fff;font:700 10.5px var(--font);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 .spn-cnt svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.spn .tk{margin-top:12px;background:rgba(0,0,0,.18)}
+.spn .tk{display:block;margin-top:12px;background:rgba(0,0,0,.18)}
+/* the sponsored task: AdsGram's own element (#spSlot) draws the advertiser's picture and title, the reward and the buttons in it are ours; the row
+   #spPh has the same measures and stands in while a task loads, when there is none, and past the day's limit */
+.sp-ph{display:flex;align-items:center;gap:12px}.sp-ph[hidden]{display:none}.sp-ph .ti{background:rgba(157,123,255,.16);box-shadow:none}#spMsg{height:18px}
+#spMsg:empty{width:75%;height:10px;margin:4px 0;border-radius:5px;background:rgba(157,123,255,.18)}
+.sp-ph .tbtn,.sp-ad [slot="button"],.sp-ad [slot="claim"],.sp-ad [slot="done"]{width:70px;padding:0;justify-content:center}
+.sp-rw{display:inline-flex;align-items:center;gap:7px;margin-top:7px}.sp-rw .rw{margin:0}.tk .sp-rw>b{color:#fff;font:700 11.5px var(--font);font-variant-numeric:tabular-nums}
+.sp-ad{display:block;width:100%}.sp-ad [slot="claim"].num{pointer-events:none}
+#spSlot.wait{height:0;overflow:hidden;opacity:0;pointer-events:none}
+/* "AD" on the edge of a button that shows an ad first, only while it can be tapped; out of the layout, so nothing moves */
+.act,.ds-btn,.dl-btn,.gm-btn,.pc-go{position:relative}
+:is(.act.collect,.ds-btn,.dl-btn,.gm-btn,.pc-go):not(:disabled)::after{content:"AD";position:absolute;left:50%;top:0;transform:translate(-50%,-54%);height:15px;padding:0 6px 0 15px;border-radius:8px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1.5 1.1v5.8a.6.6 0 0 0 .9.5l4.7-2.9a.6.6 0 0 0 0-1L2.4.6a.6.6 0 0 0-.9.5z' fill='%23ffcf4a'/%3E%3C/svg%3E") 6px 50%/7px no-repeat,linear-gradient(180deg,#2c394b,#18212c);
+  box-shadow:0 0 0 1px rgba(255,255,255,.26),0 2px 6px rgba(0,0,0,.45);color:#fff;font:800 9px/15px var(--font);letter-spacing:.05em;text-shadow:none;pointer-events:none}
+.pc-go:not(:disabled)::after{top:auto;bottom:0;transform:translate(-50%,54%)}
+/* over the app from the tap until the ad has ended (the ad itself shows above it) and its reward has arrived */
+.al{position:fixed;inset:0;z-index:950;display:grid;place-items:center;background:rgba(8,12,18,.66);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}.al.on{opacity:1;visibility:visible}
+.al>div{display:flex;flex-direction:column;align-items:center;min-width:170px;padding:22px 26px 19px;border-radius:24px;background:linear-gradient(180deg,#253142,#1a2330);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 44px rgba(0,0,0,.45)}
+.al i{width:38px;height:38px;border-radius:50%;border:3.5px solid rgba(255,255,255,.12);border-top-color:#58aef8}.al.on i{animation:rk-sp .8s linear infinite}
+.al b{margin-top:13px;color:#fff;font:800 15px var(--font)}.al span{height:15px;margin-top:3px;color:var(--hint);font:600 12px/15px var(--font)}
 
 /* ---------- tab bar ---------- */
 .nav{position:absolute;left:max(14px,env(safe-area-inset-left,0px));right:max(14px,env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));height:72px;z-index:20}
@@ -661,7 +680,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .tk-pan[data-p="checkin"] .tk:has(.ck-go){padding:10px 12px}
 .tk-pan[data-p="checkin"] .tk:has(.ck-go) .bd b{padding-top:0;font-size:min(13px,3.1vw);letter-spacing:-.01em}
 .tk-pan[data-p="checkin"] .bd>.rw{margin-top:6px;gap:4px;padding:0 7px 0 3px}
-.tk-pan[data-p="checkin"] .bd>.rwl{margin-top:6px;gap:6px}.tk-ev{display:inline-flex;align-items:center;gap:3px;height:16px;padding:0 6px 0 4px;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);color:rgba(255,255,255,.85);font:800 8.5px var(--font);letter-spacing:.03em;white-space:nowrap}.tk-ev svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tk-pan[data-p="checkin"] .bd>.rwl{margin-top:6px;gap:6px}.tk-ev[hidden]{display:none!important}.tk-ev{display:inline-flex;align-items:center;gap:3px;height:16px;padding:0 6px 0 4px;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);color:rgba(255,255,255,.85);font:800 8.5px var(--font);letter-spacing:.03em;white-space:nowrap}.tk-ev svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .tk-pan[data-p="checkin"] .rw{height:20px;gap:3px;padding:0 7px 0 2px;border-radius:10px;font-size:11px}.tk-pan[data-p="checkin"] .rw .goldCoin{width:15px;height:15px}
 .ck-go{height:34px;padding:0;width:min(70px,17vw);justify-content:center}
 .tbtn.join{background:linear-gradient(180deg,#b392ff,#7a4ff0);box-shadow:0 3px 0 #5230c0,inset 0 1px 0 rgba(255,255,255,.42)}
@@ -1067,21 +1086,20 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
         <div class="tk-pan" data-p="daily">
           <div class="tk-h" style="--k:#35cde3"><i></i><b>Daily</b><span class="dn">0/0 done</span></div>
           <div class="spn">
-            <div class="spn-top"><span class="ti"><svg viewBox="0 0 24 24"><path d="M3 10.5v3a1.5 1.5 0 0 0 1.5 1.5H7l6 4V5L7 9H4.5A1.5 1.5 0 0 0 3 10.5z"/><path d="M17 9a4 4 0 0 1 0 6M8 15l1 4.5"/></svg></span><div class="bd"><div class="spn-hd"><b>Sponsored tasks</b><span class="ag"><svg viewBox="0 0 24 24"><path d="m8.5 12.5 2.2 2.2 4.8-4.8"/><circle cx="12" cy="12" r="9"/></svg>AdsGram</span></div><p>Complete a partner task and earn 25 Gold</p></div></div>
-            <div class="tk" data-r="25" style="--t1:#5b6676;--t2:#3a4452"><span class="tk-col"><span class="ti"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.8"/><path d="m20.5 15-4.5-4.5L6 20"/></svg></span><span class="rw"><span class="goldCoin"></span>+25</span></span>
-            <div class="bd"><b>Sponsored task name here</b><p>Short sponsor description goes here</p></div>
-            <span class="spn-btn"><button class="tbtn" type="button">Start</button><span class="spn-cnt"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12.5" rx="2.5"/><path d="m8.5 3 3.5 3.5L15.5 3"/></svg>0/10</span></span></div>
+            <div class="spn-top"><span class="ti"><svg viewBox="0 0 24 24"><path d="M3 10.5v3a1.5 1.5 0 0 0 1.5 1.5H7l6 4V5L7 9H4.5A1.5 1.5 0 0 0 3 10.5z"/><path d="M17 9a4 4 0 0 1 0 6M8 15l1 4.5"/></svg></span><div class="bd"><div class="spn-hd"><b>Sponsored tasks</b><span class="ag"><svg viewBox="0 0 24 24"><path d="m8.5 12.5 2.2 2.2 4.8-4.8"/><circle cx="12" cy="12" r="9"/></svg>AdsGram</span></div><p>Complete a partner task and earn Gold</p></div></div>
+            <div class="tk" data-r="0" data-ad="sponsored"><div class="sp-ph" id="spPh"><span class="ti"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.8"/><path d="m20.5 15-4.5-4.5L6 20"/></svg></span>
+              <div class="bd"><b id="spMsg"></b><span class="sp-rw"><span class="rw"><span class="goldCoin"></span></span><b></b></span></div><button class="tbtn num" id="spBtn" type="button" disabled>Start</button></div><div class="wait" id="spSlot" hidden></div></div>
           </div>
           <div style="height:10px"></div>
-          <div class="tk tk-ad" data-r="200" style="--t1:#4f9cff;--t2:#1f5fd6"><span class="tk-col"><span class="ti im"><img src="img/ad-adsgram.webp" width="46" height="46" alt="" draggable="false"></span><span class="rw"><span class="goldCoin"></span>+200</span></span>
-            <div class="bd"><b>Adsgram</b><p>Watch Adsgram ads and earn Gold</p><div class="prg"><span class="bar"></span>0/10 ads</div><em class="tk-next">Next ad +20</em></div>
-            <button class="tbtn tk-watch" type="button"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4.5 3.5h15A2.5 2.5 0 0 1 22 6v9.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 15.5V6a2.5 2.5 0 0 1 2.5-2.5zM10 7.6v6.3l5.2-3.15z"/><rect x="7.5" y="19.6" width="9" height="2.2" rx="1.1"/></svg>Watch</button></div>
-          <div class="tk tk-ad" data-r="200" style="--t1:#3fd08a;--t2:#138a52"><span class="tk-col"><span class="ti im"><img src="img/ad-gigapub.webp" width="46" height="46" alt="" draggable="false"></span><span class="rw"><span class="goldCoin"></span>+200</span></span>
-            <div class="bd"><b>GigaPub</b><p>Watch GigaPub ads and earn Gold</p><div class="prg"><span class="bar"></span>0/10 ads</div><em class="tk-next">Next ad +20</em></div>
-            <button class="tbtn tk-watch" type="button"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4.5 3.5h15A2.5 2.5 0 0 1 22 6v9.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 15.5V6a2.5 2.5 0 0 1 2.5-2.5zM10 7.6v6.3l5.2-3.15z"/><rect x="7.5" y="19.6" width="9" height="2.2" rx="1.1"/></svg>Watch</button></div>
-          <div class="tk tk-ad" data-r="125" style="--t1:#ff6fae;--t2:#d0307a"><span class="tk-col"><span class="ti im"><img src="img/ad-bonus.webp" width="46" height="46" alt="" draggable="false"></span><span class="rw"><span class="goldCoin"></span>+125</span></span>
-            <div class="bd"><b>Bonus Ad</b><p>Watch bonus ads and earn Gold</p><div class="prg"><span class="bar"></span>0/5 ads</div><span class="tk-nr"><em class="tk-next">Next ad +25</em><span class="tk-ev"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>EVERY 10min</span></span></div>
-            <button class="tbtn tk-watch" type="button"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4.5 3.5h15A2.5 2.5 0 0 1 22 6v9.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 15.5V6a2.5 2.5 0 0 1 2.5-2.5zM10 7.6v6.3l5.2-3.15z"/><rect x="7.5" y="19.6" width="9" height="2.2" rx="1.1"/></svg>Watch</button></div>
+          <div class="tk tk-ad" data-r="0" data-ad="adsgram" style="--t1:#4f9cff;--t2:#1f5fd6"><span class="tk-col"><span class="ti im"><img src="img/ad-adsgram.webp" width="46" height="46" alt="" draggable="false"></span><span class="rw"><span class="goldCoin"></span></span></span>
+            <div class="bd"><b>Adsgram</b><p>Watch Adsgram ads and earn Gold</p><div class="prg"><span class="bar"></span><span></span></div><em class="tk-next"></em></div>
+            <button class="tbtn tk-watch" type="button" disabled><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4.5 3.5h15A2.5 2.5 0 0 1 22 6v9.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 15.5V6a2.5 2.5 0 0 1 2.5-2.5zM10 7.6v6.3l5.2-3.15z"/><rect x="7.5" y="19.6" width="9" height="2.2" rx="1.1"/></svg>Watch</button></div>
+          <div class="tk tk-ad" data-r="0" data-ad="gigapub" style="--t1:#3fd08a;--t2:#138a52"><span class="tk-col"><span class="ti im"><img src="img/ad-gigapub.webp" width="46" height="46" alt="" draggable="false"></span><span class="rw"><span class="goldCoin"></span></span></span>
+            <div class="bd"><b>GigaPub</b><p>Watch GigaPub ads and earn Gold</p><div class="prg"><span class="bar"></span><span></span></div><em class="tk-next"></em></div>
+            <button class="tbtn tk-watch" type="button" disabled><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4.5 3.5h15A2.5 2.5 0 0 1 22 6v9.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 15.5V6a2.5 2.5 0 0 1 2.5-2.5zM10 7.6v6.3l5.2-3.15z"/><rect x="7.5" y="19.6" width="9" height="2.2" rx="1.1"/></svg>Watch</button></div>
+          <div class="tk tk-ad" data-r="0" data-ad="bonus" style="--t1:#ff6fae;--t2:#d0307a"><span class="tk-col"><span class="ti im"><img src="img/ad-bonus.webp" width="46" height="46" alt="" draggable="false"></span><span class="rw"><span class="goldCoin"></span></span></span>
+            <div class="bd"><b>Bonus Ad</b><p>Watch bonus ads and earn Gold</p><div class="prg"><span class="bar"></span><span></span></div><span class="tk-nr"><em class="tk-next"></em><span class="tk-ev"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span></span></span></span></div>
+            <button class="tbtn tk-watch" type="button" disabled><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4.5 3.5h15A2.5 2.5 0 0 1 22 6v9.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 15.5V6a2.5 2.5 0 0 1 2.5-2.5zM10 7.6v6.3l5.2-3.15z"/><rect x="7.5" y="19.6" width="9" height="2.2" rx="1.1"/></svg>Watch</button></div>
         </div>
         <div class="tk-pan" data-p="checkin" hidden>
           <div class="tk-h" style="--k:#a3e635"><i></i><b>Check-in</b><span class="dn">0/0 done</span></div>
@@ -1216,7 +1234,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       <div class="ws-p2" hidden>
         <div class="ws-send ws-sendb"><span>You withdraw</span><b><span class="usdtCoin"></span><span id="wdShow">0.00 USDT</span></b></div>
         <div class="ws-rq-h"><b>Complete to unlock</b><span id="wdDone">0/2 done</span></div>
-        <div class="ws-rq" style="--c:#3dc9ff"><span class="ws-rqi"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><div class="ws-sb"><b id="wdAdT"></b><div class="ws-pg" id="wdAd"><i><u style="width:0%"></u></i><span></span></div></div><button class="ws-go" type="button">Watch</button></div>
+        <div class="ws-rq" style="--c:#3dc9ff"><span class="ws-rqi"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><div class="ws-sb"><b id="wdAdT"></b><div class="ws-pg" id="wdAd"><i><u style="width:0%"></u></i><span></span></div></div><button class="ws-go" id="wdWatch" type="button">Watch</button></div>
         <div class="ws-rq" style="--c:#5ec4f3"><span class="ws-rqi"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5c.6-3.6 3.2-5.6 6.5-5.6 1.5 0 2.8.4 3.9 1.1"/><path d="M18 13.5v6M15 16.5h6"/></svg></span><div class="ws-sb"><b id="wdFrT"></b><div class="ws-pg" id="wdFr"><i><u style="width:0%"></u></i><span></span><em>One time task</em></div></div><button class="ws-go" type="button" data-share>Invite</button></div>
         <button class="ws-btn ws-bb" id="wdSend" type="button" disabled><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>Withdraw</button>
         <p class="ws-tip">Withdrawals are reviewed and sent within 24 hours.</p>
@@ -1235,6 +1253,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       <div class="ws-line"><span>Minimum <b><span class="cv-min"></span> Gold</b></span></div>
       <button class="ws-btn ws-bb" id="cvGo" type="button" disabled>Enter an amount</button>
     </div></div>
+  <div class="al" id="adBox" role="status"><div><i></i><b></b><span></span></div></div>
   <!-- Profile sheet: the name, username and ID come from Telegram, the stats and the join date from the server; the VIP days are a
        sample value until VIP is built. Opens from the avatar in the top bar. -->
   <div class="ws ws-vb" id="wsVb" hidden><div class="ws-dim" data-ws-close></div>
@@ -1487,13 +1506,14 @@ function render(){
   if(run){$('#collectIn').textContent=fmtT(Math.ceil((mine.ms-gone)/1000));act.style.setProperty('--fill',(gone/mine.ms*100).toFixed(2)+'%')}
   act.disabled=mineBusy||m==='done'||run||m==='load'}
 const setMining=d=>{mine={...mine,...d};if(d.gold)$('#goldRate b').textContent='+'+d.gold;render()};
-setInterval(()=>{render();renderStreak();renderGames();renderLock();tickTasks()},1000);
+setInterval(()=>{render();renderStreak();renderGames();renderLock();tickTasks();if(cur==='tasks')drawAds()},1000);
 /* a request of a button: when the server refuses, it sends what is really stored and the page shows that */
 const stored=d=>{if(d.gold!=null||d.usdt!=null)setBalance(d);if(d.mining)setMining(d.mining);if(d.streak)setStreak(d.streak);if(d.games)setGames(d.games);if(d.lock)setLock(d.lock);if(d.checkin)setCheckin(d.checkin)};
 const ask=async(path,data)=>{try{return await srv(path,data)}catch(e){stored(e.data||{});return null}};
 act.addEventListener('click',async()=>{
   if(mineBusy||mode!=='start'&&mode!=='collect')return;const collect=mode==='collect';mineBusy=true;render();
-  const d=await ask(collect?'mine/claim':'mine/start');mineBusy=false;if(!d)return render();
+  if(collect&&!await adGate()){mineBusy=false;return render()} /* only collecting shows an ad first */
+  const d=await ask(collect?'mine/claim':'mine/start');adBox();mineBusy=false;if(!d)return render();
   if(!collect){setMining(d.mining);
     orb.animate([{filter:'brightness(1)'},{filter:'brightness(1.25)',offset:.35},{filter:'brightness(1)'}],{duration:520,easing:'ease-out'});return}
   const from=st.goldBal,t0=performance.now();st.goldBal=d.gold;setMining(d.mining);if(cur!=='earn'){setBalance(d);return}
@@ -1516,7 +1536,8 @@ function renderStreak(){if(!streak)return;
   if(got)$('#dsIn').textContent=fmtT(Math.ceil((864e5-now%864e5)/1000))}
 const setStreak=d=>{streak={...streak,...d};streakKey='';renderStreak()};
 $('#dsClaim').addEventListener('click',async()=>{if(!streak||streakBusy)return;streakBusy=true;renderStreak();
-  const d=await ask('streak/claim');streakBusy=false;if(!d)return renderStreak();setBalance(d);setStreak(d.streak);Toast.show('+'+d.reward)});
+  if(!await adGate()){streakBusy=false;return renderStreak()}
+  const d=await ask('streak/claim');adBox();streakBusy=false;if(!d)return renderStreak();setBalance(d);setStreak(d.streak);Toast.show('+'+d.reward)});
 
 /* ---------- games: each once a UTC day; the server picks the prize and pays it, the card then plays the result that belongs to it.
    games = {date, played: [ids]} as stored + prizes, the one list of all games (6, lowest to highest).
@@ -1532,7 +1553,8 @@ const setGames=d=>{const first=!games;games={...games,...d};if(first)for(const i
 /* asks for a game: {prize: place in the list, reward} or null. The balance is right at once, the top bar shows it with the
    result (gameWon), or after 9 s if the player left before that */
 const playGame=async id=>{const c=gameCards[id];if(!games||c.busy||playedToday(id))return null;c.busy=true;renderGames();
-  const d=await ask('game/play',{game:id});if(!d){c.busy=false;renderGames();return null}
+  if(!await adGate()){c.busy=false;renderGames();return null}
+  const d=await ask('game/play',{game:id});adBox();if(!d){c.busy=false;renderGames();return null}
   st.goldBal=d.gold;setGames(d.games);prof.games++;c.late=setTimeout(()=>setBalance({gold:st.goldBal}),9000);return d};
 const gameWon=(id,d)=>{clearTimeout(gameCards[id].late);gameCards[id].busy=false;renderGames();setBalance({gold:st.goldBal});Toast.show('+'+d.reward)};
 
@@ -1550,8 +1572,10 @@ const setLock=d=>{lock={...lock,...d};if(d.reward)$('#dlRew').textContent='+'+d.
  const E={invalid_code:'This code does not exist',code_exhausted:'This code reached its usage limit',already_redeemed:'You already used this code',network:'No connection. Please try again'};
  const go=async()=>{if(busy)return;const code=inp.value.trim();if(!code){Toast.say('Enter a code first');inp.focus();return}
    busy=true;b.disabled=true;b.style.minWidth=b.offsetWidth+'px';
-   try{const d=await srv('promo/redeem',{code});setBalance(d);inp.value='';inp.blur();Toast.show('+'+(d.currency==='usdt'?d.reward/1e6:fmtGold(d.reward)),d.currency)}
-   catch(e){if(e.message!=='blocked')Toast.say(E[e.message]||'Something went wrong');for(let n=5;n;n--){b.textContent=n;await new Promise(r=>setTimeout(r,1000))}b.textContent='Redeem'}
+   try{if(adGated)await srv('promo/redeem',{code,check:true}); /* no ad for a code that cannot be redeemed */
+     if(!await adGate()){busy=b.disabled=false;return}
+     const d=await srv('promo/redeem',{code});adBox();setBalance(d);inp.value='';inp.blur();Toast.show('+'+(d.currency==='usdt'?d.reward/1e6:fmtGold(d.reward)),d.currency)}
+   catch(e){adBox();if(e.message!=='blocked')Toast.say(E[e.message]||'Something went wrong');for(let n=5;n;n--){b.textContent=n;await new Promise(r=>setTimeout(r,1000))}b.textContent='Redeem'}
    busy=false;b.disabled=false};
  b.addEventListener('click',go);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){inp.blur();go()}})}
 
@@ -1586,7 +1610,7 @@ function wakeIcons(k){setTimeout(()=>{if(cur!==k||document.hidden)return;
   document.querySelectorAll(k==='earn'?'#lbOpen canvas':`.view[data-v="${k}"] .sx-icon>canvas`).forEach(async c=>{if(!c._lottie)return;
     try{const p=await c._lottie;if(await p.isFrozen)await p.unfreeze();if(!(await p.isPlaying))await p.play()}catch(_){}})},380)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeIcons(cur)});
-function go(k){if(k===cur)return;const prev=cur;cur=k;if(k==='tasks'){taskRows.forEach(r=>r.draw());loadTasks()}$('#scroll').dataset.v=k;blob.getAnimations().forEach(a=>a.cancel());
+function go(k){if(k===cur)return;const prev=cur;cur=k;if(k==='tasks'){taskRows.forEach(r=>r.draw());loadTasks();drawAds();setTimeout(Sponsored.open)}$('#scroll').dataset.v=k;blob.getAnimations().forEach(a=>a.cancel());
   tabs.forEach(t=>t.classList.toggle('on',t.dataset.k===k));earn.classList.toggle('on',k==='earn');$('#midlb').classList.toggle('on',k==='earn');
   const a=geo(prev),b=geo(k),col=k==='earn'?'#dfe6ef':colOf(k);
   /* the chrome line drops its gradient as it grows back; the colour slides to the new tab's */
@@ -1631,7 +1655,7 @@ function tkRefresh(){let left=0;
     const b=document.querySelector(`.tk-cat[data-p="${pn.dataset.p}"] .badge`);b.textContent=all.length-done.length||''});
   $('.tab[data-k="tasks"] .badge').textContent=checkin&&document.querySelectorAll('.tk[data-ck]:not(.done)').length||''; /* Check-in tasks still to do */
   $('#steVal').textContent=left.toLocaleString('en-US')}
-function tkShow(p){tkCats.forEach(c=>c.classList.toggle('on',c.dataset.p===p));tkPans.forEach(pn=>pn.hidden=pn.dataset.p!==p)}
+function tkShow(p){tkCats.forEach(c=>c.classList.toggle('on',c.dataset.p===p));tkPans.forEach(pn=>pn.hidden=pn.dataset.p!==p);if(p==='daily')Sponsored.open()}
 tkCats.forEach(c=>{c.addEventListener('click',()=>tkShow(c.dataset.p));
   /* hold the pressed look ≥120 ms so even a quick tap visibly sinks */
   let t0=0;const up=()=>{if(!c.classList.contains('press'))return;setTimeout(()=>c.classList.remove('press'),Math.max(0,120-(performance.now()-t0)))};
@@ -1694,6 +1718,118 @@ async function loadTasks(){if(!checkin||Date.now()-tasksAt<6e5)return;tasksAt=Da
     const row=taskRow(t.id,c,{first:'Start',act:()=>openTask(t.link),why:CK_JOIN,path:'tasks/claim',data:{id:t.id},ready:()=>true,done:()=>done,paid:()=>{done='Done'},
       gone:()=>{c.remove();taskRows.splice(taskRows.indexOf(row),1);none();tkRefresh()}})}
   const none=()=>$('#tkPaNo').classList.toggle('on',!box.partner.children.length);none();tkRefresh()}
+/* ---------- Ads (the same system as in MinerX-Realm) ----------
+   Daily ads (Tasks → Daily) pay Gold: AdsGram, GigaPub and the Bonus Ad, plus AdsGram's sponsored task. A gate ad comes before Collect Rewards, the Daily
+   Streak, each game, the Daily Lock and a promo code, and pays nothing: GigaPub first, then AdsGram's gate block. Each of them counts for the withdrawal,
+   for the Profile and for being an active friend. The server counts and pays only what the networks report to it: the app shows the reward at once and
+   checks once with /api/user, a minute after the last ad.
+   AD_IDS: block ids of AdsGram, project id of GigaPub. Empty = not connected yet: its Daily card says Soon; with neither gigapub nor gate, the buttons
+   work without an ad */
+const AD_IDS={adsgram:'',bonus:'',gate:'',sponsored:'',gigapub:''},AD_DEBUG=false;
+const adGated=!!(AD_IDS.gigapub||AD_IDS.gate);
+let gigaReady=false;const adBlocks={};
+const adBlock=k=>{if(!adBlocks[k]&&window.Adsgram&&/^(\d+|int-\d+)$/.test(AD_IDS[k]))try{adBlocks[k]=Adsgram.init({blockId:AD_IDS[k],debug:AD_DEBUG})}catch(e){console.error('AdsGram:',e)}return adBlocks[k]};
+/* AdsGram resolves with {done}; done: false was not watched to the end */
+const adShow=async k=>{const x=await adBlock(k).show();if(x&&x.done===false)throw x};
+/* the networks' scripts, asked for once the account is known to be allowed in */
+let adsAsked=false;
+const loadAds=()=>{if(adsAsked)return;adsAsked=true;const add=(src,ok,no)=>{const s=document.createElement('script');s.async=true;s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s);return s};
+  if(AD_IDS.adsgram||AD_IDS.bonus||AD_IDS.gate||AD_IDS.sponsored)add('https://sad.adsgram.ai/js/sad.min.js',()=>drawAds());
+  if(!/^\d+$/.test(AD_IDS.gigapub))return;
+  const hosts=['https://ad.gigapub.tech','https://ru-ad.gigapub.tech'],next=()=>{const h=hosts.shift();if(!h)return;let t=0;
+    const s=add(h+'/script?id='+AD_IDS.gigapub,()=>{clearTimeout(t);gigaReady=true;drawAds()},()=>{clearTimeout(t);next()});t=setTimeout(()=>{s.onload=s.onerror=null;s.src='';next()},15e3)};next()};
+/* adBox('AdsGram'): an ad is on its way; adBox(''): it was watched, the reward is; adBox(): away */
+const adBox=via=>{const b=$('#adBox');b.classList.toggle('on',via!=null);if(via==null)return;b.querySelector('b').textContent=via?'Loading ad…':'Verifying…';b.querySelector('span').textContent=via&&'via '+via};
+/* an ad the server counts: the Profile and the withdrawal's "ads today" */
+const adCounted=()=>{const day=dayUTC(serverNow());if(prof)prof.ads++;if(wd){wd.ads=wd.ads_date===day?wd.ads+1:1;wd.ads_date=day}};
+/* the ad before a claim or a game: true = go on. Then adBox stays until the caller has its answer */
+const adGate=async()=>{if(!adGated)return true;
+  if(gigaReady&&typeof window.showGiga==='function'){adBox('GigaPub');try{await window.showGiga({showTag:'gate'});adCounted();adBox('');return true}catch(_){}}
+  let why='Ad not available right now';
+  if(adBlock('gate')){adBox('AdsGram');try{await adShow('gate');adCounted();adBox('');return true}catch(_){why='Ad was not completed'}}
+  adBox();Toast.say(why);return false};
+/* one check a minute after the last ad that paid; not in the middle of a game or of another ad */
+let adCheckT=0,adCheck=false;
+const adCheckLater=paid=>{if(paid)adCheck=true;clearTimeout(adCheckT);if(adCheck)adCheckT=setTimeout(()=>{
+  if($('#adBox').classList.contains('on')||mineBusy||streakBusy||lockBusy||Object.values(gameCards).some(c=>c.busy))return adCheckLater();adCheck=false;loadUser()},6e4)};
+/* a wait of ms kept on the phone, so opening the app again does not skip it */
+const adWait=(k,ms)=>{const K='lr_ad_'+k;let t=0;try{t=+localStorage.getItem(K)||0}catch(_){}const left=t-Date.now();return left>0&&left<=ms?t:0},adWaitSet=(k,t)=>{try{localStorage.setItem('lr_ad_'+k,t)}catch(_){}return t};
+
+/* the Daily cards. ads = {date, done: {adsgram, gigapub, bonus, sponsored}, bonus_at} as stored + tasks: {reward, limit, every} of each */
+let ads=null;const AD_WAIT=1e4,adDone=k=>ads.date===dayUTC(serverNow())?ads.done[k]:0;
+const adPaid=k=>{const day=dayUTC(serverNow());if(ads.date!==day){ads.date=day;for(const x in ads.done)ads.done[x]=0}
+  ads.done[k]++;adCounted();const n=ads.tasks[k].reward;setBalance({gold:st.goldBal+n});Toast.show('+'+n);adCheckLater(true)};
+const adRows=['adsgram','gigapub','bonus'].map(k=>{const card=$(`.tk[data-ad="${k}"]`),b=card.querySelector('.tbtn'),q=x=>card.querySelector(x),icon=b.innerHTML;let busy=false,until=k==='bonus'?0:adWait(k,AD_WAIT),key='';
+  const ready=()=>k==='gigapub'?gigaReady:!!adBlock(k);
+  const view=()=>{const t=ads.tasks[k],left=Math.ceil((k==='bonus'?ads.bonus_at+t.every-serverNow():until-Date.now())/1e3);
+    return !ready()?['num','Soon']:adDone(k)>=t.limit?['off','Done']:left>0?['num',k==='bonus'?fmtT(left):left]:['','Watch']};
+  const draw=()=>{if(!ads)return;const t=ads.tasks[k],n=adDone(k),[c,x]=view(),full=n>=t.limit,now=[c,x,n,busy].join();if(now===key)return;key=now;
+    b.className='tbtn tk-watch '+c;b.disabled=busy||!!c;if(c)b.textContent=x;else b.innerHTML=icon;
+    q('.bar').style.setProperty('--p',n/t.limit*100+'%');q('.prg span+span').textContent=n+'/'+t.limit+' ads';q('.tk-next').textContent=full?'Come back tomorrow':'Next ad +'+t.reward;
+    if(t.every){q('.tk-ev').hidden=full;q('.tk-ev span').textContent=`EVERY ${t.every/6e4}min`}
+    goldTag(card,t.reward*t.limit);card.dataset.r=AD_IDS[k]?t.reward*(t.limit-n):0;card.classList.toggle('done',full);tkRefresh()};
+  b.addEventListener('click',async()=>{if(!ads||busy||view()[0])return;busy=true;draw();adBox(k==='gigapub'?'GigaPub':'AdsGram');clearTimeout(adCheckT);
+    try{if(k==='gigapub')await window.showGiga('main');else await adShow(k);
+      if(k==='bonus')ads.bonus_at=serverNow();else until=adWaitSet(k,Date.now()+AD_WAIT);adPaid(k)}
+    catch(_){Toast.say('Ad was not completed');adCheckLater()}
+    adBox();busy=false;draw()});
+  return draw});
+const drawAds=()=>{adRows.forEach(f=>f());Sponsored.draw()},setAds=d=>{ads=d;loadAds();drawAds()};
+
+/* The sponsored task: AdsGram picks the advertiser's task and checks that it was done. One is asked for only while its card is seen; the next one 30 s
+   after the last was paid (AdsGram asks for that much between two), or 45 s after there was none.
+   view: load, task (AdsGram's element), none (Come back later), wait (the 30 s, after the app was opened again), limit */
+const Sponsored=(()=>{const card=$('.tk[data-ad="sponsored"]'),ph=$('#spPh'),slot=$('#spSlot'),msg=$('#spMsg'),btn=$('#spBtn'),NEXT=3e4,RETRY=45e3,LOAD=15e3,MIN=2e3;
+  const on=/^task-\d+$/.test(AD_IDS.sponsored);let view='load',el=null,asked=0,pending=false,opened=false,wait=0,tLoad=0,tNext=0,key='';
+  const T=()=>ads.tasks.sponsored,full=()=>adDone('sponsored')>=T().limit,count=()=>adDone('sponsored')+'/'+T().limit;
+  const seen=()=>!document.hidden&&cur==='tasks'&&card.getClientRects().length>0;
+  const show=v=>{view=v;draw()};
+  const draw=()=>{if(!ads)return;if(on&&full()&&view!=='limit'&&!el){view='limit'}else if(view==='limit'&&!full()){view='load';asked=0;setTimeout(open)}
+    const now=[view,count(),!!el].join();if(now===key)return;key=now;const t=T(),n=adDone('sponsored'),task=view==='task';
+    ph.hidden=task;slot.hidden=!task&&view!=='load';slot.classList.toggle('wait',!task);
+    msg.textContent=!on?'Coming soon':view==='load'?'':view==='limit'?'Come back tomorrow':'Come back later';
+    const done=view==='limit'||view==='wait';btn.textContent=!on?'Soon':done?'Done':'Start';btn.className='tbtn '+(on&&done?'off':'num');
+    goldTag(card,t.reward);ph.querySelector('.sp-rw>b').textContent=count();if(el)parts(el,'[data-sp-n]').forEach(x=>x.textContent=count());
+    card.dataset.r=on?t.reward*(t.limit-n):0;card.classList.toggle('done',full());tkRefresh()};
+  /* our nodes in AdsGram's element and any copy it drew of them */
+  const parts=(e,q)=>[...new Set([e,e.shadowRoot,...e._ours].flatMap(r=>r?[...(r.matches?.(q)?[r]:[]),...r.querySelectorAll(q)]:[]))];
+  const drop=()=>{clearTimeout(tNext);clearTimeout(tLoad);if(!el)return;clearInterval(el._t);el._ro?.disconnect();el.remove();el=null};
+  const none=()=>{drop();if(full())return show('limit');adWaitSet('retry',asked+RETRY);show('none')};
+  const load=()=>{pending=false;drop();if(full())return show('limit');asked=Date.now();show('load');
+    tLoad=setTimeout(()=>{if(view==='load'&&!el)none()},LOAD); /* its script never came */
+    window.customElements?.whenDefined('adsgram-task').then(()=>{if(view==='load'&&!el)mount()})};
+  const ask=()=>{if(seen())load();else{pending=true;show('load')}};
+  /* Done on a task that was not claimed here: AdsGram has no new one */
+  const stale=e=>!e._claimed&&parts(e,'[slot="done"]').some(n=>n.getClientRects().length>0);
+  const mount=()=>{const e=el=document.createElement('adsgram-task');e.className='sp-ad';e.setAttribute('data-block-id',AD_IDS.sponsored);e.setAttribute('data-debug',String(AD_DEBUG));
+    for(const [k,v] of [['icon-size',46],['icon-border-radius',14],['icon-title-gap',12],['button-width',70]])e.style.setProperty('--adsgram-task-'+k,v+'px');
+    e.innerHTML=`<span slot="reward" class="sp-rw"><span class="rw"><span class="goldCoin"></span>+${T().reward}</span><b data-sp-n>${count()}</b></span><div slot="button" class="tbtn">Start</div><div slot="claim" class="tbtn claim">Claim</div><div slot="done" class="tbtn off">Done</div>`;
+    e._ours=[...e.children];
+    /* Claim counts 3 s down after Start. Taps are caught on the element itself, before AdsGram's own handlers, as it may draw copies of our nodes */
+    const claim=n=>parts(e,'[slot="claim"]').forEach(x=>{x.textContent=n||'Claim';x.classList.toggle('claim',!n);x.classList.toggle('num',!!n)});let left=0,started=false;
+    e.addEventListener('click',ev=>{const at=ev.composedPath(),part=at.slice(0,at.indexOf(e)).map(n=>n.getAttribute?.('slot')).find(Boolean);
+      if(part==='claim'&&left){ev.stopImmediatePropagation();ev.preventDefault();return}
+      if(part==='claim')e._claimed=true;
+      if(!started&&(part==='button'||!part)){started=true;left=3;claim(left);setTimeout(()=>{if(left)claim(left)},50);e._t=setInterval(()=>{claim(--left);if(!left)clearInterval(e._t)},1000)}},true);
+    e.addEventListener('reward',()=>{e._claimed=true;adPaid('sponsored');draw();clearTimeout(tNext);
+      if(full()){tNext=setTimeout(()=>{drop();show('limit')},MIN);return}
+      adWaitSet('next',Date.now()+NEXT);tNext=setTimeout(()=>{drop();ask()},NEXT)});
+    for(const x of ['onBannerNotFound','onTooLongSession'])e.addEventListener(x,()=>{if(el===e)none()});
+    e.addEventListener('onError',()=>Toast.say('Complete the task fully, then try again'));
+    /* shown once AdsGram has drawn it, so an empty row is never seen */
+    const ready=()=>{if(el!==e)return;if(view==='task'){if(stale(e))none();return}
+      if(view==='load'&&e.getBoundingClientRect().height>0){clearTimeout(tLoad);tLoad=setTimeout(()=>{if(el===e&&view==='load')stale(e)?none():show('task')},Math.max(0,asked+MIN-Date.now()))}};
+    if(window.ResizeObserver)(e._ro=new ResizeObserver(ready)).observe(e);slot.appendChild(e);if(!window.ResizeObserver)show('task')};
+  /* Daily is on the screen */
+  const open=()=>{if(!on||!ads||cur!=='tasks'||!seen())return;
+    if(!opened){opened=true;if(full())return show('limit');
+      if(wait=adWait('next',NEXT)){show('wait');tNext=setTimeout(ask,wait-Date.now());return}
+      const r=adWait('retry',RETRY);if(r){asked=r-RETRY;return show('none')}
+      return load()}
+    if(pending||view==='load'&&!asked)load();else if(view==='none'&&!full()&&Date.now()-asked>=RETRY)load()};
+  document.addEventListener('visibilitychange',()=>{if(pending)open()});
+  return {draw,open}})();
+
 /* ---------- Friends. The totals come with /api/user when the app opens, so opening the section asks nothing; the names are asked for when My
    Friends is opened, 30 at a time (shown 10 at a time). Both are kept on the phone for 10 min. frRates = {join, active, percent, ads, min} from
    the server; fr = {at, totals: {count, active, earned, ready, share}, listAt, list, more} ---------- */
@@ -1778,6 +1914,7 @@ let setMoney; /* the server's rates and limits, see Convert below */
    $('#wdGet').textContent=f2(wNet(c));const lk=Math.floor(st.locked*100+1e-6);$('#wdStep').classList.toggle('lk',lk>0&&c*1e4>wFree());$('#wdStep b').textContent=`Deposited ${(lk/100).toLocaleString('en-US',{minimumFractionDigits:2})} USDT is for in-bot purchases only`;wN.disabled=left>0||!!bad||!c||!a;wN.firstChild.textContent=left>0?'Next in '+fmtT(Math.ceil(left/1000)):bad||'Continue';wN.lastElementChild.style.display=left>0||bad?'none':''};
  const wNeeds=()=>{const ads=wd.ads_date===dayUTC(serverNow())?wd.ads:0,fr1=fr.totals?fr.totals.active:0,put=(id,n,of)=>{const e=$(id);n=Math.min(n,of);e.querySelector('u').style.width=n/of*100+'%';e.querySelector('span').textContent=n+'/'+of;return n>=of};
    const n=put('#wdAd',ads,wd.need_ads)+put('#wdFr',fr1,wd.need_friends);$('#wdDone').textContent=n+'/2 done';wS2.disabled=wBusy||n<2};
+ $('#wdWatch').addEventListener('click',()=>{close(wW);tkShow('daily');go('tasks')});
  wA.addEventListener('input',()=>{wA.value=num(wA.value);pc.forEach(b=>b.classList.remove('on'));wUpd()});
  wR.addEventListener('input',wUpd);
  pc.forEach(b=>b.addEventListener('click',()=>{pc.forEach(x=>x.classList.toggle('on',x===b));wA.value=f2(Math.floor(wFree()*b.dataset.p/1e4)/100);wUpd()}));
@@ -1975,7 +2112,7 @@ const loadUser=async(n=0)=>{let d;
   try{d=await srv('user',{device_id:getDeviceId(),friends:frOld('at')})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else retryUser=true;return}
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
   if(d.linked)return blockedScreen('link',{account:d.linked.account});
-  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);prof=d.user.profile;drawProfile();
+  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);prof=d.user.profile;drawProfile();setAds(d.user.ads);
   if(d.user.gift){window.LR_GIFT={gold:d.user.gift,collect:()=>{const take=n=>srv('gift').then(setBalance,e=>{if(e.message==='not_available')loadUser();else if(n)setTimeout(()=>take(n-1),3000)});take(2);askMessages()}};
     const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}
   else if($('#ld')&&!$('.ld.out'))addEventListener('loading-done',askMessages,{once:true});else askMessages()};
@@ -2710,10 +2847,10 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  cv.addEventListener('focus',draw);cv.addEventListener('blur',draw);
  $('#dlGo').addEventListener('click',async()=>{haptic('medium');if(!lock||lockBusy||lock.date===dayUTC(serverNow()))return;
     const code=[0,1,2].map(i=>wrap(Math.round(tgt[i]??val[i]))).join('');if(code==='000'){Toast.say('Roll the dials first');return} /* 000 is never the code */
-    lockBusy=true;renderLock();let d=null;
+    lockBusy=true;renderLock();let d=null;if(!await adGate()){lockBusy=false;return renderLock()}
     try{d=await srv('lock/open',{code})}catch(e){if(e.data?.gold!=null)stored(e.data);
       else if(e.message!=='blocked')Toast.say({not_ready:'Today\'s code is not ready yet',network:'No connection. Please try again'}[e.message]||'Something went wrong')}
-    lockBusy=false;if(d)setLock(d.lock);renderLock();if(!d)return;const pad=$('#dlPad');
+    adBox();lockBusy=false;if(d)setLock(d.lock);renderLock();if(!d)return;const pad=$('#dlPad');
     if(!d.reward){try{tg.HapticFeedback.notificationOccurred('error')}catch(_){}pad.animate([0,-6,6,-4,4,0].map(x=>({transform:`translateX(${x}px)`})),{duration:380});return}
     setBalance(d);Toast.show('+'+d.reward);if(pad._lottie)try{const p=await pad._lottie;await p.stop();await p.play()}catch(_){}});
  size();if(window.ResizeObserver)new ResizeObserver(size).observe(cv.parentElement);else addEventListener('resize',size);

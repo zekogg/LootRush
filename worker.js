@@ -36,6 +36,16 @@ const FRIENDS_PAGE = 30; // friends sent at once; the app shows them 10 at a tim
 const FRIENDS_OF = "referred_by = ?1 AND linked_to IS NULL";
 const FRIEND_ACTIVE = `(ads_watched >= ${FRIEND_ACTIVE_ADS} AND joined_news_channel_at IS NOT NULL)`;
 const FRIEND_GOLD = `(${FRIEND_JOIN_GOLD} + ${FRIEND_ACTIVE_GOLD} * ${FRIEND_ACTIVE} + gold_from_tasks * ${FRIEND_TASKS_PERCENT} / 100)`;
+// Ads, as in MinerX-Realm. Daily tasks pay Gold: AdsGram, GigaPub, the Bonus Ad (every: ms between two) and AdsGram's sponsored
+// tasks, each up to its limit a UTC day. A gate ad (shown before a claim or a game) pays nothing. Every one of them counts in
+// ads_watched and ads_today. Only the networks' own servers report an ad (see countAd), never the app
+const ADS = {
+  adsgram: { reward: 20, limit: 10 },
+  gigapub: { reward: 20, limit: 10 },
+  bonus: { reward: 25, limit: 5, every: 10 * 60 * 1000 },
+  sponsored: { reward: 25, limit: 10 }
+};
+const BONUS_AD_EARLY_MS = 60 * 1000; // the report of an ad may come later than that of the ad before it did
 // Convert: Gold into USDT, one way. 1 Gold = 10 millionths, so 10,000 Gold = 0.1 USDT
 const CONVERT_USDT_PER_GOLD = 10;
 const CONVERT_MIN_GOLD = 1000;
@@ -94,6 +104,11 @@ export default {
       }
     }
 
+    if (request.method === "GET") {
+      if (url.pathname === "/api/ads/reward") return handleAdsgramReward(url, env);
+      if (url.pathname === "/api/gigapub/postback") return handleGigapubPostback(url, env);
+    }
+
     return new Response("Not found", { status: 404 });
   },
 
@@ -122,6 +137,7 @@ async function handleGetUser(request, env, url, ctx) {
             u.games_date, u.games_mask, u.lock_date, u.lock_solved,
             u.checkin_date, u.checkin_mask, u.story_at, u.gold_from_friends,
             u.ads_today, u.ads_today_date, u.last_withdraw_request_at,
+            u.adsgram_ads_today, u.gigapub_ads_today, u.bonus_ads_today, u.sponsored_tasks_today, u.bonus_ad_at,
             u.created_at, u.gold_earned, u.ads_watched, u.games_played, u.best_streak,
             (SELECT COALESCE(SUM(net_usdt), 0) FROM withdrawals WHERE telegram_id = u.telegram_id AND status = 'approved') AS withdrawn,
             u.linked_to, u.banned_at, d.telegram_id AS device_owner
@@ -195,6 +211,11 @@ async function handleGetUser(request, env, url, ctx) {
       games: { ...gamesView(user), prizes: GAME_PRIZES },
       lock: { ...lockView(user), reward: LOCK_REWARD_GOLD },
       checkin: { ...checkinView(user), rewards: CHECKIN_REWARDS, story_ms: STORY_EVERY_MS },
+      ads: {
+        date: user.ads_today_date, bonus_at: user.bonus_ad_at,
+        done: { adsgram: user.adsgram_ads_today, gigapub: user.gigapub_ads_today, bonus: user.bonus_ads_today, sponsored: user.sponsored_tasks_today },
+        tasks: ADS
+      },
       friends: {
         join: FRIEND_JOIN_GOLD, active: FRIEND_ACTIVE_GOLD, percent: FRIEND_TASKS_PERCENT, ads: FRIEND_ACTIVE_ADS, min: FRIENDS_MIN_CLAIM,
         // the app asks for the totals only when the ones it keeps are older than 10 minutes
@@ -422,8 +443,16 @@ async function handlePromoRedeem(request, env) {
   const { telegramId } = auth;
   const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
   if (!code) return jsonResponse({ error: "missing_code" }, 400);
-  const promo = await env.DB.prepare("SELECT reward, currency FROM promo_codes WHERE code = ?").bind(code).first();
+  const promo = await env.DB.prepare("SELECT reward, currency, max_uses, uses_count FROM promo_codes WHERE code = ?").bind(code).first();
   if (!promo) return jsonResponse({ error: "invalid_code" }, 404);
+  // check only (the app asks before its ad, so no ad is shown for a code that cannot be redeemed): the same answers
+  // as a redeem, nothing is written; the redeem after the ad checks everything again
+  if (body.check === true) {
+    const used = await env.DB.prepare("SELECT 1 FROM promo_redemptions WHERE telegram_id = ? AND code = ?").bind(telegramId, code).first();
+    if (used) return jsonResponse({ error: "already_redeemed" }, 409);
+    if (promo.max_uses != null && promo.uses_count >= promo.max_uses) return jsonResponse({ error: "code_exhausted" }, 409);
+    return jsonResponse({ ok: true });
+  }
   // One transaction, all or nothing: the redemption is recorded only if this user has not used the code and it
   // has uses left; the counter and the reward each follow only if the statement before them changed a row.
   // (user, code) is the table's primary key, so the same user can never be recorded twice.
@@ -574,6 +603,58 @@ async function handleTasksClaim(request, env) {
     return refused(env, telegramId, claimed ? "already_claimed" : "task_full");
   }
   return jsonResponse({ gold: row.gold, reward: task.reward });
+}
+
+// /api/ads/reward: AdsGram's Reward URL, …?secret=…&userid=[userId] and, for its other blocks, &task=gate, bonus_ad or sponsored
+async function handleAdsgramReward(url, env) {
+  if (!env.ADSGRAM_REWARD_SECRET || url.searchParams.get("secret") !== env.ADSGRAM_REWARD_SECRET) return new Response("forbidden", { status: 403 });
+  const task = url.searchParams.get("task") || "";
+  const kind = { "": "adsgram", gate: "gate", bonus_ad: "bonus", sponsored: "sponsored" }[task];
+  return countAd(env, url.searchParams.get("userid"), kind);
+}
+
+// /api/gigapub/postback: GigaPub's postback, …?uid=…&tag=…&secret=…. The tag is gate for a gate ad
+async function handleGigapubPostback(url, env) {
+  if (!env.GIGAPUB_POSTBACK_SECRET || url.searchParams.get("secret") !== env.GIGAPUB_POSTBACK_SECRET) return new Response("forbidden", { status: 403 });
+  return countAd(env, url.searchParams.get("uid"), url.searchParams.get("tag") === "gate" ? "gate" : "gigapub");
+}
+
+// One watched ad: the reward and all counters in one write, which refuses it past the day's limit, so nothing is read first.
+// Every ad moves ads_today_date, so the counts of all the tasks share that day and start again together with it
+async function countAd(env, userId, kind) {
+  if (!kind || !/^\d{1,15}$/.test(userId || "")) return new Response("bad request", { status: 200 });
+  const telegramId = Number(userId);
+  const ad = ADS[kind]; // a gate ad has none
+  const columns = { adsgram: "adsgram_ads_today", gigapub: "gigapub_ads_today", bonus: "bonus_ads_today", sponsored: "sponsored_tasks_today" };
+  const today = (column) => `CASE WHEN ads_today_date = ?2 THEN ${column} ELSE 0 END`;
+  const set = ["ads_watched = ads_watched + 1", `ads_today = ${today("ads_today")} + 1`, "ads_today_date = ?2"];
+  for (const k in columns) set.push(`${columns[k]} = ${today(columns[k])}${k === kind ? " + 1" : ""}`);
+  let where = "";
+  const values = [telegramId, todayUTC()];
+  if (ad) {
+    set.push(`gold = gold + ${ad.reward}`, `gold_earned = gold_earned + ${ad.reward}`);
+    where += ` AND ${today(columns[kind])} < ${ad.limit}`;
+    if (ad.every) {
+      const now = Date.now();
+      set.push("bonus_ad_at = ?3");
+      where += " AND (bonus_ad_at IS NULL OR bonus_ad_at <= ?4)";
+      values.push(now, now - ad.every + BONUS_AD_EARLY_MS);
+    }
+  }
+  const row = await env.DB.prepare(
+    `UPDATE users SET ${set.join(", ")} WHERE telegram_id = ?1${where} AND ${CAN_PLAY}
+     RETURNING ads_watched, referred_by, joined_news_channel_at`
+  ).bind(...values).first();
+  if (!row) return new Response("not counted", { status: 200 });
+  // A friend is active with FRIEND_ACTIVE_ADS ads and the news channel. One who joined it without the Check-in task: Telegram is
+  // asked once, at that very ad (the count goes up one at a time, so only one ad ever sees it)
+  if (row.referred_by && row.ads_watched === FRIEND_ACTIVE_ADS && !row.joined_news_channel_at) {
+    const member = await fetchChatMemberOnce(env, CHECKIN_CHANNELS.news, telegramId);
+    if (member.state === "member") {
+      await env.DB.prepare("UPDATE users SET joined_news_channel_at = COALESCE(joined_news_channel_at, ?) WHERE telegram_id = ?").bind(Date.now(), telegramId).run();
+    }
+  }
+  return new Response("OK", { status: 200 });
 }
 
 // what the friends brought: reads one row for each friend. collected = the inviter's gold_from_friends; share = the part of
