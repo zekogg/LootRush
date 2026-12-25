@@ -1559,8 +1559,8 @@ async function transactionsAfter(env, address, lt) {
 // Our transfer among the bot wallet's transactions made since we signed: { txHash } it left the wallet; { notSent } it surely did
 // not and never will, with the reason; {} not seen (yet). Throws when toncenter can't be read
 async function findWithdrawAutoTx(env, attempt, afterDeadline) {
-  // read before the transactions, so that every transfer it counts must be among them
-  const seqnoNow = afterDeadline ? await readWalletSeqno(env, attempt.wallet) : null;
+  // read before the transactions, so that its last one must be among them
+  const now = afterDeadline ? await toncenterCall(env, "/getAddressInformation?address=" + encodeURIComponent(attempt.wallet)) : null;
   const newer = await transactionsAfter(env, attempt.wallet, attempt.lastLt);
   let others = 0;
   let unsure = false;
@@ -1575,15 +1575,19 @@ async function findWithdrawAutoTx(env, attempt, afterDeadline) {
     if (out.some((m) => sameTonAddress(parseTonAddress(m.destination), parseTonAddress(attempt.usdtWallet)))) unsure = true;
   }
   if (!afterDeadline) return {};
-  if (seqnoNow === attempt.seqno) {
-    return { notSent: attempt.sendError ? `the network did not accept it (${attempt.sendError})` : "the network did not accept it" };
+  // "Not sent" lets Accept be pressed again, so it needs proof: the wallet as it was after our transfer had expired (a toncenter
+  // node can be behind the network, and would not show a transfer that went), and all its transactions up to then without ours
+  const lastLt = BigInt(now.last_transaction_id.lt);
+  if (!(Number(now.sync_utime) > attempt.validUntil)) throw new Error("its data is behind the network");
+  if (lastLt > BigInt(attempt.lastLt) && !newer.some((tx) => BigInt(tx.transaction_id.lt) >= lastLt)) throw new Error("the latest transactions are missing");
+  if (newer.length >= TRANSACTIONS_LIMIT || unsure) {
+    return { unknown: "the bot wallet sent other transfers at the same moment, and this one was not found among them" };
   }
-  // The same wallet pays for another bot too. A seqno is used once: when every one used since we signed belongs to another
-  // transfer that we can see, ours can no longer go
-  if (newer.length < TRANSACTIONS_LIMIT && !unsure && others >= seqnoNow - attempt.seqno) {
-    return { notSent: "the wallet was sending another transfer at the same moment" };
-  }
-  return { unknown: `the bot wallet sent a transfer (seqno ${attempt.seqno} → ${seqnoNow}) but it was not found in its latest transactions` };
+  // the same wallet pays for another bot too: its transfer can take our turn
+  return {
+    notSent: others ? "the wallet was sending another transfer at the same moment"
+      : "the network did not accept it" + (attempt.sendError ? ` (${attempt.sendError})` : "")
+  };
 }
 // The answer of the USDT account to our request: true it moved the USDT, false it refused (nothing left), null not seen yet
 async function usdtMoved(env, attempt) {
@@ -1601,7 +1605,7 @@ async function finishWithdrawAutoFailed(env, row, reason) {
 }
 async function finishWithdrawAutoUnknown(env, row, detail) {
   const w = await env.DB.prepare(
-    "UPDATE withdrawals SET status = 'pending', auto_send = 'unknown' WHERE id = ? AND status = 'sending' RETURNING *"
+    "UPDATE withdrawals SET status = 'pending', auto_send = 'unknown' WHERE id = ? AND status IN ('sending', 'pending') RETURNING *"
   ).bind(row.id).first() || { ...row, auto_send: "unknown" };
   await editWithdrawAdminCopy(env, w.admin_message_id, "pending", w,
     { note: "⚠️ Auto-send result unknown: check the bot wallet on Tonviewer first. Accept is off for this request" }, withdrawAdminKeyboard(w));
@@ -1614,9 +1618,15 @@ async function finishWithdrawAutoUnknown(env, row, detail) {
 // continues by looking for the transfer and never signs a second one
 async function stepWithdrawAutoSend(env, storage, withdrawalId) {
   const row = await env.DB.prepare("SELECT * FROM withdrawals WHERE id = ?").bind(withdrawalId).first();
-  if (!row || row.status !== "sending") return true;
   const key = "attempt:" + withdrawalId;
   const attempt = await storage.get(key);
+  if (!row || row.status !== "sending") {
+    // back to pending although it was signed (the button got no answer from the queue): it may have been sent, so Accept goes off
+    if (attempt && row && row.status === "pending" && !row.auto_send) {
+      await finishWithdrawAutoUnknown(env, row, "it may have been sent, although the button said it was not");
+    }
+    return true;
+  }
   if (!attempt) {
     const prepared = await prepareWithdrawAutoSend(env, storage, row);
     if (!prepared.ok) {
@@ -1689,7 +1699,7 @@ export class WithdrawSender {
     if (url.pathname !== "/enqueue" || request.method !== "POST") return new Response("not found", { status: 404 });
     const { id } = await request.json();
     const queue = (await this.state.storage.get("queue")) || [];
-    if (!queue.includes(id)) queue.push(id);
+    queue.push(id); // also when it is still first in the queue: its last send is just ending, and this is a new one
     await this.state.storage.put("queue", queue);
     if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(Date.now());
     return jsonResponse({ ok: true });
@@ -1703,6 +1713,7 @@ export class WithdrawSender {
       const queue = (await storage.get("queue")) || [];
       if (!queue.length) return;
       const id = queue[0];
+      const alarmIn = (ms) => storage.setAlarm(Date.now() + ms);
       // runs of this request that stopped in a row (an error, a restart or a limit; counted before the run, cleared
       // after a normal step). After 3 it is let go: with an attempt saved it may have been sent, so it is marked
       // unknown; without one nothing was sent
@@ -1710,13 +1721,17 @@ export class WithdrawSender {
       await storage.put("stops:" + id, stops);
       let done;
       if (stops > 3) {
-        const row = await this.env.DB.prepare("SELECT * FROM withdrawals WHERE id = ?").bind(id).first().catch(() => null);
-        if (row && row.status === "sending") {
-          if (await storage.get("attempt:" + id)) {
-            await finishWithdrawAutoUnknown(this.env, row, "the send stopped 3 times").catch(() => null);
-          } else {
-            await finishWithdrawAutoFailed(this.env, row, "the send stopped 3 times").catch(() => null);
+        try {
+          const row = await this.env.DB.prepare("SELECT * FROM withdrawals WHERE id = ?").bind(id).first();
+          if (row && row.status === "sending") {
+            const finish = await storage.get("attempt:" + id) ? finishWithdrawAutoUnknown : finishWithdrawAutoFailed;
+            await finish(this.env, row, "the send stopped 3 times");
           }
+        } catch (e) {
+          // the database cannot be reached: kept until it can, or the request would stay in "sending" for ever
+          console.error("withdraw auto-send not finished:", id, e?.message || e);
+          await alarmIn(60000);
+          return;
         }
         done = true;
       } else {
@@ -1725,15 +1740,15 @@ export class WithdrawSender {
           await storage.put("stops:" + id, 0);
         } catch (e) {
           console.error("withdraw auto-send step failed:", id, e?.message || e);
-          await storage.setAlarm(Date.now() + 10000);
+          await alarmIn(10000);
           return;
         }
       }
       if (!done) {
-        await storage.setAlarm(Date.now() + WITHDRAW_AUTO_POLL_MS);
+        await alarmIn(WITHDRAW_AUTO_POLL_MS);
         return;
       }
-      const rest = ((await storage.get("queue")) || []).filter((x) => x !== id);
+      const rest = ((await storage.get("queue")) || []).slice(1);
       await storage.put("queue", rest);
       await storage.delete(["attempt:" + id, "stops:" + id]);
       if (rest.length) await storage.setAlarm(Date.now());
@@ -1833,7 +1848,7 @@ async function authenticateRequest(request, env, preParsedBody) {
     return { ok: false, response: jsonResponse({ error: "invalid_init_data" }, 401) };
   }
   const params = new URLSearchParams(initData);
-  if (Date.now() / 1000 - Number(params.get("auth_date")) > INIT_DATA_MAX_AGE_SECONDS) {
+  if (!(Date.now() / 1000 - Number(params.get("auth_date")) <= INIT_DATA_MAX_AGE_SECONDS)) { // also when it is not a number
     return { ok: false, response: jsonResponse({ error: "expired" }, 401) };
   }
   const userJson = params.get("user");
