@@ -32,7 +32,13 @@ CREATE TABLE users (
   games_played INTEGER NOT NULL DEFAULT 0,            -- Profile: Games played (all time)
   -- Stage 4: Daily Lock
   lock_date TEXT,                                     -- UTC day of the last try (one a day)
-  lock_solved INTEGER NOT NULL DEFAULT 0              -- 1 = that try was right
+  lock_solved INTEGER NOT NULL DEFAULT 0,             -- 1 = that try was right
+  -- Stage 5: Tasks
+  checkin_date TEXT,                                  -- UTC day of checkin_mask
+  checkin_mask INTEGER NOT NULL DEFAULT 0,            -- Check-in tasks done that day, one bit per task (CHECKIN_DAILY in worker.js)
+  story_at INTEGER,                                   -- the last "Post A Story" paid
+  joined_news_channel_at INTEGER,                     -- the first "Join Our News Channel" done (a condition for an active friend)
+  tasks_done INTEGER NOT NULL DEFAULT 0               -- Profile: Tasks done (all time)
 );
 
 -- Each phone (random id kept by the app) and the first account opened on it
@@ -60,4 +66,23 @@ CREATE TABLE promo_redemptions (
   telegram_id INTEGER NOT NULL,
   code TEXT NOT NULL,
   PRIMARY KEY (telegram_id, code)
+) WITHOUT ROWID;
+
+-- Stage 5: Exclusive and Partner tasks, and who did which
+CREATE TABLE tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  section TEXT NOT NULL CHECK (section IN ('exclusive', 'partner')),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  icon TEXT,                                          -- a small picture as a data: URL, NULL = the section's icon
+  link TEXT NOT NULL,                                 -- https://…; a public channel is checked if the bot is an admin there
+  reward INTEGER NOT NULL CHECK (reward > 0),
+  max_claims INTEGER,                                 -- NULL = no limit
+  claims_count INTEGER NOT NULL DEFAULT 0,
+  pinned_at INTEGER
+);
+CREATE TABLE task_claims (
+  telegram_id INTEGER NOT NULL,
+  task_id INTEGER NOT NULL,
+  PRIMARY KEY (telegram_id, task_id)
 ) WITHOUT ROWID;
