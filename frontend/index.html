@@ -1645,7 +1645,8 @@ $('#frCopy').addEventListener('click',async e=>{const b=e.currentTarget,s=b.quer
 /* ---------- Check-in, Exclusive and Partner: one button that steps Go / Copy / Start → 3, 2, 1 → Check (the server checks and pays) → Done.
    Share and the story cannot be checked: 5 s, then Claim. The seconds count only while the app is on the screen, so they wait for the
    player to come back. The step is kept on the phone (lr_step_…), since Telegram may reload the app meanwhile; Check-in starts over every UTC day.
-   A task whose channel was not joined goes back to Start, from the second time on after 60 s; when Telegram does not answer, Check waits 10 s ---------- */
+   A task whose channel was not joined goes back to Start, from the second time on after 60 s; when Telegram does not answer, Check waits 10 s,
+   and the second time in a row it goes back to the first step ---------- */
 const taskRows=[];
 function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;let s={},wait=0,busy=false;
   try{s=JSON.parse(localStorage.getItem(K))||{}}catch(_){}
@@ -1662,7 +1663,7 @@ function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;
       if(m==='already_claimed'){save({});o.paid(d)}
       else if(m==='task_full'){save({});o.gone();Toast.say('This task is no longer available')}
       else if(m==='not_verified'){const n=(s.rejects||0)+1;save(o.daily?{}:{rejects:n,until:n>1?Date.now()+6e4:0});Toast.say(o.why)}
-      else if(m==='verify_failed'){const n=d.retry_after||10;save({...s,until:Date.now()+n*1e3});Toast.say(`We couldn’t check. Try again in ${n} seconds`)}
+      else if(m==='verify_failed'){const n=d.retry_after||10,f=(s.fails||0)+1;save({...s,until:Date.now()+n*1e3,...(f>1?{day:'',fails:0}:{fails:f})});Toast.say(`We couldn’t check. Try again in ${n} seconds`)}
       else if(m!=='blocked')Toast.say(m==='network'?'No connection. Please try again':'Something went wrong')}
     busy=false;draw()});
   const row={draw,tick(){if(wait>0&&!document.hidden)wait--;draw()}};taskRows.push(row);draw();return row}
