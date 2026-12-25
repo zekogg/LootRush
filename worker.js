@@ -523,7 +523,7 @@ async function handleCheckinClaim(request, env) {
   const reward = CHECKIN_REWARDS[task];
   const now = Date.now();
   const paid = "gold = gold + ?1, gold_earned = gold_earned + ?1, gold_from_tasks = gold_from_tasks + ?1, tasks_done = tasks_done + 1";
-  const back = "RETURNING gold, checkin_date, checkin_mask, story_at";
+  const back = "RETURNING gold, checkin_date, checkin_mask, story_at, joined_news_channel_at, ads_watched, referred_by";
   // joined_news_channel_at: the first time the news channel task was done (a condition for an active friend); with enough ads
   // watched before it, that is also the moment the player becomes active (became_active_at, for Weekly Leaders)
   const row = await (task === "story"
@@ -533,13 +533,14 @@ async function handleCheckinClaim(request, env) {
       ).bind(reward, now, telegramId, now - STORY_EVERY_MS + 2000)
     : env.DB.prepare(
         `UPDATE users SET ${paid}, checkin_mask = CASE WHEN checkin_date = ?2 THEN checkin_mask | ?3 ELSE ?3 END, checkin_date = ?2,
-                joined_news_channel_at = COALESCE(joined_news_channel_at, ?5),
-                became_active_at = CASE WHEN ?5 IS NOT NULL AND joined_news_channel_at IS NULL AND ads_watched >= ${FRIEND_ACTIVE_ADS} AND referred_by IS NOT NULL
-                                        THEN ?5 ELSE became_active_at END
+                joined_news_channel_at = COALESCE(joined_news_channel_at, ?5)
          WHERE telegram_id = ?4 AND ${CAN_PLAY} AND (checkin_date IS NOT ?2 OR checkin_mask & ?3 = 0) ${back}`
       ).bind(reward, todayUTC(), bit, telegramId, task === "news" ? now : null)
   ).first();
   if (!row) return refused(env, telegramId, "already_claimed");
+  if (task === "news" && row.joined_news_channel_at === now && row.referred_by && row.ads_watched >= FRIEND_ACTIVE_ADS) {
+    await env.DB.prepare("UPDATE users SET became_active_at = ?1 WHERE telegram_id = ?2 AND became_active_at IS NULL").bind(now, telegramId).run();
+  }
   return jsonResponse({ gold: row.gold, reward, checkin: checkinView(row) });
 }
 
@@ -642,20 +643,19 @@ async function countAd(env, userId, kind) {
   let where = "";
   const now = Date.now();
   const week = weekStartUTC();
-  const values = [telegramId, todayUTC(), week, shiftUTCDate(week, -7), now];
+  const values = [telegramId, todayUTC(), week, shiftUTCDate(week, -7)];
   // last week's count is kept beside this week's, so an ad after Friday 00:00 never takes a winner's place away
   set.push(
     "ads_last_week = CASE ads_week_start WHEN ?3 THEN ads_last_week WHEN ?4 THEN ads_this_week ELSE 0 END",
-    "ads_this_week = CASE WHEN ads_week_start = ?3 THEN ads_this_week ELSE 0 END + 1", "ads_week_start = ?3",
-    `became_active_at = CASE WHEN ads_watched = ${FRIEND_ACTIVE_ADS - 1} AND joined_news_channel_at IS NOT NULL AND referred_by IS NOT NULL THEN ?5 ELSE became_active_at END`
+    "ads_this_week = CASE WHEN ads_week_start = ?3 THEN ads_this_week ELSE 0 END + 1", "ads_week_start = ?3"
   );
   if (ad) {
     set.push(`gold = gold + ${ad.reward}`, `gold_earned = gold_earned + ${ad.reward}`);
     where += ` AND ${today(columns[kind])} < ${ad.limit}`;
     if (ad.every) {
-      set.push("bonus_ad_at = ?5");
-      where += " AND (bonus_ad_at IS NULL OR bonus_ad_at <= ?6)";
-      values.push(now - ad.every + BONUS_AD_EARLY_MS);
+      set.push("bonus_ad_at = ?6");
+      where += " AND (bonus_ad_at IS NULL OR bonus_ad_at <= ?5)";
+      values.push(now - ad.every + BONUS_AD_EARLY_MS, now);
     }
   }
   const row = await env.DB.prepare(
@@ -664,11 +664,14 @@ async function countAd(env, userId, kind) {
   ).bind(...values).first();
   if (!row) return new Response("not counted", { status: 200 });
   // A friend is active with FRIEND_ACTIVE_ADS ads and the news channel. One who joined it without the Check-in task: Telegram is
-  // asked once, at that very ad (the count goes up one at a time, so only one ad ever sees it)
-  if (row.referred_by && row.ads_watched === FRIEND_ACTIVE_ADS && !row.joined_news_channel_at) {
-    const member = await fetchChatMemberOnce(env, CHECKIN_CHANNELS.news, telegramId);
-    if (member.state === "member") {
-      await env.DB.prepare("UPDATE users SET joined_news_channel_at = ?1, became_active_at = ?1 WHERE telegram_id = ?2 AND joined_news_channel_at IS NULL").bind(Date.now(), telegramId).run();
+  // asked once, at that very ad (the count goes up one at a time, so only one ad ever sees it). The moment is written on its own:
+  // named in the UPDATE above, its index would cost an active friend a second written row on every ad
+  if (row.referred_by && row.ads_watched === FRIEND_ACTIVE_ADS) {
+    const joined = row.joined_news_channel_at || (await fetchChatMemberOnce(env, CHECKIN_CHANNELS.news, telegramId)).state === "member";
+    if (joined) {
+      await env.DB.prepare(
+        "UPDATE users SET joined_news_channel_at = COALESCE(joined_news_channel_at, ?1), became_active_at = ?1 WHERE telegram_id = ?2 AND became_active_at IS NULL"
+      ).bind(Date.now(), telegramId).run();
     }
   }
   return new Response("OK", { status: 200 });
