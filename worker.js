@@ -47,6 +47,13 @@ const WITHDRAW_EVERY_MS = 24 * 60 * 60 * 1000;
 const WITHDRAW_ADS_TODAY = 10;
 const WITHDRAW_ACTIVE_FRIENDS = 1;
 const HISTORY_ROWS = 5;
+// Deposit: USDT on TON to the bot wallet (WITHDRAW_WALLET_ADDRESS), with the player's Telegram ID as the memo. A press on Check
+// looks for it DEPOSIT_CHECK_MAX_ATTEMPTS times
+const DEPOSIT_MIN_USDT = 1000000; // 1 USDT
+const DEPOSIT_CHECK_TIMEOUT_MS = 120_000;
+const DEPOSIT_CHECK_MAX_ATTEMPTS = 8;
+const DEPOSIT_CHECK_FIRST_DELAY_MS = 5_000;
+const DEPOSIT_CHECK_RETRY_DELAY_MS = 15_000;
 const PAYOUTS_ROWS = 15;
 // the signed data Telegram gives the app when it opens is refused after this long, so a stolen copy cannot be used for ever
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
@@ -76,6 +83,8 @@ export default {
         if (url.pathname === "/api/friends") return await handleFriends(request, env);
         if (url.pathname === "/api/friends/claim") return await handleFriendsClaim(request, env);
         if (url.pathname === "/api/convert") return await handleConvert(request, env);
+        if (url.pathname === "/api/deposit/check") return await handleDepositCheck(request, env);
+        if (url.pathname === "/api/deposit/status") return await handleDepositStatus(request, env);
         if (url.pathname === "/api/withdraw") return await handleWithdraw(request, env, ctx);
         if (url.pathname === "/api/history") return await handleHistory(request, env);
         if (url.pathname === "/api/payouts") return await handlePayouts(request, env);
@@ -173,6 +182,7 @@ async function handleGetUser(request, env, url, ctx) {
       usdt: user.usdt, // millionths of a USDT
       locked_usdt: user.locked_usdt, // the part of usdt that cannot be withdrawn
       convert: { usdt: CONVERT_USDT_PER_GOLD, min: CONVERT_MIN_GOLD },
+      deposit: { address: depositAddress(env), memo: String(telegramId), min: DEPOSIT_MIN_USDT },
       withdraw: {
         ...withdrawView(user), min: WITHDRAW_MIN_CENTS * 10000, fee: WITHDRAW_FEE_PERCENT, every_ms: WITHDRAW_EVERY_MS,
         need_ads: WITHDRAW_ADS_TODAY, need_friends: WITHDRAW_ACTIVE_FRIENDS
@@ -637,6 +647,160 @@ async function handleConvert(request, env) {
   return jsonResponse({ gold: row.gold, usdt: row.usdt, received: body.gold * CONVERT_USDT_PER_GOLD });
 }
 
+// ===== Deposit =====
+// The same steps as in MinerX Realm: Check starts the player's own DepositChecker, which reads the chain a few times, stops at
+// the newest transfer with the player's memo, and credits it once (deposits.tx_hash is unique). Here the transfer is USDT, so it
+// is looked for in the last TRANSACTIONS_LIMIT transactions of the bot wallet's USDT account
+function depositAddress(env) {
+  const wallet = parseTonAddress(env.WITHDRAW_WALLET_ADDRESS);
+  return wallet ? friendlyTonAddress(wallet) : "";
+}
+function depositChecker(env, telegramId) {
+  return env.DEPOSIT_CHECKER.get(env.DEPOSIT_CHECKER.idFromName(`user_${telegramId}`));
+}
+
+// /api/deposit/check: starts looking, or joins the search that is already running
+async function handleDepositCheck(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  if (!depositAddress(env)) return jsonResponse({ error: "deposit_not_configured" }, 500);
+  const res = await depositChecker(env, auth.telegramId).fetch("https://do/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ telegramId: auth.telegramId })
+  });
+  return jsonResponse(await res.json());
+}
+
+// /api/deposit/status: pending, found, already_processed, below_minimum or timeout; amount is the transfer, in millionths
+async function handleDepositStatus(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  const data = await (await depositChecker(env, telegramId).fetch("https://do/status")).json();
+  if (data.status === "found" || data.status === "already_processed") {
+    const row = await env.DB.prepare("SELECT usdt, locked_usdt FROM users WHERE telegram_id = ?").bind(telegramId).first();
+    return jsonResponse({ ...data, ...row });
+  }
+  return jsonResponse(data);
+}
+
+// The newest USDT transfer to the bot wallet with this memo, as { deposit: { txHash, usdt }, small }. small: the amount of a newer
+// one under the minimum; it does not hide the deposit, or anybody could stop a player's deposit with 0.01 USDT and their memo.
+// When USDT arrives, the USDT account tells its owner with a "transfer notification" (amount, sender, comment). Only messages
+// that this account itself sent are read, so nobody can invent one: the contract sends it only after the USDT is in. Throws when
+// toncenter can't be read
+async function findDeposit(env, storage, memo) {
+  const wallet = parseTonAddress(env.WITHDRAW_WALLET_ADDRESS);
+  const usdtWallet = await usdtWalletOf(env, storage, "0:" + bytesToHex(wallet.hash));
+  if (!usdtWallet) return {}; // the bot wallet never had USDT
+  let small = 0;
+  for (const tx of await transactionsAfter(env, usdtWallet, 0)) {
+    for (const m of tx.out_msgs || []) {
+      if (!sameTonAddress(parseTonAddress(m.destination), wallet)) continue;
+      const got = readTransferNotification(m.msg_data && m.msg_data.body);
+      if (!got || got.comment.trim() !== memo) continue;
+      if (got.usdt >= DEPOSIT_MIN_USDT) return { deposit: { txHash: parseTxHash(tx.transaction_id.hash), usdt: got.usdt }, small };
+      small = small || got.usdt;
+    }
+  }
+  return { small };
+}
+// { usdt, comment } of a transfer notification (TEP-74), or null for any other message
+function readTransferNotification(body) {
+  try {
+    const r = tonReader(tonCellFromBoc(body));
+    if (r.uint(32) !== 0x7362d09cn) return null;
+    r.uint(64); // query_id
+    const usdt = Number(r.uint(Number(r.uint(4)) * 8));
+    if (r.uint(2) !== 0n) r.uint(1 + 8 + 256); // the sender (none, or an ordinary address)
+    const payload = r.uint(1) ? tonReader(r.ref()) : r;
+    return { usdt, comment: payload.left() >= 32 && payload.uint(32) === 0n ? payload.text(200) : "" };
+  } catch (e) {
+    return null;
+  }
+}
+
+// DepositChecker (Durable Object, one per player): looks for the player's transfer with its alarm. All it knows is in one record,
+// "check": { telegramId, status, startedAt, attempts, amount }
+export class DepositChecker {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+  async fetch(request) {
+    const url = new URL(request.url);
+    const storage = this.state.storage;
+    const check = await storage.get("check");
+    if (url.pathname === "/start" && request.method === "POST") {
+      // one that should have ended long ago was lost: a new one starts
+      if (check && check.status === "pending" && Date.now() - check.startedAt < DEPOSIT_CHECK_TIMEOUT_MS + 60_000) {
+        return jsonResponse({ status: "pending", next_check_at: await storage.getAlarm() });
+      }
+      const { telegramId } = await request.json();
+      const nextCheckAt = Date.now() + DEPOSIT_CHECK_FIRST_DELAY_MS;
+      await storage.put("check", { telegramId, status: "pending", startedAt: Date.now(), attempts: 0 });
+      await storage.setAlarm(nextCheckAt);
+      return jsonResponse({ status: "pending", next_check_at: nextCheckAt });
+    }
+    if (url.pathname === "/status" && request.method === "GET") {
+      if (!check) return jsonResponse({ status: "idle" });
+      return jsonResponse({
+        status: check.status, amount: check.amount || null, next_check_at: check.status === "pending" ? await storage.getAlarm() : null
+      });
+    }
+    return jsonResponse({ error: "not_found" }, 404);
+  }
+  async alarm() {
+    const storage = this.state.storage;
+    const check = await storage.get("check");
+    if (!check || check.status !== "pending") return;
+    const finish = (status, amount) => storage.put("check", { ...check, status, amount });
+    check.attempts++;
+    if (Date.now() - check.startedAt > DEPOSIT_CHECK_TIMEOUT_MS) return finish("timeout");
+    try {
+      const { deposit, small } = await findDeposit(this.env, storage, String(check.telegramId));
+      const result = deposit && await this.credit(check.telegramId, deposit);
+      if (small && result !== "found") return await finish("below_minimum", small);
+      if (deposit) {
+        await finish(result, deposit.usdt);
+        if (result === "found") {
+          await sendMessage(this.env, check.telegramId, {
+            text: `✅ <b>Deposit Confirmed!</b>\n\n💵 Amount: <b>${usdtExactText(deposit.usdt)} USDT</b>\n💰 It has been added to your balance.`,
+            parse_mode: "HTML"
+          });
+        }
+        return;
+      }
+    } catch (e) {
+      console.error("deposit check failed:", check.telegramId, e?.message || e); // tried again below
+    }
+    if (check.attempts >= DEPOSIT_CHECK_MAX_ATTEMPTS) return finish("timeout");
+    await storage.put("check", check);
+    await storage.setAlarm(Date.now() + DEPOSIT_CHECK_RETRY_DELAY_MS);
+  }
+  // One batch, all of it or nothing: the deposit is saved and the balance goes up, usdt and its locked part together. A transfer
+  // saved before stops the batch (tx_hash is unique). A blocked account gets nothing and nothing is saved, so the deposit can
+  // still be credited later
+  async credit(telegramId, { txHash, usdt }) {
+    try {
+      const [, user] = await this.env.DB.batch([
+        this.env.DB.prepare(
+          `INSERT INTO deposits (telegram_id, tx_hash, amount_usdt, created_at)
+           SELECT telegram_id, ?2, ?3, ?4 FROM users WHERE telegram_id = ?1 AND ${CAN_PLAY}`
+        ).bind(telegramId, txHash, usdt, Date.now()),
+        this.env.DB.prepare(
+          "UPDATE users SET usdt = usdt + ?2, locked_usdt = locked_usdt + ?2 WHERE telegram_id = ?1 AND changes() = 1 RETURNING usdt"
+        ).bind(telegramId, usdt)
+      ]);
+      return user.results.length ? "found" : "timeout";
+    } catch (e) {
+      if (String(e?.message || e).toLowerCase().includes("unique")) return "already_processed";
+      throw e;
+    }
+  }
+}
+
 // ===== Withdraw =====
 // The same steps as in MinerX Realm: the balance is charged with the request, the admin gets it in the bot with Accept and
 // Reject, and a reject gives the balance back. Accept sends it from the bot wallet, here as USDT on TON
@@ -763,19 +927,24 @@ async function sendWithdrawRequest(env, row) {
   });
 }
 
-// /api/history: the player's last withdrawals (and deposits, from stage 8), newest first
+// /api/history: the player's last withdrawals and deposits, newest first
 async function handleHistory(request, env) {
   const auth = await authenticateRequest(request, env);
   if (!auth.ok) return auth.response;
-  const { results } = await env.DB.prepare(
-    `SELECT net_usdt, address, status, created_at FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT ${HISTORY_ROWS}`
-  ).bind(auth.telegramId).all();
-  return jsonResponse({
-    items: results.map((w) => ({
-      type: "withdraw", usdt: w.net_usdt, address: shortAddress(w.address), at: w.created_at,
-      status: w.status === "sending" ? "pending" : w.status // being sent by the Accept button
-    }))
-  });
+  const [withdrawals, deposits] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT net_usdt, address, status, created_at FROM withdrawals WHERE telegram_id = ? ORDER BY id DESC LIMIT ${HISTORY_ROWS}`
+    ).bind(auth.telegramId),
+    env.DB.prepare(
+      `SELECT amount_usdt, created_at FROM deposits WHERE telegram_id = ? ORDER BY id DESC LIMIT ${HISTORY_ROWS}`
+    ).bind(auth.telegramId)
+  ]);
+  const items = withdrawals.results.map((w) => ({
+    type: "withdraw", usdt: w.net_usdt, address: shortAddress(w.address), at: w.created_at,
+    status: w.status === "sending" ? "pending" : w.status // being sent by the Accept button
+  }));
+  for (const d of deposits.results) items.push({ type: "deposit", usdt: d.amount_usdt, at: d.created_at, status: "approved" });
+  return jsonResponse({ items: items.sort((a, b) => b.at - a.at) });
 }
 
 // /api/payouts: the last successful withdrawals of all players. The names leave the server hidden
@@ -844,6 +1013,10 @@ async function withdrawTelegramCall(env, method, payload) {
 // millionths → "0.47": what is sent always has 2 decimals
 function usdtText(usdt) {
   return (usdt / 1000000).toFixed(2);
+}
+// a deposit can be any amount: "5.00", "5.123456"
+function usdtExactText(usdt) {
+  return (usdt / 1000000).toFixed(6).replace(/0{1,4}$/, "");
 }
 // txHash is 64 lowercase hex characters (parseTxHash), so it needs no escaping
 function txLinkHtml(txHash) {
@@ -1303,6 +1476,71 @@ async function tonBocBase64(root) {
   let bin = "";
   for (const x of boc) bin += String.fromCharCode(x);
   return btoa(bin);
+}
+// The root cell of a bag of cells (base64), as { data, bits, refs }; throws on anything but ordinary cells
+function tonCellFromBoc(base64) {
+  const b = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  let at = 0;
+  const num = (n) => {
+    if (at + n > b.length) throw new Error("the bag of cells is cut off");
+    let v = 0;
+    while (n--) v = v * 256 + b[at++];
+    return v;
+  };
+  if (num(4) !== 0xb5ee9c72) throw new Error("not a bag of cells");
+  const flags = num(1);
+  const sizeBytes = flags & 7;
+  const offBytes = num(1);
+  const count = num(sizeBytes);
+  const roots = num(sizeBytes);
+  num(sizeBytes); // absent cells
+  num(offBytes);  // size of the cells
+  const root = num(sizeBytes);
+  at += (roots - 1) * sizeBytes + (flags & 0x80 ? count * offBytes : 0); // the other roots, the index
+  const cells = [];
+  for (let i = 0; i < count; i++) {
+    const refs = num(1);
+    if (refs > 4) throw new Error("not an ordinary cell");
+    const size = num(1);
+    const data = b.subarray(at, at + Math.ceil(size / 2));
+    at += data.length;
+    // an odd size: the last byte ends with a 1 and zeros that are not part of the data
+    const last = data[data.length - 1];
+    const bits = data.length * 8 - (size % 2 ? 32 - Math.clz32(last & -last) : 0);
+    cells.push({ data, bits, refs: Array.from({ length: refs }, () => num(sizeBytes)) });
+  }
+  for (const cell of cells) cell.refs = cell.refs.map((i) => cells[i]);
+  return cells[root];
+}
+// Reads a cell from its start; throws past its end
+function tonReader(cell) {
+  let at = 0;
+  let ref = 0;
+  const r = {
+    left: () => cell.bits - at,
+    uint(n) {
+      if (at + n > cell.bits) throw new Error("cell underflow");
+      let v = 0n;
+      for (; n > 0; n--, at++) v = (v << 1n) | BigInt((cell.data[at >> 3] >> (7 - (at & 7))) & 1);
+      return v;
+    },
+    ref() {
+      if (ref >= cell.refs.length) throw new Error("cell underflow");
+      return cell.refs[ref++];
+    },
+    // UTF-8 text to the end, going on in the next cell when it is long; at most about max bytes
+    text(max) {
+      const bytes = [];
+      for (;;) {
+        while (r.left() >= 8 && bytes.length < max) bytes.push(Number(r.uint(8)));
+        if (bytes.length >= max || ref >= cell.refs.length) return new TextDecoder().decode(Uint8Array.from(bytes));
+        cell = r.ref();
+        at = ref = 0;
+        max--; // empty cells cannot make it go on for ever
+      }
+    }
+  };
+  return r;
 }
 function crc16(bytes) {
   let crc = 0;

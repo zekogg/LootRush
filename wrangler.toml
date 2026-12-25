@@ -20,9 +20,18 @@ database_id = "068d1c08-2973-4769-a795-dd2f7761085e"
 name = "WITHDRAW_SENDER"
 class_name = "WithdrawSender"
 
+# زر Check في الإيداع: يبحث عن تحويل USDT الخاص باللاعب، كائن واحد لكل لاعب
+[[durable_objects.bindings]]
+name = "DEPOSIT_CHECKER"
+class_name = "DepositChecker"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["WithdrawSender"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["DepositChecker"]
 
 # يشغّل scheduled() في worker.js كل يوم 00:00 UTC: يختار رمز Daily Lock ويرسله للأدمن فقط
 [triggers]
@@ -32,3 +41,4 @@ crons = ["0 0 * * *"]
 
 # WITHDRAW_WALLET_MNEMONIC (كلمات محفظة البوت) و WITHDRAW_WALLET_ADDRESS (عنوانها) و TONCENTER_API_KEY (اختياري) تُضبط أيضاً كـ Secrets
 # لزر Accept في رسائل السحب؛ بدون كلمات المحفظة وعنوانها لا يُرسل شيء ويبقى السحب يدوياً
+# الإيداع يصل إلى نفس المحفظة (WITHDRAW_WALLET_ADDRESS)؛ بدون عنوانها يتوقف الإيداع

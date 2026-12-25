@@ -117,3 +117,13 @@ CREATE TABLE withdrawals (
   auto_send TEXT                                      -- 'unknown' = Accept could not learn the result, so it is off
 );
 CREATE INDEX withdrawals_telegram_id ON withdrawals (telegram_id);
+
+-- Stage 8: deposits that were credited. A row here means the USDT is in users.usdt and users.locked_usdt
+CREATE TABLE deposits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  telegram_id INTEGER NOT NULL,                       -- also the memo of the transfer
+  tx_hash TEXT NOT NULL UNIQUE,                       -- the TxID: a transfer is credited once
+  amount_usdt INTEGER NOT NULL CHECK (amount_usdt > 0), -- in millionths
+  created_at INTEGER NOT NULL                         -- when it was credited
+);
+CREATE INDEX deposits_telegram_id ON deposits (telegram_id);
