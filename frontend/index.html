@@ -1235,8 +1235,8 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       <div class="ws-line"><span>Minimum <b><span class="cv-min"></span> Gold</b></span></div>
       <button class="ws-btn ws-bb" id="cvGo" type="button" disabled>Enter an amount</button>
     </div></div>
-  <!-- Profile sheet (UI only — name, username and ID come from Telegram; the stats, join date and VIP days are sample values
-       until the backend serves them). Opens from the avatar in the top bar. -->
+  <!-- Profile sheet: the name, username and ID come from Telegram, the stats and the join date from the server; the VIP days are a
+       sample value until VIP is built. Opens from the avatar in the top bar. -->
   <div class="ws ws-vb" id="wsVb" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="vbT"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="vb-h"><img src="anim/icons/vip.webp" alt=""><b id="vbT">Unlock VIP</b><span>30 days of VIP rewards</span></div>
@@ -1249,16 +1249,16 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
         <b class="pf-nm" id="pfName">Player</b><span class="pf-us" id="pfUser"></span>
         <span class="pf-vip"><svg viewBox="0 0 24 24" class="pf-f" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg><span>VIP · <span id="pfVipDays">12</span> days left</span></span>
         <button class="pf-bv" id="pfBecome" type="button"><svg viewBox="0 0 24 24" class="pf-f" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>Become VIP<svg viewBox="0 0 24 24" class="pf-s pf-ch" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-        <span class="pf-ms"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Member since <span id="pfSince">10 Dec 2026</span></span></span></div>
+        <span class="pf-ms"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Member since <span id="pfSince">—</span></span></span></div>
       <div class="pf-sg">
-        <div class="pf-c" style="--c:#ffcf4a"><span class="pf-ic"><span class="goldCoin"></span></span><b>48,250</b><span>Gold earned</span></div>
-        <div class="pf-c" style="--c:#26a17b"><span class="pf-ic"><span class="usdtCoin"></span></span><b>3.20</b><span>Withdrawn</span></div>
-        <div class="pf-c" style="--c:#4f9cff"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="m10 9 4.5 2.5L10 14z" fill="currentColor" stroke="none"/><path d="M8.5 21h7"/></svg></span><b>326</b><span>Ads watched</span></div>
-        <div class="pf-c" style="--c:#a98bff"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.3" r=".9" fill="currentColor" stroke="none"/><circle cx="17.6" cy="13.7" r=".9" fill="currentColor" stroke="none"/></svg></span><b>1,204</b><span>Games played</span></div>
-        <div class="pf-c" style="--c:#5ec4f3"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M18 14.3c1.8.7 3 2.4 3.3 5.2"/></svg></span><b>12</b><span>Friends invited</span></div>
-        <div class="pf-c" style="--c:#3fd08a"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20c.6-3.8 3.2-6 6.5-6 1.4 0 2.6.4 3.6 1"/><path d="m15 18 2 2 4-4.5"/></svg></span><b>7</b><span>Active friends</span></div>
-        <div class="pf-c" style="--c:#ffcf4a"><em>10%</em><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg></span><b>2,860</b><span>From friends</span></div>
-        <div class="pf-c" style="--c:#ff8a3d"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-f" aria-hidden="true"><path d="M12 21.5c-4.2 0-6.8-2.8-6.8-6.5 0-3.9 3.1-5.9 3.8-9.8 2.7 1.7 3.6 3.9 3.7 5.9 1-.8 1.7-2.1 1.8-3.5 2.3 1.9 4.3 4.5 4.3 7.5 0 3.6-2.6 6.4-6.8 6.4z"/></svg></span><b>14 days</b><span>Best streak</span></div>
+        <div class="pf-c" style="--c:#ffcf4a"><span class="pf-ic"><span class="goldCoin"></span></span><b data-pf="gold">—</b><span>Gold earned</span></div>
+        <div class="pf-c" style="--c:#26a17b"><span class="pf-ic"><span class="usdtCoin"></span></span><b data-pf="withdrawn">—</b><span>Withdrawn</span></div>
+        <div class="pf-c" style="--c:#4f9cff"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="m10 9 4.5 2.5L10 14z" fill="currentColor" stroke="none"/><path d="M8.5 21h7"/></svg></span><b data-pf="ads">—</b><span>Ads watched</span></div>
+        <div class="pf-c" style="--c:#a98bff"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.3" r=".9" fill="currentColor" stroke="none"/><circle cx="17.6" cy="13.7" r=".9" fill="currentColor" stroke="none"/></svg></span><b data-pf="games">—</b><span>Games played</span></div>
+        <div class="pf-c" style="--c:#5ec4f3"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M18 14.3c1.8.7 3 2.4 3.3 5.2"/></svg></span><b data-pf="count">—</b><span>Friends invited</span></div>
+        <div class="pf-c" style="--c:#3fd08a"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20c.6-3.8 3.2-6 6.5-6 1.4 0 2.6.4 3.6 1"/><path d="m15 18 2 2 4-4.5"/></svg></span><b data-pf="active">—</b><span>Active friends</span></div>
+        <div class="pf-c" style="--c:#ffcf4a"><em><span class="frPct">0</span>%</em><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg></span><b data-pf="share">—</b><span>From friends</span></div>
+        <div class="pf-c" style="--c:#ff8a3d"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-f" aria-hidden="true"><path d="M12 21.5c-4.2 0-6.8-2.8-6.8-6.5 0-3.9 3.1-5.9 3.8-9.8 2.7 1.7 3.6 3.9 3.7 5.9 1-.8 1.7-2.1 1.8-3.5 2.3 1.9 4.3 4.5 4.3 7.5 0 3.6-2.6 6.4-6.8 6.4z"/></svg></span><b data-pf="streak">—</b><span>Best streak</span></div>
       </div>
       <div class="pf-lst">
         <div class="pf-row" style="--c:#5ec4f3"><span class="pf-ic"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg></span><span class="pf-t">My invite link</span><button class="pf-cp" id="pfInv" type="button"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></svg><span>Copy</span></button></div>
@@ -1463,9 +1463,11 @@ window.Mascot=Mascot;
   button modes: load → start → mining (disabled, "Collect in MM:SS") → collect ("Collect Rewards") → mining … → done
   mine: {date, done, started_at} as stored (UTC day, cycles collected, start time in ms) + {gold, max, ms} per cycle */
 let clockOffset=0;const serverNow=()=>Date.now()+clockOffset; /* the server's time, see syncClock */
-const st={goldBal:0,usdtBal:0,locked:0}; /* locked: the deposited part of usdtBal, which cannot be withdrawn */
+/* the balances. Gold goes up only when it is earned, so a rise also counts in the Profile's "Gold earned"; locked: the deposited part of
+   usdtBal, which cannot be withdrawn */
+const st={gold:0,usdtBal:0,locked:0,get goldBal(){return this.gold},set goldBal(v){if(prof&&v>this.gold)prof.gold+=v-this.gold;this.gold=v}};
 /* convert = {usdt: millionths of a USDT for 1 Gold, min: Gold}; wd = Withdraw: {min, fee (%), every_ms, need_ads, need_friends} and, as stored, {ads, ads_date, last_at} */
-let cvRate=null,wd=null,dep=null;let mine=null,mineBusy=false;
+let cvRate=null,wd=null,dep=null,prof=null;let mine=null,mineBusy=false;
 const fmtT=s=>(s>=3600?[s/3600|0,(s/60|0)%60,s%60]:[s/60|0,s%60]).map(v=>String(v).padStart(2,'0')).join(':');
 const fmtGold=v=>Math.floor(v).toLocaleString('en-US');
 const fmtUsdt=v=>(Math.floor(v*1000+1e-6)/1000).toFixed(3); /* cut, never rounded up: no shown amount is more than the balance */
@@ -1531,7 +1533,7 @@ const setGames=d=>{const first=!games;games={...games,...d};if(first)for(const i
    result (gameWon), or after 9 s if the player left before that */
 const playGame=async id=>{const c=gameCards[id];if(!games||c.busy||playedToday(id))return null;c.busy=true;renderGames();
   const d=await ask('game/play',{game:id});if(!d){c.busy=false;renderGames();return null}
-  st.goldBal=d.gold;setGames(d.games);c.late=setTimeout(()=>setBalance({gold:st.goldBal}),9000);return d};
+  st.goldBal=d.gold;setGames(d.games);prof.games++;c.late=setTimeout(()=>setBalance({gold:st.goldBal}),9000);return d};
 const gameWon=(id,d)=>{clearTimeout(gameCards[id].late);gameCards[id].busy=false;renderGames();setBalance({gold:st.goldBal});Toast.show('+'+d.reward)};
 
 /* ---------- Daily Lock: one try a UTC day at the code the server chose. lock = {date, solved} as stored (day of the last try) + reward ---------- */
@@ -1694,9 +1696,9 @@ async function loadTasks(){if(!checkin||Date.now()-tasksAt<6e5)return;tasksAt=Da
   const none=()=>$('#tkPaNo').classList.toggle('on',!box.partner.children.length);none();tkRefresh()}
 /* ---------- Friends. The totals come with /api/user when the app opens, so opening the section asks nothing; the names are asked for when My
    Friends is opened, 30 at a time (shown 10 at a time). Both are kept on the phone for 10 min. frRates = {join, active, percent, ads, min} from
-   the server; fr = {at, totals: {count, active, earned, ready}, listAt, list, more} ---------- */
+   the server; fr = {at, totals: {count, active, earned, ready, share}, listAt, list, more} ---------- */
 let frRates=null,fr={at:0,listAt:0},frList=[],frShown=0,frMore=false,frBusy=false;const FR_KEY='lr_friends_'+(tg?.initDataUnsafe?.user?.id||0);
-try{fr=JSON.parse(localStorage.getItem(FR_KEY))||fr}catch(_){}
+try{fr=JSON.parse(localStorage.getItem(FR_KEY))||fr;if(fr.totals?.share==null)fr.at=0}catch(_){} /* kept by an older version: asked for again */
 const frOld=k=>!(Date.now()-fr[k]<6e5&&fr[k]<=Date.now()),frKeep=()=>{try{localStorage.setItem(FR_KEY,JSON.stringify(fr))}catch(_){}};
 const frAgo=t=>{const m=Math.max(0,Math.floor((serverNow()-t)/6e4)),f=(n,u)=>`Joined ${n} ${u}${n===1?'':'s'} ago`;return m<1?'Joined just now':m<60?f(m,'minute'):m<1440?f(Math.floor(m/60),'hour'):f(Math.floor(m/1440),'day')};
 const frRow=f=>{const c=document.createElement('div'),n=frRates.ads;c.className='fx-fc';
@@ -1709,6 +1711,13 @@ const setFriends=d=>{frRates=d;const g=d.join+d.active;$('#frMax').textContent=f
   document.querySelectorAll('.frPct').forEach(e=>e.textContent=d.percent);frTotals(d.totals)};
 const frNext=()=>{$('#frRows').append(...frList.slice(frShown,frShown+10).map(frRow));frShown=Math.min(frShown+10,frList.length);$('#frMore').hidden=frShown>=frList.length&&!frMore};
 const frFail=e=>{if(e.message!=='blocked')Toast.say(e.message==='network'?'No connection. Please try again':'Something went wrong')};
+/* ---------- Profile's numbers. prof = {joined_at, gold, withdrawn, ads, games, best_streak} from /api/user, kept up to date here while the app is
+   open; the friends' tiles are the totals of the Friends section. So opening the Profile asks the server nothing ---------- */
+const drawProfile=()=>{const n=v=>v<1e6?fmtGold(v):(Math.floor(v/1e4)/100)+'M',put=(k,v)=>{$(`[data-pf="${k}"]`).textContent=v},t=fr.totals;
+  if(prof){const d=new Date(prof.joined_at),days=Math.max(prof.best_streak,streak?.count||0);
+    $('#pfSince').textContent=`${d.getDate()} ${d.toLocaleDateString('en-US',{month:'short'})} ${d.getFullYear()}`;
+    put('gold',n(prof.gold));put('withdrawn',(prof.withdrawn/1e6).toFixed(2));put('ads',n(prof.ads));put('games',n(prof.games));put('streak',days+(days===1?' day':' days'))}
+  if(t){put('count',n(t.count));put('active',n(t.active));put('share',n(t.share))}};
 /* My Friends opens once the names are there; a player without friends needs no request */
 let frWait=false;$('#frListBtn').addEventListener('click',async e=>{const btn=e.currentTarget,box=$('#frList');if(frWait||!frRates)return;
   if(!box.classList.contains('open')){const none=fr.totals&&!fr.totals.count&&!frOld('at');
@@ -1966,7 +1975,7 @@ const loadUser=async(n=0)=>{let d;
   try{d=await srv('user',{device_id:getDeviceId(),friends:frOld('at')})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else retryUser=true;return}
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
   if(d.linked)return blockedScreen('link',{account:d.linked.account});
-  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);
+  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);prof=d.user.profile;drawProfile();
   if(d.user.gift){window.LR_GIFT={gold:d.user.gift,collect:()=>{const take=n=>srv('gift').then(setBalance,e=>{if(e.message==='not_available')loadUser();else if(n)setTimeout(()=>take(n-1),3000)});take(2);askMessages()}};
     const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}
   else if($('#ld')&&!$('.ld.out'))addEventListener('loading-done',askMessages,{once:true});else askMessages()};
@@ -2563,9 +2572,9 @@ const ChestOpen=(()=>{
    root.offsetHeight;root.classList.add('on');const away=setTimeout(()=>ph.classList.add('cx-on'),280);raf=requestAnimationFrame(loop)}
  return {play,pick}})();
 window.Toast=Toast;window.VipFrame=VipFrame;
-/* ---------- Profile sheet (UI only): opens from the top-bar avatar ----------
-   Telegram gives the name, username, photo and ID; stats, join date and VIP days are sample values until the backend serves
-   them. VIP users get the frame and the gold VIP badge; everyone else gets a plain ring and a Become VIP button. */
+/* ---------- Profile sheet: opens from the top-bar avatar ----------
+   Telegram gives the name, username, photo and ID; the stats and the join date come with /api/user (see drawProfile); the VIP
+   days are a sample value until VIP is built. VIP users get the frame and the gold VIP badge; everyone else gets a plain ring and a Become VIP button. */
 {const w=$('#wsPf'),u=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{};
  const nm=[u.first_name,u.last_name].filter(Boolean).join(' ');if(nm)$('#pfName').textContent=nm;
  $('#pfUser').textContent=u.username?'@'+u.username:'';if(u.id)$('#pfIdV').textContent=u.id;
@@ -2574,7 +2583,7 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  let fl=null;const flags=()=>{if(!fl){fl=new Image();fl.src='img/flags.webp'}
   /* flags of the Language sheet, and the font's Cyrillic and Vietnamese parts: fetched when the profile opens, so nothing swaps in later */
   const t=LANGS.map(x=>x[1]).join('');return Promise.all([fl.decode().catch(()=>{fl=null}),...[600,700].map(k=>document.fonts.load(k+' 14px Inter',t).catch(()=>{}))])};
- const open=()=>{flags();w.classList.toggle('vip',Vip.on);if(Vip.on)$('#pfVipDays').textContent=Vip.left;
+ const open=()=>{flags();drawProfile();w.classList.toggle('vip',Vip.on);if(Vip.on)$('#pfVipDays').textContent=Vip.left;
    w.querySelector('.ws-sheet').scrollTop=0;w.hidden=false;w.offsetHeight;w.classList.add('on');
    const a=matchMedia('(max-height:614px)').matches?25:28; /* frame radius follows the avatar size (smaller on short screens) */
    if(Vip.on&&fa!==a){fc&&fc.remove();fa=a;fc=VipFrame.attach($('#pfAw'),a)}};
