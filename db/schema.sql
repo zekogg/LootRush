@@ -29,7 +29,10 @@ CREATE TABLE users (
   -- Stage 3: Games
   games_date TEXT,                                    -- UTC day of games_mask
   games_mask INTEGER NOT NULL DEFAULT 0,              -- games played that day, one bit per game (GAMES in worker.js)
-  games_played INTEGER NOT NULL DEFAULT 0             -- Profile: Games played (all time)
+  games_played INTEGER NOT NULL DEFAULT 0,            -- Profile: Games played (all time)
+  -- Stage 4: Daily Lock
+  lock_date TEXT,                                     -- UTC day of the last try (one a day)
+  lock_solved INTEGER NOT NULL DEFAULT 0              -- 1 = that try was right
 );
 
 -- Each phone (random id kept by the app) and the first account opened on it
@@ -37,4 +40,24 @@ CREATE TABLE devices (
   device_id TEXT PRIMARY KEY,
   telegram_id INTEGER NOT NULL,
   created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+-- Stage 4: the Daily Lock code of each UTC day, written by the cron at 00:00 UTC
+CREATE TABLE daily_lock (
+  date TEXT PRIMARY KEY,
+  code TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- Stage 4: promo codes, and who used which
+CREATE TABLE promo_codes (
+  code TEXT PRIMARY KEY CHECK (code = upper(trim(code))),
+  reward INTEGER NOT NULL CHECK (reward > 0),         -- whole Gold, or millionths of a USDT
+  currency TEXT NOT NULL DEFAULT 'gold' CHECK (currency IN ('gold', 'usdt')),
+  max_uses INTEGER,                                   -- NULL = no limit
+  uses_count INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
+CREATE TABLE promo_redemptions (
+  telegram_id INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  PRIMARY KEY (telegram_id, code)
 ) WITHOUT ROWID;

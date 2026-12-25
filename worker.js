@@ -14,6 +14,9 @@ const STREAK_REWARDS = [25, 40, 60, 80, 100, 125, 250];
 // A game's place in GAMES is its bit in users.games_mask: add new games at the end, never move one
 const GAME_PRIZES = [15, 20, 25, 30, 35, 40];
 const GAMES = ["bowling", "football", "basketball", "darts", "dice", "plinko", "wheel"];
+// Daily Lock: a new 3-digit code every day (chosen by the cron at 00:00 UTC and sent to the admin), one try a day
+const LOCK_REWARD_GOLD = 200;
+const ADMIN_TELEGRAM_ID = 1018495986;
 // the signed data Telegram gives the app when it opens is refused after this long, so a stolen copy cannot be used for ever
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const DEVICE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -34,6 +37,8 @@ export default {
         if (url.pathname === "/api/mine/claim") return await handleMineClaim(request, env);
         if (url.pathname === "/api/streak/claim") return await handleStreakClaim(request, env);
         if (url.pathname === "/api/game/play") return await handleGamePlay(request, env);
+        if (url.pathname === "/api/lock/open") return await handleLockOpen(request, env);
+        if (url.pathname === "/api/promo/redeem") return await handlePromoRedeem(request, env);
       } catch (e) {
         console.error(e);
         return jsonResponse({ error: "server_error" }, 500);
@@ -41,6 +46,11 @@ export default {
     }
 
     return new Response("Not found", { status: 404 });
+  },
+
+  // the cron of wrangler.toml: every day at 00:00 UTC
+  async scheduled(event, env) {
+    await newLockCode(env, new Date(event.scheduledTime));
   },
 };
 
@@ -60,7 +70,7 @@ async function handleGetUser(request, env, url, ctx) {
   const readUser = env.DB.prepare(
     `SELECT u.username, u.first_name, u.photo_url, u.gold, u.usdt, u.gift_at, u.device_date,
             u.mining_started_at, u.mining_cycle_date, u.mining_cycles_today, u.streak_count, u.streak_last_claim_date,
-            u.games_date, u.games_mask,
+            u.games_date, u.games_mask, u.lock_date, u.lock_solved,
             u.linked_to, u.banned_at, d.telegram_id AS device_owner
      FROM users u LEFT JOIN devices d ON d.device_id = ?2
      WHERE u.telegram_id = ?1`
@@ -122,7 +132,8 @@ async function handleGetUser(request, env, url, ctx) {
       gift: user.gift_at ? 0 : WELCOME_GIFT_GOLD,
       mining: { ...miningView(user), gold: MINING_REWARD_GOLD, max: MINING_DAILY_LIMIT, ms: MINING_CYCLE_MS },
       streak: { ...streakView(user), rewards: STREAK_REWARDS },
-      games: { ...gamesView(user), prizes: GAME_PRIZES }
+      games: { ...gamesView(user), prizes: GAME_PRIZES },
+      lock: { ...lockView(user), reward: LOCK_REWARD_GOLD }
     }
   });
 }
@@ -138,7 +149,7 @@ async function handleGift(request, env) {
   return row ? jsonResponse({ gold: row.gold }) : jsonResponse({ error: "not_available" }, 409);
 }
 
-// Mining, streak and games as the app needs them. They go out as stored, with their UTC day: the app compares the day with the
+// Mining, streak, games and Daily Lock as the app needs them. They go out as stored, with their UTC day: the app compares the day with the
 // server's time, so at midnight it starts the new day by itself, without a request
 function miningView(row) {
   return { date: row.mining_cycle_date, done: row.mining_cycles_today, started_at: row.mining_started_at };
@@ -149,15 +160,19 @@ function streakView(row) {
 function gamesView(row) {
   return { date: row.games_date, played: GAMES.filter((g, i) => row.games_mask & (1 << i)) };
 }
+function lockView(row) {
+  return { date: row.lock_date, solved: !!row.lock_solved };
+}
 
 // The answer when an UPDATE changed nothing: what is really stored, so the app corrects itself
 async function refused(env, telegramId, error) {
   const row = await env.DB.prepare(
-    `SELECT gold, mining_started_at, mining_cycle_date, mining_cycles_today, streak_count, streak_last_claim_date, games_date, games_mask
+    `SELECT gold, mining_started_at, mining_cycle_date, mining_cycles_today, streak_count, streak_last_claim_date,
+            games_date, games_mask, lock_date, lock_solved
      FROM users WHERE telegram_id = ? AND ${CAN_PLAY}`
   ).bind(telegramId).first();
   if (!row) return jsonResponse({ error: "blocked" }, 403);
-  return jsonResponse({ error, gold: row.gold, mining: miningView(row), streak: streakView(row), games: gamesView(row) }, 409);
+  return jsonResponse({ error, gold: row.gold, mining: miningView(row), streak: streakView(row), games: gamesView(row), lock: lockView(row) }, 409);
 }
 
 // /api/mine/start: one UPDATE checks and starts, so two taps at once start one cycle
@@ -233,6 +248,133 @@ async function handleGamePlay(request, env) {
   ).bind(GAME_PRIZES[prize], todayUTC(), 1 << game, auth.telegramId).first();
   if (!row) return refused(env, auth.telegramId, "already_played");
   return jsonResponse({ gold: row.gold, prize, reward: GAME_PRIZES[prize], games: gamesView(row) });
+}
+
+// /api/lock/open {code}: one try a day, right or wrong. 000, where the dials rest, is never the code and costs no try
+async function handleLockOpen(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  if (typeof body.code !== "string" || !/^\d{3}$/.test(body.code) || body.code === "000") {
+    return jsonResponse({ error: "invalid_code" }, 400);
+  }
+  const today = todayUTC();
+  const lock = await env.DB.prepare("SELECT code FROM daily_lock WHERE date = ?").bind(today).first();
+  if (!lock) return jsonResponse({ error: "not_ready" }, 409);
+  const solved = body.code === lock.code;
+  const row = await env.DB.prepare(
+    `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, lock_date = ?2, lock_solved = ?3
+     WHERE telegram_id = ?4 AND ${CAN_PLAY} AND lock_date IS NOT ?2
+     RETURNING gold, lock_date, lock_solved`
+  ).bind(solved ? LOCK_REWARD_GOLD : 0, today, solved ? 1 : 0, auth.telegramId).first();
+  if (!row) return refused(env, auth.telegramId, "no_attempts_left");
+  return jsonResponse({ gold: row.gold, reward: solved ? LOCK_REWARD_GOLD : 0, lock: lockView(row) });
+}
+
+// Chooses the day's code (001 to 999) and sends it to the admin as a picture, or as text if the picture fails. If the
+// cron ever runs twice on a day, the code already saved stays
+async function newLockCode(env, day) {
+  const { code } = await env.DB.prepare(
+    "INSERT INTO daily_lock (date, code) VALUES (?, ?) ON CONFLICT (date) DO UPDATE SET code = code RETURNING code"
+  ).bind(day.toISOString().slice(0, 10), String(1 + randomIndex(999)).padStart(3, "0")).first();
+  const text = `🔐 Daily Lock — ${day.toUTCString().slice(5, 11)}\nToday's code: <code>${code}</code>`;
+  try {
+    const form = new FormData();
+    form.append("chat_id", String(ADMIN_TELEGRAM_ID));
+    form.append("caption", text);
+    form.append("parse_mode", "HTML");
+    form.append("photo", await lockPhoto(env, code), "daily-lock.jpg");
+    const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendPhoto`, { method: "POST", body: form });
+    if (res.ok) return;
+    console.error("daily lock photo:", await res.text());
+  } catch (e) {
+    console.error("daily lock photo:", e);
+  }
+  const res = await tg(env, "sendMessage", { chat_id: ADMIN_TELEGRAM_ID, text, parse_mode: "HTML" });
+  if (!res.ok) console.error("daily lock message:", await res.text());
+}
+
+// The picture of a code, joined from the ready pictures frontend/img/lock/0.jpg to 9.jpg without decoding them. Picture n
+// shows the digit n on all three dials. Each is cut by JPEG restart markers into independent pieces, 5 across (edge, dial,
+// dial, dial, edge), so the pieces of a dial can come from another picture. All ten must be saved with the same settings:
+// 960 x 544, quality 80, 4:2:0, a restart marker every 12 blocks, standard Huffman tables
+async function lockPhoto(env, code) {
+  const [a, b, c] = await Promise.all([...code].map(async (digit) => {
+    const res = await env.ASSETS.fetch(`https://assets/img/lock/${digit}.jpg`);
+    if (!res.ok) throw new Error("picture " + digit + ": " + res.status);
+    return cutJpeg(new Uint8Array(await res.arrayBuffer()));
+  }));
+  if (a.pieces.length !== 170 || b.pieces.length !== 170 || c.pieces.length !== 170) throw new Error("wrong pictures");
+  const dials = [a, a, b, c, a];
+  return new Blob([a.head, ...a.pieces.map((piece, i) => dials[i % 5].pieces[i])], { type: "image/jpeg" });
+}
+
+// head: everything before the image data; pieces: the image data, each piece with the marker that ends it
+function cutJpeg(bytes) {
+  let i = 2;
+  while (bytes[i + 1] !== 0xda) i += 2 + (bytes[i + 2] << 8 | bytes[i + 3]);
+  i += 2 + (bytes[i + 2] << 8 | bytes[i + 3]);
+  const head = bytes.subarray(0, i);
+  const pieces = [];
+  let start = i;
+  while ((i = bytes.indexOf(0xff, i)) >= 0) {
+    i += 2;
+    if (bytes[i - 1] >= 0xd0 && bytes[i - 1] <= 0xd9) {
+      pieces.push(bytes.subarray(start, i));
+      start = i;
+    }
+  }
+  return { head, pieces };
+}
+
+// /api/promo/redeem {code}
+async function handlePromoRedeem(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+  if (!code) return jsonResponse({ error: "missing_code" }, 400);
+  const promo = await env.DB.prepare("SELECT reward, currency FROM promo_codes WHERE code = ?").bind(code).first();
+  if (!promo) return jsonResponse({ error: "invalid_code" }, 404);
+  // One transaction, all or nothing: the redemption is recorded only if this user has not used the code and it
+  // has uses left; the counter and the reward each follow only if the statement before them changed a row.
+  // (user, code) is the table's primary key, so the same user can never be recorded twice.
+  const usdt = promo.currency === "usdt";
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO promo_redemptions (telegram_id, code)
+       SELECT ?1, ?2 WHERE EXISTS (
+         SELECT 1 FROM promo_codes WHERE code = ?2 AND (max_uses IS NULL OR uses_count < max_uses)
+       ) AND EXISTS (SELECT 1 FROM users WHERE telegram_id = ?1 AND ${CAN_PLAY})`
+    ).bind(telegramId, code),
+    env.DB.prepare(
+      "UPDATE promo_codes SET uses_count = uses_count + 1 WHERE code = ? AND changes() = 1"
+    ).bind(code),
+    env.DB.prepare(
+      `UPDATE users SET ${usdt ? "usdt = usdt + ?1" : "gold = gold + ?1, gold_earned = gold_earned + ?1"}
+       WHERE telegram_id = ?2 AND changes() = 1 RETURNING gold, usdt`
+    ).bind(promo.reward, telegramId)
+  ]);
+  const row = results[2].results[0];
+  if (!row) {
+    // nothing was recorded: this user already used the code, or it has no uses left, or the account is blocked
+    const used = await env.DB.prepare(
+      "SELECT 1 FROM promo_redemptions WHERE telegram_id = ? AND code = ?"
+    ).bind(telegramId, code).first();
+    return refused(env, telegramId, used ? "already_redeemed" : "code_exhausted");
+  }
+  return jsonResponse({ gold: row.gold, usdt: row.usdt, reward: promo.reward, currency: usdt ? "usdt" : "gold" });
 }
 
 // a random number from 0 to n - 1, every one with the same chance
