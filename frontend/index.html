@@ -3281,6 +3281,29 @@ function part(c,w){const r=R(5),X=50,Y=50,P=Math.PI;
 <script type="module">
 import {DotLottieWorker} from './vendor/dotlottie/index.js';
 DotLottieWorker.setWasmUrl(new URL('vendor/dotlottie/dotlottie-player.wasm', location.href).href);
+/* The library lets its worker draw straight into the page's canvas (OffscreenCanvas). In Telegram on Android that breaks once another page has been
+   opened over the app and closed (a Tx page): the phone's browser fails to make such a canvas's pictures, the graphics memory of the whole app is
+   lost with every try, and all moving parts turn into white boxes. So the worker only computes the picture, in memory, and sends it here; a normal
+   canvas shows it. Two buffers per canvas travel back and forth; when both are on their way, the newest picture waits (and replaces an older one) */
+globalThis.__dotLottieWorkerStart=`(${()=>{
+  class Screen{
+    constructor(port){this.port=port;this.w=this.h=0;this.free=2;this.spare=[];this.wait=null;
+      port.onmessage=e=>{this.free++;this.spare=[...this.spare,e.data].slice(-2);const w=this.wait;if(w){this.wait=null;this.send(w.w,w.h,w.buf)}}}
+    get width(){return this.w}set width(v){this.w=Math.trunc(v)||0}
+    get height(){return this.h}set height(v){this.h=Math.trunc(v)||0}
+    getContext(){return this}
+    send(w,h,buf){this.free--;this.port.postMessage([w,h,buf],[buf])}
+    putImageData(img){const n=img.data.byteLength;let buf=this.wait&&this.wait.buf.byteLength===n?this.wait.buf:null;
+      while(!buf&&this.spare.length){const b=this.spare.pop();if(b.byteLength===n)buf=b}
+      buf=buf||new ArrayBuffer(n);new Uint8ClampedArray(buf).set(img.data);
+      if(this.free>0)this.send(img.width,img.height,buf);else this.wait={w:img.width,h:img.height,buf}}}
+  self.addEventListener('message',e=>{const c=e.data&&e.data.params&&e.data.params.config;if(c&&c.canvas instanceof MessagePort)c.canvas=new Screen(c.canvas)});
+}})();`;
+/* what the library calls to hand the canvas over: it gets the port the pictures come through */
+const screen=canvas=>{const {port1,port2}=new MessageChannel(),g=canvas.getContext('2d');
+  port1.onmessage=({data:[w,h,buf]})=>{if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+    g.putImageData(new ImageData(new Uint8ClampedArray(buf),w,h),0,0);port1.postMessage(buf,[buf])};
+  canvas.transferControlToOffscreen=()=>port2};
 const files=new Map(); /* one download per file, shared by every canvas that shows it */
 const load=src=>{
   if(!files.has(src))files.set(src,(async()=>{
@@ -3291,8 +3314,8 @@ const load=src=>{
   return files.get(src)};
 const mount=async(canvas,src,o={})=>{
   if(canvas._lottie)return canvas._lottie;
-  canvas._lottie=(async()=>new DotLottieWorker({canvas,data:await load(src),loop:o.loop!==false,autoplay:o.autoplay!==false,speed:o.speed||1,
-    workerId:'lr',renderConfig:{autoResize:true,freezeOnOffscreen:true}}))();
+  canvas._lottie=(async()=>{const data=await load(src);screen(canvas);return new DotLottieWorker({canvas,data,loop:o.loop!==false,autoplay:o.autoplay!==false,speed:o.speed||1,
+    workerId:'lr',renderConfig:{autoResize:true,freezeOnOffscreen:true}})})();
   canvas._lottie.catch(e=>{canvas._lottie=null;console.warn('[lottie]',e);if(canvas.dataset.still)canvas.style.background=`url(${canvas.dataset.still}) center/contain no-repeat`});
   return canvas._lottie};
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const c=e.target;io.unobserve(c);
