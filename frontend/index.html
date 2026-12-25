@@ -1926,6 +1926,8 @@ const srv=async(path,data)=>{const t=Date.now();let res,d;
   if(d.error==='expired'&&!oldTold){oldTold=true;const m='Loot Rush has been open for a long time. Please close it and open it again.';try{tg.showAlert(m)}catch(_){alert(m)}}
   if(d.error==='blocked')loadUser();
   throw Object.assign(new Error(d.error||'server_error'),{data:d})};
+/* TEMPORARY, can go with any later update: takes away what older versions left on the phone (the Tx test, the first welcome gift) */
+try{Object.keys(localStorage).forEach(k=>{if(/^lr_(txtest\d*|welcome|gift_.*)$/.test(k))localStorage.removeItem(k)})}catch(_){}
 /* Random id kept in localStorage and sent with /api/user; accounts opened on the same device share it */
 const getDeviceId=()=>{const K='lr_device_id',P=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;let id=null;
   try{id=localStorage.getItem(K)}catch(_){}
