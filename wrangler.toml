@@ -45,4 +45,4 @@ crons = ["0 0 * * *"]
 
 # ADSGRAM_REWARD_SECRET و GIGAPUB_POSTBACK_SECRET تُضبط أيضاً كـ Secrets: كلمة سر تختارها أنت وتضعها في روابط الشبكتين، ليُعرف أن الطلب منهما فعلاً
 # AdsGram ← Reward URL:  /api/ads/reward?secret=...&userid=[userId]   وللوحدات الأخرى يُضاف &task=gate أو &task=bonus_ad أو &task=sponsored
-# GigaPub ← Postback:    /api/gigapub/postback?secret=...&uid=...&tag=...
+# GigaPub ← Postback (يسجّله دعمهم): /api/gigapub/postback?uid={user_id}&event=ad_shown&secret=...&tag={show_tag}   رابط واحد للنوعين: main = Daily و gate = قبل الألعاب
