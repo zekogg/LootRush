@@ -789,7 +789,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .em-i{width:58px;height:58px;margin:0 auto 12px;border-radius:19px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 28%,transparent)}
 .em-s{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 .em>b{display:block;color:#fff;font:800 16.5px var(--font)}.em p{margin:5px auto 0;max-width:260px;color:var(--hint);font:500 12.5px/1.45 var(--font);text-wrap:balance}.em .ws-go{height:38px;margin:15px auto 0;padding:0 20px}
-/* ---------- Weekly Leaders: trophy button beside the rocket stage + leaderboard sheet (UI only — sample boards until the backend serves them; classes prefixed lb-) ---------- */
+/* ---------- Weekly Leaders: trophy button beside the rocket stage + leaderboard sheet (classes prefixed lb-) ---------- */
 /* button fills the gap between the card edge and the stage's left bracket: card is min(100vw,440px) − 32px wide, stage 214px, bracket 8px */
 .lb-open{position:absolute;right:calc(100% + 8px);top:50%;width:calc(min(50vw,220px) - 131px);min-width:34px;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;z-index:3;color:#e9c26a;font:800 8.5px/1.15 var(--font);letter-spacing:.01em;text-align:center;transition:transform .12s}
 /* trophy: 44px where the gap allows (30px minimum); negative margins keep a 30px footprint so the label stays put */
@@ -840,6 +840,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .lb-tb b{font:800 12px/1.1 var(--font);font-variant-numeric:tabular-nums}
 .lb-tb i{font-style:normal;color:#9d92c8;font:700 7px var(--font);letter-spacing:.06em}
 .lb-tm em{font-style:normal;color:#6b5fa0;font:800 10.5px var(--font)}
+@media (max-width:359px){.lb-tm{gap:2px}.lb-tb{width:29px}}
 .lb-note{display:flex;align-items:center;justify-content:center;gap:5px;margin:3px 0 0;color:var(--hint);font:600 10.5px var(--font)}
 .lb-note svg{width:12px;height:12px;flex:none}
 /* last week's winners: opens step 2 */
@@ -877,7 +878,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .lb-rk{flex:none;width:20px;text-align:center;color:var(--hint);font:800 12.5px var(--font);font-variant-numeric:tabular-nums}
 .lb-md{--m:#c9d4e2;flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#3b2600;font:800 10.5px var(--font);background:radial-gradient(circle at 35% 30%,#fff,var(--m) 55%,color-mix(in srgb,var(--m) 60%,#000));box-shadow:0 2px 6px color-mix(in srgb,var(--m) 40%,transparent)}
 .lb-md.m1{--m:#ffc83d}.lb-md.m3{--m:#e8935a}
-.lb-av{flex:none;display:grid;place-items:center;border-radius:50%;background:var(--a);color:#fff;font-weight:800;text-shadow:0 1px 1px rgba(0,0,0,.25)}
+.lb-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.lb-av{position:relative;overflow:hidden;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--a);color:#fff;font-weight:800;text-shadow:0 1px 1px rgba(0,0,0,.25)}
 .lb-row .lb-av{width:30px;height:30px;font-size:11px}
 .lb-nm{flex:1;min-width:0}
 .lb-nm b{display:block;font:700 12.5px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1332,7 +1333,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       <div class="pp-card" id="ppRows"></div>
       <div class="em" style="--c:#3fd08a"><div class="em-i"><svg viewBox="0 0 24 24" class="em-s" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12h5"/></svg></div><b>No payouts yet</b></div>
     </div></div>
-  <!-- Weekly Leaders sheet (UI only — sample boards until the backend serves them). Step 1: this week · Step 2: last week's winners -->
+  <!-- Weekly Leaders sheet (filled by the script). Step 1: this week · Step 2: last week's winners -->
   <div class="ws lbw" id="wsLb" data-step="1" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-label="Weekly Leaders" data-b="ads">
       <div class="lb-hd" id="lbHd"><i class="ws-grab"></i><button class="ws-back" type="button" id="lbBack" aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="lb-ttl" id="lbTtl">Weekly Leaders</div></div>
@@ -1340,8 +1341,8 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
         <div class="lb-pool"><i class="lb-dots"></i><i class="lb-rays"></i>
           <canvas class="lb-cup" data-lottie="anim/icons/trophy.tgs" data-still="anim/icons/trophy.webp" aria-hidden="true"></canvas>
           <div class="lb-lab"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.8a2.8 2.8 0 0 0 3.1 4M16.5 6h2.7a2.8 2.8 0 0 1-3.1 4M12 14v3.5M8.5 20.5h7M9.5 17.5h5"/></svg>WEEKLY PRIZE POOL</div>
-          <div class="lb-amt"><span class="goldCoin"></span>40,000<small>Gold</small></div>
-          <div class="lb-tm" id="lbTm"><span>Rewards</span><div class="lb-tb"><b>00</b><i>DAYS</i></div><em>:</em><div class="lb-tb"><b>00</b><i>HRS</i></div><em>:</em><div class="lb-tb"><b>00</b><i>MIN</i></div><em>:</em><div class="lb-tb"><b>00</b><i>SEC</i></div></div>
+          <div class="lb-amt"><span class="goldCoin"></span><span id="lbAmt"></span><small>Gold</small></div>
+          <div class="lb-tm" id="lbTm"><span>Rewards in</span><div class="lb-tb"><b>00</b><i>DAYS</i></div><em>:</em><div class="lb-tb"><b>00</b><i>HRS</i></div><em>:</em><div class="lb-tb"><b>00</b><i>MIN</i></div><em>:</em><div class="lb-tb"><b>00</b><i>SEC</i></div></div>
         </div>
         <button class="lb-lw" id="lbLw" type="button"><span class="lb-ti"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.6 13.4 7 21l5-2.6 5 2.6-1.6-7.6"/><path d="M12 6.6v4.8"/></svg></span><span class="lb-lt"><b>Last week's winners</b><span id="lbLwSub"></span></span><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><path d="M9 5.5 15.5 12 9 18.5"/></svg></button>
       </div>
@@ -1997,59 +1998,60 @@ let setMoney; /* the server's rates and limits, see Convert below */
  document.querySelectorAll('.ws-hd').forEach(h=>{const sh=h.parentElement;sh.addEventListener('scroll',()=>h.classList.toggle('sc',sh.scrollTop>0),{passive:true})});
  $('#wlHs').addEventListener('click',()=>list('hs','history','#wsHs',hsDraw))}
 tkRefresh();
-/* ---------- Weekly Leaders (UI only — sample boards until the backend serves them) ----------
-   Two boards: Ads (ads watched this week) and Friends (active friends invited this week), 20 people each.
-   Rewards: 40,000 Gold a week, 50% per board, top 10 of each board share 20,000 (PRIZE below).
-   Progress updates daily at 00:00 UTC; the countdown runs to the weekly reset, Monday 00:00 UTC. */
+/* ---------- Weekly Leaders ----------
+   Two boards: Ads (ads watched this week) and Friends (friends who became active this week), 20 people each; the first places are paid when the week
+   ends, Friday 00:00 UTC. The server works the boards out once a day, at 00:00 UTC, so they are asked for only after next_update_at and kept on the
+   phone until then. lb = {prizes, ends_at, next_update_at, ads, friends: [{name, photo, score}], last: {week, ads, friends: [{name, photo, score, prize}]} or null} */
 {const w=$('#wsLb'),sh=w.querySelector('.ws-sheet'),hd=$('#lbHd'),ttl=$('#lbTtl'),bd=$('#lbBoard'),seg=[...w.querySelectorAll('.lb-seg button')],tm=[...w.querySelectorAll('#lbTm b')];
- const PRIZE=[5000,3200,2400,1800,1600,1200,1200,1200,1200,1200];
+ const KEY='lr_weekly_'+(tg?.initDataUnsafe?.user?.id||0);let lb=null,busy=false;try{lb=JSON.parse(localStorage.getItem(KEY))}catch(_){}
+ const fresh=()=>{const left=lb?lb.next_update_at-serverNow():0;return left>0&&left<9e7};
  const GC='<span class="goldCoin"></span>';
  const IC={ads:'<svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg>',
    friends:'<svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M18 14.3c1.8.7 3 2.6 3.3 5.2"/></svg>'};
- const UNIT={ads:'ads',friends:'active'};
+ const unit=n=>board==='friends'?'active':n===1?'ad':'ads';
  const CROWN='<svg class="lb-crown" viewBox="0 0 24 18" aria-hidden="true"><path d="M2 5l5 4.2L12 1l5 8.2L22 5l-2.3 11H4.3z" fill="currentColor"/><circle cx="2" cy="4.6" r="1.6" fill="currentColor"/><circle cx="22" cy="4.6" r="1.6" fill="currentColor"/><circle cx="12" cy="1.4" r="1.6" fill="currentColor"/></svg>';
  const AV=['#ff9ab8,#e0457b','#7ee0a1,#2fb36b','#b392ff,#7a4ff0','#ffd27a,#f0952a','#7fd3ff,#2f88e6','#ff9b7a,#e5533a','#9fe7e0,#24a39a','#c8b6ff,#5f6bf0'];
- /* sample data: replace with the backend's boards ({n: name, s: score}, best first) */
- const NM=['AhmedTON','Sara_K','Noor_99','YoussefK','Lina.x','CryptoAli','Dima_M','Omar.ton','Rana_22','Hassan.S','Karim_R','Maya.eth','Tariq77','Jana_B','Fadi.k','Reem_x','Sami.ton','Hiba_M','Ziad_9','Nour.L'];
- const rot=k=>NM.slice(k).concat(NM.slice(0,k)),mk=(n,s)=>n.map((x,i)=>({n:x,s:s[i]}));
- const SA=[1920,1644,1407,1212,1090,986,940,874,812,766,702,655,610,571,533,498,462,430,401,377],SF=[41,33,28,22,19,17,15,14,12,11,10,9,9,8,7,7,6,6,5,5];
- const DATA={now:{ads:mk(NM,SA),friends:mk(rot(7),SF)},last:{week:1,ads:mk(rot(4),SA.map(v=>v-83)),friends:mk(rot(11),SF.map(v=>v+2))}};
  let step=1,board='ads',timer=0;
  const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),fmt=n=>n.toLocaleString('en-US');
- const av=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return `<span class="lb-av" style="--a:linear-gradient(135deg,${AV[h%AV.length]})">${esc((n.replace(/[^A-Za-z0-9]/g,'')||'?').slice(0,2).toUpperCase())}</span>`};
- const sc=r=>`<span class="lb-sc">${IC[board]}${fmt(r.s)} ${UNIT[board]}</span>`;
- const pz=i=>`<span class="lb-pz">${GC}${fmt(PRIZE[i])}</span>`;
+ /* the photo covers the letters; they stay when there is none or it cannot be loaded. cut: a long name ends in *** */
+ const cut=(n,max)=>{const l=[...n];return esc(l.length>max?l.slice(0,max-3).join('')+'***':n)};
+ const av=({name:n,photo})=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return `<span class="lb-av" style="--a:linear-gradient(135deg,${AV[h%AV.length]})">${esc((n.replace(/[^A-Za-z0-9]/g,'').slice(0,2)||[...n][0]).toUpperCase())}${/^https:/.test(photo)?`<img src="${esc(photo)}" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`};
+ const sc=r=>`<span class="lb-sc">${IC[board]}${fmt(r.score)} ${unit(r.score)}</span>`;
+ const pz=n=>`<span class="lb-pz">${GC}${fmt(n)}</span>`;
  const rank=i=>i<3?`<span class="lb-md m${i+1}">${i+1}</span>`:`<span class="lb-rk">${i+1}</span>`;
- const row=(r,i,right)=>`<div class="lb-row">${rank(i)}${av(r.n)}<div class="lb-nm"><b>${esc(r.n)}</b>${sc(r)}</div>${right}</div>`;
- const pc=(r,i)=>r?`<div class="lb-pc p${i+1}">${i===0?CROWN:''}${av(r.n)}<b>${esc(r.n)}</b>${sc(r)}${pz(i)}<div class="lb-base"><span>${i+1}</span></div></div>`:'<div></div>';
+ const row=(r,i,right)=>`<div class="lb-row">${rank(i)}${av(r)}<div class="lb-nm"><b>${cut(r.name,16)}</b>${sc(r)}</div>${right}</div>`;
+ const pc=(r,i)=>r?`<div class="lb-pc p${i+1}">${i===0?CROWN:''}${av(r)}<b>${cut(r.name,12)}</b>${sc(r)}${pz(lb.prizes[i])}<div class="lb-base"><span>${i+1}</span></div></div>`:'<div></div>';
  const none=(t,p,go,k)=>`<div class="em on" style="--c:#ffcf4a"><div class="em-i"><svg viewBox="0 0 24 24" class="em-s" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5.5H4.8c0 3 1.2 4.6 3.4 5M16 5.5h3.2c0 3-1.2 4.6-3.4 5M12 13v4M8.5 20h7M9.5 20c0-2 1-3 2.5-3s2.5 1 2.5 3"/></svg></div><b>${t}</b>${p?`<p>${p}</p><button class="ws-go" type="button" data-lb-go="${k}">${go}</button>`:''}</div>`;
  bd.addEventListener('click',e=>{const b=e.target.closest('[data-lb-go]');if(b){w.querySelector('[data-ws-close]').click();document.querySelector(`.tab[data-k="${b.dataset.lbGo}"]`).click()}});
  const lbRender=()=>{
    sh.dataset.b=board;seg.forEach(b=>{const on=b.dataset.k===board;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
-   const total=fmt(PRIZE.reduce((a,b)=>a+b,0)*2);
-   $('#lbLwSub').textContent=`Week ${DATA.last.week} · ${total} Gold paid`;
-   if(step===2){$('#lbWk').textContent=`Week ${DATA.last.week} · ${total} Gold paid`;
+   $('#lbAmt').textContent=fmt(lb.prizes.reduce((a,b)=>a+b,0)*2);
+   const last=lb.last,sum=last?[...last.ads,...last.friends].reduce((a,p)=>a+p.prize,0):0,sub=last?`Week ${last.week} · `+(sum?fmt(sum)+' Gold paid':'No winners'):'No winners yet';
+   $('#lbLwSub').textContent=sub;
+   if(step===2){$('#lbWk').textContent=last?sub:'';
      const paid='<span class="lb-paid"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Paid</span>';
-     if(!DATA.last[board].length){bd.innerHTML=none('No winners yet');return}
-     bd.innerHTML=`<div class="lb-list">${DATA.last[board].slice(0,10).map((r,i)=>row(r,i,`<span class="lb-r">${pz(i)}${paid}</span>`)).join('')}</div>`;return}
-   const L=DATA.now[board].slice(0,20);
-   if(!L.length){bd.innerHTML=board==='ads'?none('No one on the board yet','Watch ads this week and be the first to rank.','Go to Tasks','tasks'):none('No one on the board yet','Invite active friends this week and be the first to rank.','Go to Friends','friends');return}
-   bd.innerHTML='<p class="lb-note"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>Progress Updates Every Day At 00:00 UTC</p>'+
+     if(!last?.[board].length){bd.innerHTML=none(last?'No winners last week':'No winners yet');return}
+     bd.innerHTML=`<div class="lb-list">${last[board].map((r,i)=>row(r,i,`<span class="lb-r">${pz(r.prize)}${paid}</span>`)).join('')}</div>`;return}
+   const L=lb[board],P=lb.prizes.length,note='<p class="lb-note"><svg viewBox="0 0 24 24" class="lb-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>Progress Updates Every Day At 00:00 UTC</p>';
+   if(!L.length){bd.innerHTML=note+(board==='ads'?none('No one on the board yet','Watch ads this week and be the first to rank.','Go to Tasks','tasks'):none('No one on the board yet','Invite active friends this week and be the first to rank.','Go to Friends','friends'));return}
+   bd.innerHTML=note+
      `<div class="lb-pod">${pc(L[1],1)}${pc(L[0],0)}${pc(L[2],2)}</div>`+
-     `<div class="lb-list">${L.slice(3).map((r,j)=>{const i=j+3;return (i===10?'<div class="lb-cut">No reward below top 10</div>':'')+row(r,i,i<10?pz(i):'')}).join('')}</div>`};
+     `<div class="lb-list">${L.slice(3).map((r,j)=>{const i=j+3;return (i===P?`<div class="lb-cut">No reward below top ${P}</div>`:'')+row(r,i,i<P?pz(lb.prizes[i]):'')}).join('')}</div>`};
  const lbEdge=()=>hd.classList.toggle('sc',sh.scrollTop>0);
  sh.addEventListener('scroll',lbEdge,{passive:true});
  const lbGo=n=>{step=n;w.dataset.step=n;w.querySelector('.lb-p1').hidden=n!==1;w.querySelector('.lb-p2').hidden=n!==2;
    ttl.textContent=n===2?"Last week's winners":'Weekly Leaders';ttl.style.setProperty('--c',n===2?'#2aabee':'#ff9a3c');lbRender();sh.scrollTop=0;lbEdge();
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&w.classList.contains('on'))sh.animate([{transform:`translateX(${n===2?40:-40}px)`,opacity:0},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'})}
- /* countdown to Monday 00:00 UTC; stops once the sheet is closed */
+ /* countdown to the end of the week; stops once the sheet is closed */
  const lbTick=()=>{if(!w.classList.contains('on')&&w.hidden){clearInterval(timer);timer=0;return}
-   const d=new Date(),day=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()),left=Math.max(0,day+(7-(d.getUTCDay()+6)%7)*864e5-d.getTime());
+   const left=Math.max(0,lb.ends_at-serverNow());
    [left/864e5,left/36e5%24,left/6e4%60,left/1e3%60].forEach((v,i)=>tm[i].textContent=String(Math.floor(v)).padStart(2,'0'))}
  seg.forEach(b=>b.addEventListener('click',()=>{board=b.dataset.k;lbRender()}));
  $('#lbLw').addEventListener('click',()=>lbGo(2));
  $('#lbBack').addEventListener('click',()=>lbGo(1));
- $('#lbOpen').addEventListener('click',()=>{board='ads';lbGo(1);w.hidden=false;w.offsetHeight;w.classList.add('on');lbTick();if(!timer)timer=setInterval(lbTick,1000)})}
+ $('#lbOpen').addEventListener('click',async()=>{if(busy)return;
+   if(!fresh()){busy=true;try{lb=await srv('weekly');try{localStorage.setItem(KEY,JSON.stringify(lb))}catch(_){}}catch(e){if(!lb||lb.ends_at<=serverNow()){frFail(e);return}}finally{busy=false}}
+   board='ads';lbGo(1);w.hidden=false;w.offsetHeight;w.classList.add('on');lbTick();if(!timer)timer=setInterval(lbTick,1000)})}
 /* ---------- All sheets: swipe down to close + Telegram Back button ----------
    Swipe: while a sheet is scrolled to its top, a downward drag moves it with the finger; past 90px or a quick flick it closes,
    otherwise it springs back. Inputs are left alone so text selection still works.

@@ -46,6 +46,10 @@ const ADS = {
   sponsored: { reward: 25, limit: 10 }
 };
 const BONUS_AD_EARLY_MS = 60 * 1000; // the report of an ad may come later than that of the ad before it did
+// Weekly Leaders: a week is Friday 00:00 UTC to the next one. Two boards, ads watched and friends who became active; the first
+// places of each are paid. The boards are worked out once a day (see updateWeeklyLeaders)
+const WEEKLY_PRIZES = [5000, 3200, 2400, 1800, 1600, 1200, 1200, 1200, 1200, 1200];
+const WEEKLY_ROWS = 20;
 // Convert: Gold into USDT, one way. 1 Gold = 10 millionths, so 10,000 Gold = 0.1 USDT
 const CONVERT_USDT_PER_GOLD = 10;
 const CONVERT_MIN_GOLD = 1000;
@@ -98,6 +102,7 @@ export default {
         if (url.pathname === "/api/withdraw") return await handleWithdraw(request, env, ctx);
         if (url.pathname === "/api/history") return await handleHistory(request, env);
         if (url.pathname === "/api/payouts") return await handlePayouts(request, env);
+        if (url.pathname === "/api/weekly") return await handleWeekly(request, env);
       } catch (e) {
         console.error(e);
         return jsonResponse({ error: "server_error" }, 500);
@@ -114,7 +119,9 @@ export default {
 
   // the cron of wrangler.toml: every day at 00:00 UTC
   async scheduled(event, env) {
-    await newLockCode(env, new Date(event.scheduledTime));
+    const day = new Date(event.scheduledTime);
+    const jobs = await Promise.allSettled([newLockCode(env, day), updateWeeklyLeaders(env, day.toISOString().slice(0, 10))]);
+    for (const job of jobs) if (job.status === "rejected") console.error("cron:", job.reason);
   },
 };
 
@@ -516,8 +523,9 @@ async function handleCheckinClaim(request, env) {
   const reward = CHECKIN_REWARDS[task];
   const now = Date.now();
   const paid = "gold = gold + ?1, gold_earned = gold_earned + ?1, gold_from_tasks = gold_from_tasks + ?1, tasks_done = tasks_done + 1";
-  const back = "RETURNING gold, checkin_date, checkin_mask, story_at";
-  // joined_news_channel_at: the first time the news channel task was done (a condition for an active friend)
+  const back = "RETURNING gold, checkin_date, checkin_mask, story_at, joined_news_channel_at, ads_watched, referred_by";
+  // joined_news_channel_at: the first time the news channel task was done (a condition for an active friend); with enough ads
+  // watched before it, that is also the moment the player becomes active (became_active_at, for Weekly Leaders)
   const row = await (task === "story"
     ? env.DB.prepare(
         `UPDATE users SET ${paid}, story_at = ?2
@@ -530,6 +538,9 @@ async function handleCheckinClaim(request, env) {
       ).bind(reward, todayUTC(), bit, telegramId, task === "news" ? now : null)
   ).first();
   if (!row) return refused(env, telegramId, "already_claimed");
+  if (task === "news" && row.joined_news_channel_at === now && row.referred_by && row.ads_watched >= FRIEND_ACTIVE_ADS) {
+    await env.DB.prepare("UPDATE users SET became_active_at = ?1 WHERE telegram_id = ?2 AND became_active_at IS NULL").bind(now, telegramId).run();
+  }
   return jsonResponse({ gold: row.gold, reward, checkin: checkinView(row) });
 }
 
@@ -630,15 +641,21 @@ async function countAd(env, userId, kind) {
   const set = ["ads_watched = ads_watched + 1", `ads_today = ${today("ads_today")} + 1`, "ads_today_date = ?2"];
   for (const k in columns) set.push(`${columns[k]} = ${today(columns[k])}${k === kind ? " + 1" : ""}`);
   let where = "";
-  const values = [telegramId, todayUTC()];
+  const now = Date.now();
+  const week = weekStartUTC();
+  const values = [telegramId, todayUTC(), week, shiftUTCDate(week, -7)];
+  // last week's count is kept beside this week's, so an ad after Friday 00:00 never takes a winner's place away
+  set.push(
+    "ads_last_week = CASE ads_week_start WHEN ?3 THEN ads_last_week WHEN ?4 THEN ads_this_week ELSE 0 END",
+    "ads_this_week = CASE WHEN ads_week_start = ?3 THEN ads_this_week ELSE 0 END + 1", "ads_week_start = ?3"
+  );
   if (ad) {
     set.push(`gold = gold + ${ad.reward}`, `gold_earned = gold_earned + ${ad.reward}`);
     where += ` AND ${today(columns[kind])} < ${ad.limit}`;
     if (ad.every) {
-      const now = Date.now();
-      set.push("bonus_ad_at = ?3");
-      where += " AND (bonus_ad_at IS NULL OR bonus_ad_at <= ?4)";
-      values.push(now, now - ad.every + BONUS_AD_EARLY_MS);
+      set.push("bonus_ad_at = ?6");
+      where += " AND (bonus_ad_at IS NULL OR bonus_ad_at <= ?5)";
+      values.push(now - ad.every + BONUS_AD_EARLY_MS, now);
     }
   }
   const row = await env.DB.prepare(
@@ -647,14 +664,98 @@ async function countAd(env, userId, kind) {
   ).bind(...values).first();
   if (!row) return new Response("not counted", { status: 200 });
   // A friend is active with FRIEND_ACTIVE_ADS ads and the news channel. One who joined it without the Check-in task: Telegram is
-  // asked once, at that very ad (the count goes up one at a time, so only one ad ever sees it)
-  if (row.referred_by && row.ads_watched === FRIEND_ACTIVE_ADS && !row.joined_news_channel_at) {
-    const member = await fetchChatMemberOnce(env, CHECKIN_CHANNELS.news, telegramId);
-    if (member.state === "member") {
-      await env.DB.prepare("UPDATE users SET joined_news_channel_at = COALESCE(joined_news_channel_at, ?) WHERE telegram_id = ?").bind(Date.now(), telegramId).run();
+  // asked once, at that very ad (the count goes up one at a time, so only one ad ever sees it). The moment is written on its own:
+  // named in the UPDATE above, its index would cost an active friend a second written row on every ad
+  if (row.referred_by && row.ads_watched === FRIEND_ACTIVE_ADS) {
+    const joined = row.joined_news_channel_at || (await fetchChatMemberOnce(env, CHECKIN_CHANNELS.news, telegramId)).state === "member";
+    if (joined) {
+      await env.DB.prepare(
+        "UPDATE users SET joined_news_channel_at = COALESCE(joined_news_channel_at, ?1), became_active_at = ?1 WHERE telegram_id = ?2 AND became_active_at IS NULL"
+      ).bind(Date.now(), telegramId).run();
     }
   }
   return new Response("OK", { status: 200 });
+}
+
+// --- Weekly Leaders ---
+// The boards of the week that starts on week. The admin, banned and linked accounts are left out, and a friend who was banned
+// is not counted. Equal scores keep a fixed order, the older account id first
+async function weeklyBoards(env, week) {
+  const next = shiftUTCDate(week, 7);
+  const player = `telegram_id AS id, COALESCE(username, first_name, 'Player') AS name, photo_url AS photo`;
+  const [ads, friends] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT ${player}, CASE ads_week_start WHEN ?1 THEN ads_this_week ELSE ads_last_week END AS score
+       FROM users WHERE ((ads_week_start = ?1 AND ads_this_week > 0) OR (ads_week_start = ?2 AND ads_last_week > 0))
+         AND ${CAN_PLAY} AND telegram_id <> ${ADMIN_TELEGRAM_ID}
+       ORDER BY score DESC, telegram_id LIMIT ${WEEKLY_ROWS}`
+    ).bind(week, next),
+    env.DB.prepare(
+      `SELECT ${player}, f.score
+       FROM (SELECT referred_by AS inviter, COUNT(*) AS score FROM users
+             WHERE became_active_at >= ?1 AND became_active_at < ?2 AND ${CAN_PLAY} GROUP BY referred_by) f
+       CROSS JOIN users ON telegram_id = f.inviter
+       WHERE ${CAN_PLAY} AND telegram_id <> ${ADMIN_TELEGRAM_ID}
+       ORDER BY f.score DESC, telegram_id LIMIT ${WEEKLY_ROWS}`
+    ).bind(Date.parse(week), Date.parse(next))
+  ]);
+  return { ads: ads.results, friends: friends.results };
+}
+// Every day at 00:00 UTC (day = that new day): saves the boards of the week, so a player who opens them reads a ready row. On
+// Friday it first pays the week that ended; if that failed, the next days try again
+async function updateWeeklyLeaders(env, day) {
+  const week = weekStartUTC(day);
+  try {
+    await payWeeklyLeaders(env, shiftUTCDate(week, -7));
+  } catch (e) {
+    console.error("weekly leaders were not paid:", e);
+  }
+  const board = day === week ? { ads: [], friends: [] } : await weeklyBoards(env, week);
+  await env.DB.prepare(
+    `INSERT INTO weekly_leaders (week_start, board, updated_at) VALUES (?1, ?2, ?3)
+     ON CONFLICT (week_start) DO UPDATE SET board = excluded.board, updated_at = excluded.updated_at`
+  ).bind(week, JSON.stringify(board), Date.now()).run();
+}
+// Pays a week once: the credit goes through only right after the statement that marks the week as paid, in one batch
+async function payWeeklyLeaders(env, week) {
+  const open = await env.DB.prepare("SELECT 1 FROM weekly_leaders WHERE week_start = ? AND paid_at IS NULL").bind(week).first();
+  if (!open) return;
+  const board = await weeklyBoards(env, week);
+  for (const k in board) board[k] = board[k].slice(0, WEEKLY_PRIZES.length).map((p, i) => ({ ...p, prize: WEEKLY_PRIZES[i] }));
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE weekly_leaders SET board = ?1, updated_at = ?2, paid_at = ?2 WHERE week_start = ?3 AND paid_at IS NULL")
+      .bind(JSON.stringify(board), now, week),
+    env.DB.prepare(
+      `WITH won AS MATERIALIZED (SELECT value ->> 'id' AS id, SUM(value ->> 'prize') AS prize FROM json_each(?1) GROUP BY 1)
+       UPDATE users SET gold = gold + (SELECT prize FROM won WHERE id = telegram_id), gold_earned = gold_earned + (SELECT prize FROM won WHERE id = telegram_id)
+       WHERE changes() = 1 AND telegram_id IN (SELECT id FROM won)`
+    ).bind(JSON.stringify([...board.ads, ...board.friends]))
+  ]);
+}
+// /api/weekly: the boards as saved at 00:00 UTC and the last winners. next_update_at: the app asks again only after it
+async function handleWeekly(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  const { results } = await env.DB.prepare("SELECT week_number, week_start, board, updated_at, paid_at FROM weekly_leaders ORDER BY week_start DESC LIMIT 3").all();
+  const today = todayUTC();
+  const week = weekStartUTC(today);
+  const now = results.find((w) => w.week_start === week);
+  const last = results.find((w) => w.paid_at);
+  // the players' ids stay on the server
+  const shown = (row) => {
+    const board = row ? JSON.parse(row.board) : { ads: [], friends: [] };
+    for (const k in board) board[k] = board[k].map(({ id, ...p }) => p);
+    return board;
+  };
+  const updated = now && new Date(now.updated_at).toISOString().slice(0, 10) === today;
+  return jsonResponse({
+    prizes: WEEKLY_PRIZES,
+    ends_at: Date.parse(shiftUTCDate(week, 7)),
+    next_update_at: updated ? Date.parse(shiftUTCDate(today, 1)) + 60 * 1000 : Date.now() + 60 * 1000,
+    ...shown(now),
+    last: last ? { week: last.week_number, ...shown(last) } : null
+  });
 }
 
 // what the friends brought: reads one row for each friend. collected = the inviter's gold_from_friends; share = the part of
@@ -2247,6 +2348,10 @@ function shiftUTCDate(dateStr, deltaDays) {
 }
 function todayUTC() {
   return new Date().toISOString().slice(0, 10);
+}
+// the Friday on which the week of a UTC day began
+function weekStartUTC(day = todayUTC()) {
+  return shiftUTCDate(day, -((new Date(day + "T00:00:00Z").getUTCDay() + 2) % 7));
 }
 
 async function handleTelegram(request, env, url) {

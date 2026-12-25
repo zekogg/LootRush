@@ -33,7 +33,8 @@ new_sqlite_classes = ["WithdrawSender"]
 tag = "v2"
 new_sqlite_classes = ["DepositChecker"]
 
-# يشغّل scheduled() في worker.js كل يوم 00:00 UTC: يختار رمز Daily Lock ويرسله للأدمن فقط
+# يشغّل scheduled() في worker.js كل يوم 00:00 UTC: يختار رمز Daily Lock ويرسله للأدمن فقط، ويحدّث ترتيب Weekly Leaders،
+# ويوم الجمعة يوزّع جوائز الأسبوع الذي انتهى
 [triggers]
 crons = ["0 0 * * *"]
 

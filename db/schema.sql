@@ -52,10 +52,17 @@ CREATE TABLE users (
   gigapub_ads_today INTEGER NOT NULL DEFAULT 0,
   bonus_ads_today INTEGER NOT NULL DEFAULT 0,
   sponsored_tasks_today INTEGER NOT NULL DEFAULT 0,
-  bonus_ad_at INTEGER                                 -- the last Bonus Ad: one every 10 minutes
+  bonus_ad_at INTEGER,                                -- the last Bonus Ad: one every 10 minutes
+  -- Stage 11: Weekly Leaders
+  ads_week_start TEXT,                                -- the Friday (UTC) that began the week of ads_this_week
+  ads_this_week INTEGER NOT NULL DEFAULT 0,           -- ads watched in that week
+  ads_last_week INTEGER NOT NULL DEFAULT 0,           -- and in the week before it, for the prizes
+  became_active_at INTEGER                            -- when this player became an active friend of their inviter
 );
 -- Stage 6: the friends of a player, by the day they joined
 CREATE INDEX users_referred_by ON users (referred_by, created_at) WHERE referred_by IS NOT NULL;
+-- Stage 11: the friends who became active in a week
+CREATE INDEX users_became_active_at ON users (became_active_at) WHERE became_active_at IS NOT NULL;
 -- Stage 7: the accounts linked to a player
 CREATE INDEX users_linked_to ON users (linked_to) WHERE linked_to IS NOT NULL;
 
@@ -133,3 +140,13 @@ CREATE TABLE deposits (
   created_at INTEGER NOT NULL                         -- when it was credited
 );
 CREATE INDEX deposits_telegram_id ON deposits (telegram_id);
+
+-- Stage 11: Weekly Leaders, one row a week. board = {"ads": [...], "friends": [...]}, the players best first, each with id, name,
+-- photo and score (and prize, once the week is paid)
+CREATE TABLE weekly_leaders (
+  week_number INTEGER PRIMARY KEY,                    -- 1, 2, 3 …
+  week_start TEXT NOT NULL UNIQUE,                    -- the Friday (UTC) it began
+  board TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,                        -- every day at 00:00 UTC
+  paid_at INTEGER                                     -- NULL = the week is not over yet
+);
