@@ -23,6 +23,19 @@ const CHECKIN_DAILY = ["news", "share", "partner", "next", "name", "bio"];
 const CHECKIN_CHANNELS = { news: "@LootRushNews", partner: "@XTreasuryX", next: "@NextCryptoEarn" };
 const CHECKIN_REWARDS = { news: 5, share: 5, partner: 5, next: 5, name: 20, bio: 20, story: 30 };
 const STORY_EVERY_MS = 72 * 60 * 60 * 1000;
+// Friends: what an inviter gets for a friend: Gold when the friend joins, more when the friend is active, and a share of
+// the Gold the friend earns from Check-in, Exclusive and Partner tasks (not from ads)
+const FRIEND_JOIN_GOLD = 50;
+const FRIEND_ACTIVE_GOLD = 950;
+const FRIEND_TASKS_PERCENT = 10;
+const FRIEND_ACTIVE_ADS = 10;
+const FRIENDS_MIN_CLAIM = 500;
+const FRIENDS_PAGE = 30; // friends sent at once; the app shows them 10 at a time
+// Nothing is written on the inviter's row: it is all counted from the friends' own rows, when the inviter opens the app.
+// FRIENDS_OF: the friends of player ?1 (users_referred_by index); a linked (second) account is not a friend
+const FRIENDS_OF = "referred_by = ?1 AND linked_to IS NULL";
+const FRIEND_ACTIVE = `(ads_watched >= ${FRIEND_ACTIVE_ADS} AND joined_news_channel_at IS NOT NULL)`;
+const FRIEND_GOLD = `(${FRIEND_JOIN_GOLD} + ${FRIEND_ACTIVE_GOLD} * ${FRIEND_ACTIVE} + gold_from_tasks * ${FRIEND_TASKS_PERCENT} / 100)`;
 // the signed data Telegram gives the app when it opens is refused after this long, so a stolen copy cannot be used for ever
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const DEVICE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -48,6 +61,8 @@ export default {
         if (url.pathname === "/api/checkin/claim") return await handleCheckinClaim(request, env);
         if (url.pathname === "/api/tasks") return await handleTasksList(request, env);
         if (url.pathname === "/api/tasks/claim") return await handleTasksClaim(request, env);
+        if (url.pathname === "/api/friends") return await handleFriends(request, env);
+        if (url.pathname === "/api/friends/claim") return await handleFriendsClaim(request, env);
       } catch (e) {
         console.error(e);
         return jsonResponse({ error: "server_error" }, 500);
@@ -80,7 +95,7 @@ async function handleGetUser(request, env, url, ctx) {
     `SELECT u.username, u.first_name, u.photo_url, u.gold, u.usdt, u.gift_at, u.device_date,
             u.mining_started_at, u.mining_cycle_date, u.mining_cycles_today, u.streak_count, u.streak_last_claim_date,
             u.games_date, u.games_mask, u.lock_date, u.lock_solved,
-            u.checkin_date, u.checkin_mask, u.story_at,
+            u.checkin_date, u.checkin_mask, u.story_at, u.gold_from_friends,
             u.linked_to, u.banned_at, d.telegram_id AS device_owner
      FROM users u LEFT JOIN devices d ON d.device_id = ?2
      WHERE u.telegram_id = ?1`
@@ -144,7 +159,12 @@ async function handleGetUser(request, env, url, ctx) {
       streak: { ...streakView(user), rewards: STREAK_REWARDS },
       games: { ...gamesView(user), prizes: GAME_PRIZES },
       lock: { ...lockView(user), reward: LOCK_REWARD_GOLD },
-      checkin: { ...checkinView(user), rewards: CHECKIN_REWARDS, story_ms: STORY_EVERY_MS }
+      checkin: { ...checkinView(user), rewards: CHECKIN_REWARDS, story_ms: STORY_EVERY_MS },
+      friends: {
+        join: FRIEND_JOIN_GOLD, active: FRIEND_ACTIVE_GOLD, percent: FRIEND_TASKS_PERCENT, ads: FRIEND_ACTIVE_ADS, min: FRIENDS_MIN_CLAIM,
+        // the app asks for the totals only when the ones it keeps are older than 10 minutes
+        totals: body.friends === true ? await friendsTotals(env, telegramId, user.gold_from_friends) : null
+      }
     }
   });
 }
@@ -179,7 +199,7 @@ function checkinView(row) {
 }
 
 // The answer when an UPDATE changed nothing: what is really stored, so the app corrects itself
-async function refused(env, telegramId, error) {
+async function refused(env, telegramId, error, extra) {
   const row = await env.DB.prepare(
     `SELECT gold, mining_started_at, mining_cycle_date, mining_cycles_today, streak_count, streak_last_claim_date,
             games_date, games_mask, lock_date, lock_solved, checkin_date, checkin_mask, story_at
@@ -188,7 +208,7 @@ async function refused(env, telegramId, error) {
   if (!row) return jsonResponse({ error: "blocked" }, 403);
   return jsonResponse({
     error, gold: row.gold, mining: miningView(row), streak: streakView(row), games: gamesView(row), lock: lockView(row),
-    checkin: checkinView(row)
+    checkin: checkinView(row), ...extra
   }, 409);
 }
 
@@ -426,7 +446,7 @@ async function handleCheckinClaim(request, env) {
   }
   const reward = CHECKIN_REWARDS[task];
   const now = Date.now();
-  const paid = "gold = gold + ?1, gold_earned = gold_earned + ?1, tasks_done = tasks_done + 1";
+  const paid = "gold = gold + ?1, gold_earned = gold_earned + ?1, gold_from_tasks = gold_from_tasks + ?1, tasks_done = tasks_done + 1";
   const back = "RETURNING gold, checkin_date, checkin_mask, story_at";
   // joined_news_channel_at: the first time the news channel task was done (a condition for an active friend)
   const row = await (task === "story"
@@ -502,7 +522,7 @@ async function handleTasksClaim(request, env) {
     ).bind(telegramId, task.id),
     env.DB.prepare("UPDATE tasks SET claims_count = claims_count + 1 WHERE id = ? AND changes() = 1").bind(task.id),
     env.DB.prepare(
-      `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, tasks_done = tasks_done + 1
+      `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, gold_from_tasks = gold_from_tasks + ?1, tasks_done = tasks_done + 1
        WHERE telegram_id = ?2 AND changes() = 1 RETURNING gold`
     ).bind(task.reward, telegramId)
   ]);
@@ -514,6 +534,65 @@ async function handleTasksClaim(request, env) {
     return refused(env, telegramId, claimed ? "already_claimed" : "task_full");
   }
   return jsonResponse({ gold: row.gold, reward: task.reward });
+}
+
+// what the friends brought: reads one row for each friend. collected = the inviter's gold_from_friends
+async function friendsTotals(env, telegramId, collected) {
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) AS count, COALESCE(SUM(${FRIEND_ACTIVE}), 0) AS active, COALESCE(SUM(${FRIEND_GOLD}), 0) AS earned
+     FROM users WHERE ${FRIENDS_OF}`
+  ).bind(telegramId).first();
+  return { count: row.count, active: row.active, earned: row.earned, ready: Math.max(0, row.earned - collected) };
+}
+
+// /api/friends {before, totals}: My Friends, the newest first, 30 at a time. before = joined_at of the last friend the app
+// has, so only the rows that are sent are read. totals: true also sends the totals (the app was open for over 10 minutes)
+async function handleFriends(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  const { results } = await env.DB.prepare(
+    `SELECT COALESCE(username, first_name) AS name, created_at, ads_watched, joined_news_channel_at IS NOT NULL AS joined,
+            ${FRIEND_ACTIVE} AS active, ${FRIEND_GOLD} AS gold
+     FROM users WHERE ${FRIENDS_OF} AND created_at < ?2
+     ORDER BY created_at DESC LIMIT ${FRIENDS_PAGE + 1}`
+  ).bind(telegramId, Number.isInteger(body.before) ? body.before : Number.MAX_SAFE_INTEGER).all();
+  const answer = {
+    friends: results.slice(0, FRIENDS_PAGE).map((f) => ({
+      name: f.name || "Player", joined_at: f.created_at, ads: Math.min(f.ads_watched, FRIEND_ACTIVE_ADS), channel: !!f.joined,
+      active: !!f.active, gold: f.gold
+    })),
+    more: results.length > FRIENDS_PAGE
+  };
+  if (body.totals === true) {
+    const row = await env.DB.prepare("SELECT gold_from_friends FROM users WHERE telegram_id = ?").bind(telegramId).first();
+    if (row) answer.totals = await friendsTotals(env, telegramId, row.gold_from_friends);
+  }
+  return jsonResponse(answer);
+}
+
+// /api/friends/claim: pays what the friends brought and was not collected yet, from FRIENDS_MIN_CLAIM on. The UPDATE goes through only if
+// gold_from_friends is still what was read, so two taps at once are paid once
+async function handleFriendsClaim(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  const user = await env.DB.prepare("SELECT gold_from_friends FROM users WHERE telegram_id = ?").bind(telegramId).first();
+  if (!user) return refused(env, telegramId, "below_minimum");
+  const { earned, ready } = await friendsTotals(env, telegramId, user.gold_from_friends);
+  if (ready < FRIENDS_MIN_CLAIM) return refused(env, telegramId, "below_minimum", { earned, ready });
+  const row = await env.DB.prepare(
+    `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, gold_from_friends = gold_from_friends + ?1
+     WHERE telegram_id = ?2 AND gold_from_friends = ?3 AND ${CAN_PLAY} RETURNING gold`
+  ).bind(ready, telegramId, user.gold_from_friends).first();
+  if (!row) return refused(env, telegramId, "try_again");
+  return jsonResponse({ gold: row.gold, reward: ready, earned });
 }
 
 // Channel checks, the same as MinerX Realm's
