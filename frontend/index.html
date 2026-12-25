@@ -1368,25 +1368,9 @@ document.addEventListener('touchstart',()=>{},{passive:true}); /* lets :active p
 const tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand()}
 /* our Telegram links: [data-tg="news"] opens one of them, [data-share] opens Telegram's "send to a friend" with the user's invite link */
 const LINKS={news:'https://t.me/LootRushNews',support:'https://t.me/Player_HelpBot',partner:'https://t.me/XTreasuryX',next:'https://t.me/NextCryptoEarn'};
-/* Coming back from a page opened over the app (openLink) or from another app: some phones have thrown the app's drawings out of graphics
-   memory by then. redrawn(canvas, draw) draws a canvas again when its memory was lost, and wakeScreen leaves the page out for one
-   frame, so the parts the phone keeps as pictures of their own (they came back as white boxes) are made anew.
-   After openLink it is done once more a moment later, when the page above has finished closing.
-   Telegram on Android does not tell the app that its Tx page was closed (seen in a log from such a phone: not one event), and throws the
-   graphics memory away a moment after the return; the canvases do report that (contextlost, contextrestored), so that starts it too */
-const stills=[],redrawn=(cv,draw,still)=>{cv.addEventListener('contextrestored',draw);if(still)stills.push(draw)};
-let leftByLink=false,wokeAt=0;
-const wakeScreen=()=>{if(document.hidden)return;const s=$('.phone').style;requestAnimationFrame(()=>{const f=document.activeElement;s.contentVisibility='hidden';
-  requestAnimationFrame(()=>{s.contentVisibility='';if(f&&f.matches('input,textarea'))f.focus({preventScroll:true})})})};
-/* pictures that stand still draw nothing new by themselves: the moon, Saturn, the dials (stills), and an animation that is stopped
-   (the padlock, a finished game), which resize() makes draw its picture again */
-const wakeStills=all=>{stills.forEach(d=>d());document.querySelectorAll('canvas[data-lottie]').forEach(async c=>{try{const p=await c._lottie;if(p&&(all===true||!(await p.isPlaying)))await p.resize()}catch(_){}})};
-const cameBack=()=>{if(document.hidden||performance.now()-wokeAt<300)return;wokeAt=performance.now();wakeScreen();setTimeout(wakeStills,700);if(leftByLink){leftByLink=false;setTimeout(wakeScreen,600)}};
-document.addEventListener('visibilitychange',cameBack);
-try{tg.onEvent('activated',cameBack)}catch(_){}
-/* all canvases report within a moment of each other: one waking for all of them, after the last one, and once more when the screen has settled */
-{let t1,t2;const lost=ms=>{clearTimeout(t1);clearTimeout(t2);const go=()=>{wakeScreen();setTimeout(wakeStills,120,true)};t1=setTimeout(go,ms);t2=setTimeout(go,ms+900)};
-document.addEventListener('contextrestored',e=>{if(e.target.isConnected)lost(150)},true);document.addEventListener('contextlost',()=>lost(2000),true)}
+/* a phone can throw the app's drawings out of graphics memory while another page or app is in front; the canvas comes back empty then,
+   and this draws it again */
+const redrawn=(cv,draw)=>cv.addEventListener('contextrestored',draw);
 const tgLink=u=>{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1')&&tg.openTelegramLink)tg.openTelegramLink(u);else window.open(u,'_blank')};
 const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me/Loot_RushBot/play'+(id?'?startapp='+id:'')};
 const shareInvite=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.'));
@@ -1619,9 +1603,7 @@ addEventListener('resize',shape);shape();
 if(tg?.initDataUnsafe?.user?.id===MAINTENANCE_ADMIN_ID){
   $('.view[data-v="wallet"] .ne-h').insertAdjacentHTML('beforeend','<button class="adm" id="admBtn" type="button" aria-label="Admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.7c0 4.7 3.2 8.4 7.5 9.9 4.3-1.5 7.5-5.2 7.5-9.9V5.6z"/><circle cx="12" cy="9.6" r="2.3"/><path d="M8.2 16.4c.5-2.2 2-3.3 3.8-3.3s3.3 1.1 3.8 3.3"/></svg></button>');
   $('#wsLb').insertAdjacentHTML('afterend',[['wsAd','Admin'],['wsAb','Broadcast'],['wsAt','Add A Task']].map(([id,t])=>`<div class="ws ad${id==='wsAt'?'':' pg'}" id="${id}" hidden><div class="ws-dim" data-ws-close></div><div class="ws-sheet" role="dialog" aria-modal="true" aria-label="${t}"><div class="ws-hd"><i class="ws-grab"></i><button class="ws-back" type="button" data-ws-close aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button><div class="ws-ht"><b>${t}</b><span class="ad-demo">DEMO</span></div></div><div class="ad-in"></div></div></div>`).join(''));
-  $('#admBtn').addEventListener('click',()=>{if(window.LRAdmin)return LRAdmin.open();if($('#admJs'))return;const s=document.createElement('script');s.id='admJs';s.src='admin.js';s.onload=()=>LRAdmin.open();s.onerror=()=>s.remove();document.head.appendChild(s)});
-  /* TEMPORARY: the white boxes after the Tx page, see txtest.js */
-  addEventListener('load',()=>{const t=document.createElement('script');t.src='txtest.js';document.head.append(t)})}
+  $('#admBtn').addEventListener('click',()=>{if(window.LRAdmin)return LRAdmin.open();if($('#admJs'))return;const s=document.createElement('script');s.id='admJs';s.src='admin.js';s.onload=()=>LRAdmin.open();s.onerror=()=>s.remove();document.head.appendChild(s)});}
 /* Wallet balances, refreshed each time the section opens; the rate and the minimum come from the server */
 function fillWallet(){const g=Math.floor(st.goldBal),r=cvRate,ok=!!r&&g>=r.min,c=$('#wlCan'),e=c.querySelector('em');
   $('#walletGold').textContent=fmtGold(g);$('#walletUsdt').textContent=fmtUsdt(st.usdtBal);if(!r)return;$('#wlTot').textContent=`About $${(g*r.usdt/1e6+st.usdtBal).toFixed(3)} in total`;
@@ -1698,7 +1680,7 @@ const setCheckin=d=>{checkin={...checkin,...d};if(d.rewards)ckCards.forEach(c=>g
    with its tick until then */
 const TK_ICON={exclusive:['#a98bff','#7049e6',`<svg viewBox="0 0 24 24"><path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/></svg>`],partner:['#ffa24a','#ea6f12',`<svg viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg>`]};
 let tasksAt=0;
-const openTask=u=>{if(/^https:\/\/(www\.)?(t|telegram)\.me\//i.test(u))return tgLink(u);if(!/^https:\/\//i.test(u))return false;leftByLink=true;try{tg.openLink(u)}catch(_){window.open(u,'_blank')}};
+const openTask=u=>{if(/^https:\/\/(www\.)?(t|telegram)\.me\//i.test(u))return tgLink(u);if(!/^https:\/\//i.test(u))return false;try{tg.openLink(u)}catch(_){window.open(u,'_blank')}};
 async function loadTasks(){if(!checkin||Date.now()-tasksAt<6e5)return;tasksAt=Date.now();let d;try{d=await srv('tasks')}catch(_){tasksAt=0;return}
   taskRows.length=ckRows.length;const box={exclusive:$('#tkEx'),partner:$('#tkPa')};for(const k in box)box[k].replaceChildren();
   for(const t of d.tasks){const [c1,c2,svg]=TK_ICON[t.section],c=document.createElement('div');let done='';c.className='tk';c.style.cssText=`--t1:${c1};--t2:${c2}`;
@@ -2028,7 +2010,7 @@ function drawMoon(c){
   g.restore();
   g.beginPath();g.arc(cx,cy,R-.35,Math.PI*1.05,Math.PI*1.65);g.lineWidth=.7;g.strokeStyle='rgba(255,255,255,.75)';g.stroke();
 }
-for(const [c,d] of [[$('#saturn'),drawSaturn],[$('#moon'),drawMoon]]){const w=c.width,h=c.height;d(c);redrawn(c,()=>{c.width=w;c.height=h;d(c)},true)}
+for(const [c,d] of [[$('#saturn'),drawSaturn],[$('#moon'),drawMoon]]){const w=c.width,h=c.height;d(c);redrawn(c,()=>{c.width=w;c.height=h;d(c)})}
 /* ---------- VIP avatar frame: polished gold + royal-purple channel-set diamonds, Canvas 2D (no library) ----------
    VipFrame.attach(el): puts the frame on the round avatar el (absolutely positioned canvas, so nothing moves).
    The static frame is drawn once per size into a sprite; a light sweep and a few twinkles animate on top,
@@ -2709,7 +2691,7 @@ window.Toast=Toast;window.VipFrame=VipFrame;
     if(!d.reward){try{tg.HapticFeedback.notificationOccurred('error')}catch(_){}pad.animate([0,-6,6,-4,4,0].map(x=>({transform:`translateX(${x}px)`})),{duration:380});return}
     setBalance(d);Toast.show('+'+d.reward);if(pad._lottie)try{const p=await pad._lottie;await p.stop();await p.play()}catch(_){}});
  size();if(window.ResizeObserver)new ResizeObserver(size).observe(cv.parentElement);else addEventListener('resize',size);
- redrawn(cv,()=>{W=0;size()},true);
+ redrawn(cv,()=>{W=0;size()});
  document.fonts&&document.fonts.ready.then(()=>draw())}
 
 /* gold reward stamp (same as Daily Lock's), top-left of a game card: coin + 2 short lines */
@@ -3303,7 +3285,8 @@ globalThis.__dotLottieWorkerStart=`(${()=>{
 const screen=canvas=>{const {port1,port2}=new MessageChannel(),g=canvas.getContext('2d');
   port1.onmessage=({data:[w,h,buf]})=>{if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
     g.putImageData(new ImageData(new Uint8ClampedArray(buf),w,h),0,0);port1.postMessage(buf,[buf])};
-  canvas.transferControlToOffscreen=()=>port2};
+  canvas.transferControlToOffscreen=()=>port2;
+  canvas.addEventListener('contextrestored',async()=>{try{await (await canvas._lottie).resize()}catch(_){}})}; /* a stopped animation draws nothing by itself; this makes it draw its picture again */
 const files=new Map(); /* one download per file, shared by every canvas that shows it */
 const load=src=>{
   if(!files.has(src))files.set(src,(async()=>{
