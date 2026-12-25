@@ -1371,17 +1371,22 @@ const LINKS={news:'https://t.me/LootRushNews',support:'https://t.me/Player_HelpB
 /* Coming back from a page opened over the app (openLink) or from another app: some phones have thrown the app's drawings out of graphics
    memory by then. redrawn(canvas, draw) draws a canvas again when its memory was lost, and wakeScreen leaves the page out for one
    frame, so the parts the phone keeps as pictures of their own (they came back as white boxes) are made anew.
-   After openLink it is done once more a moment later, when the page above has finished closing */
+   After openLink it is done once more a moment later, when the page above has finished closing.
+   Telegram on Android does not tell the app that its Tx page was closed (seen in a log from such a phone: not one event), and throws the
+   graphics memory away a moment after the return; the canvases do report that (contextlost, contextrestored), so that starts it too */
 const stills=[],redrawn=(cv,draw,still)=>{cv.addEventListener('contextrestored',draw);if(still)stills.push(draw)};
 let leftByLink=false,wokeAt=0;
 const wakeScreen=()=>{if(document.hidden)return;const s=$('.phone').style;requestAnimationFrame(()=>{const f=document.activeElement;s.contentVisibility='hidden';
   requestAnimationFrame(()=>{s.contentVisibility='';if(f&&f.matches('input,textarea'))f.focus({preventScroll:true})})})};
 /* pictures that stand still draw nothing new by themselves: the moon, Saturn, the dials (stills), and an animation that is stopped
    (the padlock, a finished game), which resize() makes draw its picture again */
-const wakeStills=()=>{stills.forEach(d=>d());document.querySelectorAll('canvas[data-lottie]').forEach(async c=>{try{const p=await c._lottie;if(p&&!(await p.isPlaying))await p.resize()}catch(_){}})};
+const wakeStills=all=>{stills.forEach(d=>d());document.querySelectorAll('canvas[data-lottie]').forEach(async c=>{try{const p=await c._lottie;if(p&&(all===true||!(await p.isPlaying)))await p.resize()}catch(_){}})};
 const cameBack=()=>{if(document.hidden||performance.now()-wokeAt<300)return;wokeAt=performance.now();wakeScreen();setTimeout(wakeStills,700);if(leftByLink){leftByLink=false;setTimeout(wakeScreen,600)}};
 document.addEventListener('visibilitychange',cameBack);
 try{tg.onEvent('activated',cameBack)}catch(_){}
+/* all canvases report within a moment of each other: one waking for all of them, after the last one, and once more when the screen has settled */
+{let t1,t2;const lost=ms=>{clearTimeout(t1);clearTimeout(t2);const go=()=>{wakeScreen();setTimeout(wakeStills,120,true)};t1=setTimeout(go,ms);t2=setTimeout(go,ms+900)};
+document.addEventListener('contextrestored',e=>{if(e.target.isConnected)lost(150)},true);document.addEventListener('contextlost',()=>lost(2000),true)}
 const tgLink=u=>{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1')&&tg.openTelegramLink)tg.openTelegramLink(u);else window.open(u,'_blank')};
 const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me/Loot_RushBot/play'+(id?'?startapp='+id:'')};
 const shareInvite=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.'));
