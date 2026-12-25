@@ -428,7 +428,7 @@ async function handleCheckinClaim(request, env) {
   const now = Date.now();
   const paid = "gold = gold + ?1, gold_earned = gold_earned + ?1, tasks_done = tasks_done + 1";
   const back = "RETURNING gold, checkin_date, checkin_mask, story_at";
-  // news_joined_at: the first time the news channel task was done (a condition for an active friend)
+  // joined_news_channel_at: the first time the news channel task was done (a condition for an active friend)
   const row = await (task === "story"
     ? env.DB.prepare(
         `UPDATE users SET ${paid}, story_at = ?2
@@ -436,7 +436,7 @@ async function handleCheckinClaim(request, env) {
       ).bind(reward, now, telegramId, now - STORY_EVERY_MS + 2000)
     : env.DB.prepare(
         `UPDATE users SET ${paid}, checkin_mask = CASE WHEN checkin_date = ?2 THEN checkin_mask | ?3 ELSE ?3 END, checkin_date = ?2,
-                news_joined_at = COALESCE(news_joined_at, ?5)
+                joined_news_channel_at = COALESCE(joined_news_channel_at, ?5)
          WHERE telegram_id = ?4 AND ${CAN_PLAY} AND (checkin_date IS NOT ?2 OR checkin_mask & ?3 = 0) ${back}`
       ).bind(reward, todayUTC(), bit, telegramId, task === "news" ? now : null)
   ).first();

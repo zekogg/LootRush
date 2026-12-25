@@ -37,7 +37,7 @@ CREATE TABLE users (
   checkin_date TEXT,                                  -- UTC day of checkin_mask
   checkin_mask INTEGER NOT NULL DEFAULT 0,            -- Check-in tasks done that day, one bit per task (CHECKIN_DAILY in worker.js)
   story_at INTEGER,                                   -- the last "Post A Story" paid
-  news_joined_at INTEGER,                             -- the first "Join Our News Channel" done (a condition for an active friend)
+  joined_news_channel_at INTEGER,                     -- the first "Join Our News Channel" done (a condition for an active friend)
   tasks_done INTEGER NOT NULL DEFAULT 0               -- Profile: Tasks done (all time)
 );
 
