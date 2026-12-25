@@ -686,6 +686,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .ws-stp{display:flex;justify-content:center;gap:6px;margin:-4px 0 5px}.ws-stp span{width:26px;height:4px;border-radius:2px;background:#2c3747;transition:background .25s}
 .ws-stp .on{background:linear-gradient(90deg,#3dc9ff,#1463ff)}
 .ws-stl{text-align:center;color:var(--hint);font:700 11px var(--font);letter-spacing:.06em;margin-bottom:12px}
+.ws-stl b{display:none;color:#ffb84d;font:inherit;letter-spacing:0;white-space:nowrap}.ws-stl.lk b{display:inline}.ws-stl.lk>span{display:none} /* Withdraw: takes the place of "Step 1 of 2" */
 .ws-lb{color:var(--hint);font:700 11.5px var(--font);letter-spacing:.03em;margin:0 2px 6px}
 .ws-amt{display:block;border-radius:18px;background:#1f2935;padding:12px;margin-bottom:12px}
 .ws-av{display:flex;justify-content:space-between;color:var(--hint);font:600 12px var(--font)}.ws-av b{color:#fff}
@@ -1203,7 +1204,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
   <div class="ws ws-wd" id="wsWd" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="wsWdT"><i class="ws-grab"></i><button class="ws-back" type="button" data-ws-back aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="ws-hero"><span class="ws-big ws-bl"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M5 4h14"/></svg></span><b id="wsWdT">Withdraw USDT</b><span class="ws-tn"><svg viewBox="0 0 24 24" class="ws-ton" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#0098ea"/><path d="M8.1 7h7.8c.9 0 1.4 1 .9 1.7l-4.2 7.1c-.3.5-.9.5-1.2 0L7.2 8.7C6.7 8 7.2 7 8.1 7zm3.3 1.5H8.7l2.7 4.9zm1.2 0v4.9l2.7-4.9z" fill="#fff"/></svg>TON network only</span></div>
-      <div class="ws-stp"><span class="on"></span><span></span></div><div class="ws-stl">Step <span data-ws-n>1</span> of 2</div>
+      <div class="ws-stp"><span class="on"></span><span></span></div><div class="ws-stl" id="wdStep"><span>Step <span data-ws-n>1</span> of 2</span><b>Deposited USDT is for VIP and Advertise only</b></div>
       <div class="ws-p1">
         <label class="ws-amt"><span class="ws-av"><span>Amount</span><span>Available <b id="wdBal">0.000 USDT</b></span></span><span class="ws-big-in ws-bi2"><input class="ws-num" id="wdAmt" inputmode="decimal" placeholder="0.00" autocomplete="off"><span class="ws-cur"><span class="usdtCoin"></span>USDT</span></span>
           <span class="ws-pct"><button type="button" data-p=".25">25%</button><button type="button" data-p=".5">50%</button><button type="button" data-p=".75">75%</button><button type="button" data-p="1">MAX</button></span></label>
@@ -1765,7 +1766,7 @@ let setMoney; /* the server's rates and limits, see Convert below */
    const b=[...atob(x.replace(/-/g,'+').replace(/_/g,'/'))].map(c=>c.charCodeAt(0));let c=0;for(const v of b.slice(0,34)){c^=v<<8;for(let k=0;k<8;k++)c=c&0x8000?((c<<1)^0x1021)&0xffff:(c<<1)&0xffff}
    if((b[0]===0x11||b[0]===0x51)&&b[1]===0&&c===(b[34]<<8|b[35]))return true}return false};
  const wUpd=()=>{const c=cents(wA.value),a=wR.value.trim(),left=wLeft(),bad=c>0&&c*1e4<wd.min?`Minimum ${wd.min/1e6} USDT`:c>0&&c*1e4>wFree()?'Not enough USDT':a&&!isTon(a)?'Check the address':'';
-   $('#wdGet').textContent=f2(wNet(c));wN.disabled=left>0||!!bad||!c||!a;wN.firstChild.textContent=left>0?'Next in '+fmtT(Math.ceil(left/1000)):bad||'Continue';wN.lastElementChild.style.display=left>0||bad?'none':''};
+   $('#wdGet').textContent=f2(wNet(c));$('#wdStep').classList.toggle('lk',st.locked>0&&c*1e4>wFree());wN.disabled=left>0||!!bad||!c||!a;wN.firstChild.textContent=left>0?'Next in '+fmtT(Math.ceil(left/1000)):bad||'Continue';wN.lastElementChild.style.display=left>0||bad?'none':''};
  const wNeeds=()=>{const ads=wd.ads_date===dayUTC(serverNow())?wd.ads:0,fr1=fr.totals?fr.totals.active:0,put=(id,n,of)=>{const e=$(id);n=Math.min(n,of);e.querySelector('u').style.width=n/of*100+'%';e.querySelector('span').textContent=n+'/'+of;return n>=of};
    const n=put('#wdAd',ads,wd.need_ads)+put('#wdFr',fr1,wd.need_friends);$('#wdDone').textContent=n+'/2 done';wS2.disabled=wBusy||n<2};
  wA.addEventListener('input',()=>{wA.value=num(wA.value);pc.forEach(b=>b.classList.remove('on'));wUpd()});
