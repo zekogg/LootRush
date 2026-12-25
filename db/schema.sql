@@ -44,8 +44,8 @@ CREATE TABLE users (
   gold_from_tasks INTEGER NOT NULL DEFAULT 0,         -- Gold from Check-in, Exclusive and Partner, all time: the inviter gets 10% of it
   gold_from_friends INTEGER NOT NULL DEFAULT 0        -- Gold this player has collected from their friends, all time
 );
--- Stage 6: the friends of a player
-CREATE INDEX users_referred_by ON users (referred_by) WHERE referred_by IS NOT NULL;
+-- Stage 6: the friends of a player, by the day they joined
+CREATE INDEX users_referred_by ON users (referred_by, created_at) WHERE referred_by IS NOT NULL;
 
 -- Each phone (random id kept by the app) and the first account opened on it
 CREATE TABLE devices (

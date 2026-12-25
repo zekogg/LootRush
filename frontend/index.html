@@ -518,6 +518,7 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 /* My Friends (collapsible list) */
 .f3 .fx-mf{border-radius:18px;background:#1f2935;overflow:hidden}
 .f3 .fx-mf-h{width:100%;display:flex;align-items:center;gap:10px;padding:13px 14px;border:0;background:none;color:#fff;font:800 16px var(--font);text-align:left;cursor:pointer;transition:background .15s}
+.f3 .fx-mf-h.wait{opacity:.6}
 .f3 .fx-mf-h:active{background:rgba(255,255,255,.04)}
 .f3 .fx-upd{margin-left:auto;color:var(--hint);font:600 11px var(--font);white-space:nowrap}
 .f3 .fx-tri{width:14px;height:14px;fill:#fff;transition:transform .25s ease}
@@ -1489,7 +1490,7 @@ function render(){
   if(run){$('#collectIn').textContent=fmtT(Math.ceil((mine.ms-gone)/1000));act.style.setProperty('--fill',(gone/mine.ms*100).toFixed(2)+'%')}
   act.disabled=mineBusy||m==='done'||run||m==='load'}
 const setMining=d=>{mine={...mine,...d};if(d.gold)$('#goldRate b').textContent='+'+d.gold;render()};
-setInterval(()=>{render();renderStreak();renderGames();renderLock();tickTasks();if(cur==='friends'&&frShown<=10&&!document.hidden)loadFriends()},1000);
+setInterval(()=>{render();renderStreak();renderGames();renderLock();tickTasks()},1000);
 /* a request of a button: when the server refuses, it sends what is really stored and the page shows that */
 const stored=d=>{if(d.gold!=null)setBalance(d);if(d.mining)setMining(d.mining);if(d.streak)setStreak(d.streak);if(d.games)setGames(d.games);if(d.lock)setLock(d.lock);if(d.checkin)setCheckin(d.checkin)};
 const ask=async(path,data)=>{try{return await srv(path,data)}catch(e){stored(e.data||{});return null}};
@@ -1588,7 +1589,7 @@ function wakeIcons(k){setTimeout(()=>{if(cur!==k||document.hidden)return;
   document.querySelectorAll(k==='earn'?'#lbOpen canvas':`.view[data-v="${k}"] .sx-icon>canvas`).forEach(async c=>{if(!c._lottie)return;
     try{const p=await c._lottie;if(await p.isFrozen)await p.unfreeze();if(!(await p.isPlaying))await p.play()}catch(_){}})},380)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeIcons(cur)});
-function go(k){if(k===cur)return;const prev=cur;cur=k;if(k==='tasks'){taskRows.forEach(r=>r.draw());loadTasks()}if(k==='friends')loadFriends();$('#scroll').dataset.v=k;blob.getAnimations().forEach(a=>a.cancel());
+function go(k){if(k===cur)return;const prev=cur;cur=k;if(k==='tasks'){taskRows.forEach(r=>r.draw());loadTasks()}$('#scroll').dataset.v=k;blob.getAnimations().forEach(a=>a.cancel());
   tabs.forEach(t=>t.classList.toggle('on',t.dataset.k===k));earn.classList.toggle('on',k==='earn');$('#midlb').classList.toggle('on',k==='earn');
   const a=geo(prev),b=geo(k),col=k==='earn'?'#dfe6ef':colOf(k);
   /* the chrome line drops its gradient as it grows back; the colour slides to the new tab's */
@@ -1696,31 +1697,38 @@ async function loadTasks(){if(!checkin||Date.now()-tasksAt<6e5)return;tasksAt=Da
     const row=taskRow(t.id,c,{first:'Start',act:()=>openTask(t.link),why:CK_JOIN,path:'tasks/claim',data:{id:t.id},ready:()=>true,done:()=>done,paid:()=>{done='Done'},
       gone:()=>{c.remove();taskRows.splice(taskRows.indexOf(row),1);none();tkRefresh()}})}
   const none=()=>$('#tkPaNo').classList.toggle('on',!box.partner.children.length);none();tkRefresh()}
-/* ---------- Friends: asked for when the section opens, then every 10 min; the first 50 friends come at once (shown 10 at a time) and are
-   kept on the phone, so reopening the app within 10 min asks nothing. frRates = {join, active, percent, ads, min} from the server ---------- */
-let frRates=null,frData=null,frAt=0,frPage=0,frList=[],frShown=0,frMore=false,frBusy=false;const FR_MS=6e5,FR_KEY='lr_friends_'+(tg?.initDataUnsafe?.user?.id||0);
-try{const c=JSON.parse(localStorage.getItem(FR_KEY));if(c&&Date.now()-c.at<FR_MS&&c.at<=Date.now()){frAt=c.at;frData=c.d}}catch(_){}
+/* ---------- Friends. The totals come with /api/user when the app opens, so opening the section asks nothing; the names are asked for when My
+   Friends is opened, 30 at a time (shown 10 at a time). Both are kept on the phone for 10 min. frRates = {join, active, percent, ads, min} from
+   the server; fr = {at, totals: {count, active, earned, ready}, listAt, list, more} ---------- */
+let frRates=null,fr={at:0,listAt:0},frList=[],frShown=0,frMore=false,frBusy=false;const FR_KEY='lr_friends_'+(tg?.initDataUnsafe?.user?.id||0);
+try{fr=JSON.parse(localStorage.getItem(FR_KEY))||fr}catch(_){}
+const frOld=k=>!(Date.now()-fr[k]<6e5&&fr[k]<=Date.now()),frKeep=()=>{try{localStorage.setItem(FR_KEY,JSON.stringify(fr))}catch(_){}};
 const frAgo=t=>{const m=Math.max(0,Math.floor((serverNow()-t)/6e4)),f=(n,u)=>`Joined ${n} ${u}${n===1?'':'s'} ago`;return m<1?'Joined just now':m<60?f(m,'minute'):m<1440?f(Math.floor(m/60),'hour'):f(Math.floor(m/1440),'day')};
 const frRow=f=>{const c=document.createElement('div'),n=frRates.ads;c.className='fx-fc';
   c.innerHTML=`<div class="fx-fc-r1"><span class="fx-av${f.active?'':' fx-av2'}"></span><div class="fx-nm"><b></b><span>${frAgo(f.joined_at)}</span></div><div class="fx-ea"><span class="fx-ea-v"><span class="goldCoin"></span>+${fmtGold(f.gold)}</span><span>You earned</span></div></div><div class="fx-fc-r2"><div class="fx-pr"><span>Ads <b>${f.ads}/${n}</b></span><i><u${f.ads<n?' class="fx-go"':''} style="width:${f.ads/n*100}%"></u></i></div><span class="fx-ok${f.channel?'':' fx-no'}"><svg viewBox="0 0 24 24" class="s"><path d="${f.channel?'M5 12.5l4.5 4.5L19 7.5':'M7 7l10 10M17 7 7 17'}"/></svg>News channel</span><span class="fx-on${f.active?'':' fx-off'}">${f.active?'Active':'Inactive'}</span></div>`;
   c.querySelector('.fx-av').textContent=[...f.name][0].toUpperCase();c.querySelector('.fx-nm b').textContent=f.name;return c};
-const frStats=()=>{const d=frData;$('#frEarned').textContent=fmtGold(d.earned);$('#frCount').textContent=fmtGold(d.count);$('#frActive').textContent=fmtGold(d.active);$('#frReady').textContent=fmtGold(d.ready);const b=$('#frClaim');b.disabled=frBusy||!(d.ready>0);b.classList.toggle('dim',d.ready>0&&d.ready<frRates.min)}; /* dim: under the minimum, a tap says so */
-const frNext=()=>{$('#frRows').append(...frList.slice(frShown,frShown+10).map(frRow));frShown=Math.min(frShown+10,frList.length);$('#frMore').hidden=frShown>=frList.length&&!frMore};
-const frShow=()=>{frStats();frList=[...frData.friends];frMore=frData.more;frPage=frShown=0;$('#frRows').replaceChildren();frNext()};
-const frKeep=()=>{try{localStorage.setItem(FR_KEY,JSON.stringify({at:frAt,d:frData}))}catch(_){}};
-let frTry=0;
-async function loadFriends(now){if(!frRates||!now&&(Date.now()-frAt<FR_MS||Date.now()-frTry<3e4))return;frTry=Date.now();
-  let d;try{d=await srv('friends',{page:0})}catch(_){return}
-  frData=d;frAt=Date.now();frShow();frKeep()}
+const frStats=()=>{const d=fr.totals,b=$('#frClaim');if(!d)return;$('#frEarned').textContent=fmtGold(d.earned);$('#frCount').textContent=fmtGold(d.count);$('#frActive').textContent=fmtGold(d.active);$('#frReady').textContent=fmtGold(d.ready);
+  b.disabled=frBusy||!(d.ready>0);b.classList.toggle('dim',d.ready>0&&d.ready<frRates.min)}; /* dim: under the minimum, a tap says so */
+const frTotals=t=>{if(t){fr.totals=t;fr.at=Date.now();frKeep()}frStats()};
 const setFriends=d=>{frRates=d;const g=d.join+d.active;$('#frMax').textContent=fmtGold(g);$('#frUsd').textContent=+(g/1e5).toFixed(3);$('#frJoin').textContent=fmtGold(d.join);$('#frAct').textContent=fmtGold(d.active);$('#frAds').textContent=d.ads;
-  document.querySelectorAll('.frPct').forEach(e=>e.textContent=d.percent);if(frData)frShow();if(cur==='friends')loadFriends()};
-$('#frMore').addEventListener('click',async e=>{const b=e.currentTarget,at=frAt;if(b.disabled)return;if(frShown<frList.length)return frNext();b.disabled=true;
-  try{const d=await srv('friends',{page:frPage+1});if(at===frAt){frPage++;frList.push(...d.friends);frMore=d.more;frNext()}}catch(x){if(x.message==='network')Toast.say('No connection. Please try again')}
+  document.querySelectorAll('.frPct').forEach(e=>e.textContent=d.percent);frTotals(d.totals)};
+const frNext=()=>{$('#frRows').append(...frList.slice(frShown,frShown+10).map(frRow));frShown=Math.min(frShown+10,frList.length);$('#frMore').hidden=frShown>=frList.length&&!frMore};
+const frFail=e=>{if(e.message!=='blocked')Toast.say(e.message==='network'?'No connection. Please try again':'Something went wrong')};
+/* My Friends opens once the names are there; a player without friends needs no request */
+let frWait=false;$('#frListBtn').addEventListener('click',async e=>{const btn=e.currentTarget,box=$('#frList');if(frWait||!frRates)return;
+  if(!box.classList.contains('open')){const none=fr.totals&&!fr.totals.count&&!frOld('at');
+    if(!none&&frOld('listAt')){frWait=true;btn.classList.add('wait');
+      try{const d=await srv('friends',{totals:frOld('at')});fr.list=d.friends;fr.more=d.more;fr.listAt=Date.now();frKeep();frTotals(d.totals)}catch(x){frFail(x);if(!fr.list){return}}
+      finally{frWait=false;btn.classList.remove('wait')}}
+    frList=none?[]:[...fr.list];frMore=!none&&fr.more;frShown=0;$('#frRows').replaceChildren();frNext()}
+  const o=box.classList.toggle('open');btn.setAttribute('aria-expanded',o);if(o)setTimeout(()=>{const sc=$('#scroll');sc.scrollTo({top:sc.scrollHeight,behavior:'smooth'})},320)});
+$('#frMore').addEventListener('click',async e=>{const b=e.currentTarget;if(b.disabled)return;if(frShown<frList.length)return frNext();b.disabled=true;
+  try{const l=frList,d=await srv('friends',{before:l[l.length-1].joined_at});if(l===frList){l.push(...d.friends);frMore=d.more;frNext()}}catch(x){frFail(x)}
   b.disabled=false});
-$('#frClaim').addEventListener('click',async()=>{if(frBusy||!frData)return;if(frData.ready<frRates.min)return Toast.say(`Minimum ${fmtGold(frRates.min)} Gold to claim`);frBusy=true;frStats();
-  try{const d=await srv('friends/claim');setBalance(d);frData.earned=d.earned;frData.ready=0;frKeep();Toast.show('+'+fmtGold(d.reward))}
-  catch(e){stored(e.data||{});if(e.message==='below_minimum')loadFriends(true);else if(e.message!=='blocked')Toast.say(e.message==='network'?'No connection. Please try again':'Something went wrong')}
-  frBusy=false;frStats()});
+$('#frClaim').addEventListener('click',async()=>{const t=fr.totals;if(frBusy||!t)return;if(t.ready<frRates.min)return Toast.say(`Minimum ${fmtGold(frRates.min)} Gold to claim`);frBusy=true;frStats();
+  try{const d=await srv('friends/claim');setBalance(d);t.earned=d.earned;t.ready=0;Toast.show('+'+fmtGold(d.reward))}
+  catch(e){const d=e.data||{};stored(d);if(d.ready!=null){t.earned=d.earned;t.ready=d.ready}else frFail(e)}
+  frKeep();frBusy=false;frStats()});
 
 /* ---------- Wallet sheets: Deposit / Withdraw, two steps each (UI only — address, memo, balance checks and payouts are backend work) ---------- */
 {const rm=matchMedia('(prefers-reduced-motion: reduce)');
@@ -1912,7 +1920,7 @@ const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).to
   askSet=true;setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
 /* opening the app: the account, then a blocked screen, or the welcome gift (welcome.js) if it was not collected yet */
 const loadUser=async(n=0)=>{let d;
-  try{d=await srv('user',{device_id:getDeviceId()})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else retryUser=true;return}
+  try{d=await srv('user',{device_id:getDeviceId(),friends:frOld('at')})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else retryUser=true;return}
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
   if(d.linked)return blockedScreen('link',{account:d.linked.account});
   setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);
@@ -3074,10 +3082,6 @@ setTimeout(function loop(){meteor();setTimeout(loop,3000+Math.random()*1200)},90
 /* ---------- Earn button: Canvas 2D vault dial ----------
    Pre-rendered layers: fixed chrome bezel, screws and enamel plate; the numbered ring and the gold knob with the sapphire (turn together);
    the knob's cast shadow, the red index pointer, glass and highlights (fixed). The dial swings under the pointer like a combination being dialed and the sapphire glints only while Earn is the active section. */
-/* Friends: My Friends list opens/closes */
-{const box=document.getElementById('frList'),btn=document.getElementById('frListBtn');
- btn.addEventListener('click',()=>{const o=box.classList.toggle('open');btn.setAttribute('aria-expanded',o);
-  if(o)setTimeout(()=>{const sc=document.getElementById('scroll');sc.scrollTo({top:sc.scrollHeight,behavior:'smooth'})},320)})}
 const Vault=(()=>{
 const TAU=Math.PI*2,LA=-2.36;
 function R(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
