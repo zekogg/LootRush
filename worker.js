@@ -54,7 +54,6 @@ const DEPOSIT_CHECK_TIMEOUT_MS = 120_000;
 const DEPOSIT_CHECK_MAX_ATTEMPTS = 8;
 const DEPOSIT_CHECK_FIRST_DELAY_MS = 5_000;
 const DEPOSIT_CHECK_RETRY_DELAY_MS = 15_000;
-const DEPOSIT_TRANSACTIONS = 30; // the last transactions of the bot wallet's USDT account that are looked at
 const PAYOUTS_ROWS = 15;
 // the signed data Telegram gives the app when it opens is refused after this long, so a stolen copy cannot be used for ever
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
@@ -651,7 +650,7 @@ async function handleConvert(request, env) {
 // ===== Deposit =====
 // The same steps as in MinerX Realm: Check starts the player's own DepositChecker, which reads the chain a few times, stops at
 // the newest transfer with the player's memo, and credits it once (deposits.tx_hash is unique). Here the transfer is USDT, so it
-// is looked for in the bot wallet's USDT account
+// is looked for in the last TRANSACTIONS_LIMIT transactions of the bot wallet's USDT account
 function depositAddress(env) {
   const wallet = parseTonAddress(env.WITHDRAW_WALLET_ADDRESS);
   return wallet ? friendlyTonAddress(wallet) : "";
@@ -696,7 +695,7 @@ async function findDeposit(env, storage, memo) {
   const usdtWallet = await usdtWalletOf(env, storage, "0:" + bytesToHex(wallet.hash));
   if (!usdtWallet) return {}; // the bot wallet never had USDT
   let small = 0;
-  for (const tx of await transactionsAfter(env, usdtWallet, 0, DEPOSIT_TRANSACTIONS)) {
+  for (const tx of await transactionsAfter(env, usdtWallet, 0)) {
     for (const m of tx.out_msgs || []) {
       if (!sameTonAddress(parseTonAddress(m.destination), wallet)) continue;
       const got = readTransferNotification(m.msg_data && m.msg_data.body);
@@ -1785,8 +1784,8 @@ async function prepareWithdrawAutoSend(env, storage, row) {
 // The transactions of an address after lt, newest first. toncenter's ordinary nodes no longer have the old ones, and fail the whole
 // request when they reach one (to_lt keeps them from going further back than needed): the nodes with the full history answer then
 const TRANSACTIONS_LIMIT = 10;
-async function transactionsAfter(env, address, lt, limit = TRANSACTIONS_LIMIT) {
-  const path = "/getTransactions?address=" + encodeURIComponent(address) + `&limit=${limit}&to_lt=${lt}&archival=`;
+async function transactionsAfter(env, address, lt) {
+  const path = "/getTransactions?address=" + encodeURIComponent(address) + `&limit=${TRANSACTIONS_LIMIT}&to_lt=${lt}&archival=`;
   let txs;
   try {
     txs = await toncenterCall(env, path + "false");
