@@ -2026,14 +2026,14 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
     The search goes on when the sheet or the app is closed (the bot sends a message); with the sheet closed the answer is a toast */
  const dB=$('#depCheck'),dUsd=u=>(u/1e6).toFixed(6).replace(/0{1,4}$/,'');let dBusy=false;
  const dRes=d=>{const on=wD.classList.contains('on'),a=dUsd(d.amount||0),min=dep.min/1e6+' USDT',again=['again',sv('<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.6"/><path d="M20 4v4.6h-4.6"/>')+'Check again'];
-   if(d.usdt!=null){setBalance(d);keep.hs.at=0}
+   if(d.usdt!=null){setBalance(d);keep.hs.clear()}
    if(d.status==='found'){if(!on)return Toast.show('+'+a,'usdt');const t=new Date(serverNow());close(wD);dA.value='';dN.disabled=true;
      result('#3ddc96','ok','Deposit received','It has been added to your balance.',`<div class="rs-a">${US}+${a} <small>USDT</small></div>`+rLst(rRow('Network','TON'),rRow('Time','Today, '+two(t.getHours())+':'+two(t.getMinutes())),rRow('Status','Completed','#3ddc96')),['hist','View history'],['done','Done'])}
    else if(d.status==='below_minimum'){if(!on)return Toast.say('Minimum deposit is '+min);result('#ffb84d','find','Below the minimum','The minimum deposit is '+min+', so this transfer was not added.',`<div class="rs-a">${US}${a} <small>USDT</small></div>`,['sup','Support'],again)}
    else if(!on)Toast.say('Deposit not received yet');
    else if(d.status==='already_processed')result('#ffb84d','find','No new deposit yet','Your last deposit is already in your balance. If you just sent another one, check again shortly.',`<div class="rs-a">${US}${a} <small>USDT</small></div>`,['hist','View history'],again);
    else result('#ffb84d','find','Not received yet','A transfer can take a few minutes. If you just sent it, check again shortly.',`<div class="rs-l rs-k"><div><i>1</i><span>You sent <b>USDT on TON</b></span></div><div><i>2</i><span>You added the <b>memo</b></span></div><div><i>3</i><span>The amount is <b>${min} or more</b></span></div></div>`,['sup','Support'],again)};
- const dCheck=async()=>{if(dBusy)return;dBusy=true;dB.disabled=true;dB.textContent='Checking…';const from=Date.now();let d,lost=0,err=null;
+ const dCheck=async()=>{if(dBusy)return;dBusy=true;dB.disabled=true;dB.textContent='Checking…';keep.hs.clear();const from=Date.now();let d,lost=0,err=null;
    try{d=await srv('deposit/check');
      while(d.status==='pending'||d.status==='idle'){if(Date.now()-from>18e4){d={status:'timeout'};break}
        const left=d.next_check_at?d.next_check_at-serverNow():-1;await new Promise(r=>setTimeout(r,Math.min(left>=0?left+2e3:4e3,17e3)));
@@ -2043,12 +2043,12 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
    if(!err)dRes(d);else if(err.message==='deposit_not_configured')Toast.say('Deposit unavailable right now');else mSay(err)};
  dB.addEventListener('click',dCheck);
  const mSay=e=>{const m={network:'No connection. Please try again',blocked:''}[e.message];if(m!=='')Toast.say(m||'Something went wrong')};
- wS2.addEventListener('click',async()=>{if(wBusy)return;wBusy=true;wS2.disabled=true;const c=cents(wA.value),a=wR.value.trim();
-   try{const d=await srv('withdraw',{amount:c/100,address:a});setBalance(d);Object.assign(wd,d.withdraw);keep.hs.at=0;wBusy=false;close(wW);wA.value='';pc.forEach(b=>b.classList.remove('on'));
+ wS2.addEventListener('click',async()=>{if(wBusy)return;wBusy=true;wS2.disabled=true;keep.hs.clear();const c=cents(wA.value),a=wR.value.trim();
+   try{const d=await srv('withdraw',{amount:c/100,address:a});setBalance(d);Object.assign(wd,d.withdraw);wBusy=false;close(wW);wA.value='';pc.forEach(b=>b.classList.remove('on'));
      const t=a.match(/[A-Za-z0-9+/_-]{48}/)?.[0]||a;
      result('#5ec4f3','wait','Request sent','Withdrawals are reviewed and sent within 24 hours.',`<div class="rs-a">${US}${f2(c/100)} <small>USDT</small></div>`+rLst(rRow(`You get (${d.fee===wd.fee?'fee':'VIP fee'} ${d.fee}%)`,f2(d.net/1e6)+' USDT'),rRow('To',esc(t.slice(0,4)+'…'+t.slice(-4))),rRow('Network','TON'),rRow('Status','Pending','#8fb4e0')),['hist','View history'],['done','Done'])}
    catch(e){wBusy=false;const d=e.data||{};stored(d);if(d.withdraw)Object.assign(wd,d.withdraw);if(d.friends!=null&&fr.totals)fr.totals.active=d.friends?Math.max(fr.totals.active,d.friends):0;wUpd();wNeeds();$('#wdBal').textContent=fmtUsdt(wFree()/1e6)+' USDT';
-     if(e.message==='requirements_not_met')Toast.say('Complete both tasks first');else if(['too_soon','not_enough_usdt','below_minimum','invalid_address'].includes(e.message)){step(wW,1);Toast.say({too_soon:'One withdrawal every 24 hours',not_enough_usdt:'Not enough USDT',below_minimum:`Minimum ${wd.min/1e6} USDT`,invalid_address:'Check the address'}[e.message]);if(e.message==='too_soon')keep.hs.at=0}else mSay(e)}});
+     if(e.message==='requirements_not_met')Toast.say('Complete both tasks first');else if(['too_soon','not_enough_usdt','below_minimum','invalid_address'].includes(e.message)){step(wW,1);Toast.say({too_soon:'One withdrawal every 24 hours',not_enough_usdt:'Not enough USDT',below_minimum:`Minimum ${wd.min/1e6} USDT`,invalid_address:'Check the address'}[e.message])}else mSay(e)}});
  cB.addEventListener('click',async()=>{if(cBusy)return;const g=cGold();cBusy=true;cB.disabled=true;
    try{const d=await srv('convert',{gold:g});setBalance(d);cBusy=false;close(wC);
      result('#3ddc96','ok','Converted','Your USDT is ready in the wallet.',`<div class="rs-a rs-cv"><span><span class="goldCoin"></span>${fmtGold(g)}</span><span>${sv('<path d="M5 12h14M13 6l6 6-6 6"/>')}${US}${cUsd(g)} <small>USDT</small></span></div>`+rLst(rRow('Rate',`${fmtGold(1e5/cvRate.usdt)} Gold = 0.1 USDT`),rRow('Gold left',fmtGold(d.gold)),rRow('USDT balance',fmtUsdt(st.usdtBal))),['wd','Withdraw'],['done','Done'])}
@@ -2058,15 +2058,16 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
  $('#logoBtn').addEventListener('click',()=>{const h=$('#wsHw'),i=$('#logoBtn img');i.classList.remove('hop');i.offsetWidth;i.classList.add('hop');h.querySelector('.ws-sheet').scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on')});
  $('#fvOpen').addEventListener('click',()=>{const h=$('#wsFv');fvDraw();h.querySelector('.ws-sheet').scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on')});
 
- /* History and Payout proof are asked for when they open and kept 10 minutes; a new withdrawal makes History ask again */
- const keep={hs:{at:0},pp:{at:0}},esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),two=n=>String(n).padStart(2,'0'),hsDay=t=>{const d=new Date(t),n=new Date(serverNow());return d.toDateString()===n.toDateString()?'Today':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})};
+ /* History and Payout proof are asked for when they open (Section Cache). A withdrawal or a deposit check makes History ask again; a transfer can
+    also be found after the app was closed, so its cache goes as soon as the check starts */
+ const keep={hs:section('history'),pp:section('payouts')},esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),two=n=>String(n).padStart(2,'0'),hsDay=t=>{const d=new Date(t),n=new Date(serverNow());return d.toDateString()===n.toDateString()?'Today':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})};
  const HS={withdraw:['w','Withdraw','<path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M5 4h14"/>','−','neg'],deposit:['d','Deposit','<path d="M12 4v12M6.5 10.5 12 16l5.5-5.5M5 20h14"/>','+','pos']},HT={pending:['pd','Pending'],approved:['ok','Completed'],rejected:['no','Rejected']};
  const hsRow=i=>{const h=HS[i.type],t=HT[i.status],d=new Date(i.at);return `<div class="hs-it"><span class="hs-ic hs-${h[0]}">${sv(h[2])}</span><span class="hs-t"><b>${h[1]}</b><span>${two(d.getHours())}:${two(d.getMinutes())} · ${esc(i.address||'TON Network')}</span></span><span class="hs-r"><b class="hs-${h[4]}">${h[3]}${i.type==='deposit'?dUsd(i.usdt):f2(i.usdt/1e6)} USDT</b><span class="hs-st hs-${t[0]}">${t[1]}</span></span></div>`};
  const hsDraw=l=>{let h='',day='';for(const i of l){const d=hsDay(i.at);if(d!==day){h+=(day?'</div>':'')+`<div class="hs-day">${d}</div><div class="hs-list">`;day=d}h+=hsRow(i)}$('#hsRows').innerHTML=h+(day?'</div>':'')};
  const PA=['#7ee0a1,#2fb36b','#b392ff,#7a4ff0','#ffd27a,#f0952a','#7fd3ff,#2f88e6','#ff9ab8,#e0457b','#9fe7e0,#24a39a'],ago=t=>{const m=Math.max(0,Math.floor((serverNow()-t)/6e4));return m<1?'now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
  const ppDraw=l=>{$('#ppRows').innerHTML=l.map((i,n)=>`<div class="pp-it"><span class="pp-av" style="--a:linear-gradient(135deg,${PA[n%PA.length]})">${esc([...i.name.replace(/\*+$/,'')].join('').toUpperCase())}</span><span class="pp-t"><span class="pp-n"><b>${esc(i.name)}</b><i>${ago(i.at)}</i></span><span class="pp-m"><span class="pp-net">USDT · TON</span><span class="pp-ad">${esc(i.address)}</span></span></span><span class="pp-r"><b>$${f2(i.usdt/1e6)}</b><a class="pp-tx" href="https://tonviewer.com/transaction/${esc(i.tx)}">${sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}Tx${sv('<path d="M8 16 16 8M9 8h7v7"/>')}</a></span></div>`).join('')};
  const list=async(k,path,id,draw)=>{const h=$(id),c=keep[k],sh=h.querySelector('.ws-sheet');if(c.busy)return;
-   if(!c.list||Date.now()-c.at>6e5){c.busy=true;try{const at=Date.now();c.list=(await srv(path)).items;c.at=at}catch(e){if(!c.list){c.busy=false;mSay(e);return h.querySelector('[data-ws-close]').click()}}c.busy=false}
+   const kept=c.get();if(kept)c.list=kept;else{c.busy=true;try{c.list=(await srv(path)).items;c.set(c.list)}catch(e){if(!c.list){c.busy=false;mSay(e);return h.querySelector('[data-ws-close]').click()}}c.busy=false}
    draw(c.list);sh.scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on')};
  $('#ppRows').addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();openTask(a.href)}});
  $('#wlPp').addEventListener('click',()=>list('pp','payouts','#wsPp',ppDraw));
