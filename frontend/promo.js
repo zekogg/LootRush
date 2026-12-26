@@ -149,7 +149,7 @@ const submit=t=>{if(busy)return;const price=priceOf(t),p=t==='post'?'pmP':'pmM';
  const q=(t==='task'?`Pay ${usd(price)} for ${num(o.executions)} executions?`:t==='post'?`Pay ${usd(price)} to publish this post in ${NEWS}?`:`Pay ${usd(price)} to send this message to all players?`)+'\n\nThe admin reviews your order. If it is rejected, your USDT comes back to you.';
  const go=async()=>{if(busy)return;busy=true;draw();let data=o;
   if(t==='post'){data=new FormData();for(const k in o)data.append(k,o[k]);if(image)data.append('image',image.blob,'post.jpg')} /* the image goes as a file */
-  try{const d=await srv('promo/create',data);orders=cache.get()||orders;if(orders){orders.unshift(d.order);cache.keep()}
+  try{const d=await srv('promo/create',data);orders=cache.get()||orders;if(orders){orders.unshift(d.order);orders.splice(10);cache.keep()}
    (t==='task'?['pmT','pmD','pmL']:['T','X','B','L'].map(k=>p+k)).forEach(i=>$('#'+i).value='');if(t==='task')$('#pmE').value=MIN;if(t==='post')setImage(null);
    try{if(v('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}busy=false;stored(d);draw();say('Order sent for review');setTab('orders')}
   catch(e){busy=false;stored(e.data||{});draw();if(e.message==='network'||e.message==='server_error'){cache.clear();say('No answer. Look in My Orders before you try again')}else{const m=ERR[e.message];if(m!=='')say(m||'Something went wrong')}}};
