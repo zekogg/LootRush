@@ -1,7 +1,7 @@
 /* Admin panel: styles, screens and code. index.html loads this file only when the admin opens the panel; the empty pages #wsAd (panel)
    and #wsAb (Broadcast) and the task editor sheet #wsAt are added there, for the admin only, so Telegram's Back closes them like every sheet.
-   api() below asks the server, which checks on every request that it is the admin (hiding the button protects nothing). Users Promo Orders and
-   Broadcast are still UI ONLY: their sections are hidden, and DEMO answers for them from sample data kept in memory. */
+   api() below asks the server, which checks on every request that it is the admin (hiding the button protects nothing). Users Promo Orders is
+   still UI ONLY: its section is hidden, and DEMO answers for it from sample data kept in memory. */
 (function(){
 const $=s=>document.querySelector(s),tg=window.Telegram&&window.Telegram.WebApp;
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -17,7 +17,6 @@ const css=document.createElement('style');css.textContent=`
 .ad.pg .ws-dim,.ad.pg .ws-grab{display:none}.ad.pg .ws-ht{margin-top:8px}
 .ad.pg .ws-sheet{height:calc(100% - var(--kb,0px));max-height:none;box-sizing:border-box;border:0;border-radius:0;box-shadow:none;transform:translateX(100%)}.ad.pg.on .ws-sheet{transform:none}
 #wsAd .ws-sheet{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-.ad-demo{height:18px;padding:0 7px;border-radius:9px;background:rgba(255,184,77,.14);box-shadow:inset 0 0 0 1px rgba(255,184,77,.4);color:#ffb84d;font:800 9.5px/18px var(--font);letter-spacing:.06em}
 .ad-c{margin-top:12px;padding:14px;border-radius:18px;background:#1f2935}
 .ad-h{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:800 15.5px var(--font)}
 .ad-h i{flex:none;width:32px;height:32px;border-radius:11px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 26%,transparent)}.ad-h svg{width:17px;height:17px}
@@ -42,7 +41,7 @@ const css=document.createElement('style');css.textContent=`
 .ad-s{margin-top:10px;padding:12px;border-radius:15px;background:#18212c;border:1px solid rgba(255,255,255,.05)}.ad-nm+.ad-s{padding-top:5px;padding-bottom:5px}
 .ad-s h3{display:flex;align-items:center;gap:7px;margin:0 0 6px;font:800 13.5px var(--font);color:var(--c)}.ad-s h3::before{content:"";width:4px;height:14px;border-radius:2px;background:var(--c)}.ad-s h3+.ad-l{margin-top:8px}.ad-s>div>.ad-r:last-child{border-bottom:0}.ad-s .ad-b+div{margin-top:12px}
 .ad-r{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.06);font:600 12.5px var(--font)}.ad-r:last-child{border-bottom:0}
-.ad-r span:first-child{color:var(--hint);min-width:0}.ad-r span:last-child{min-width:0;text-align:right;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ad-r span:first-child{color:var(--hint)}.ad-r span:last-child{min-width:0;text-align:right;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .ad .ad-u{color:#7fc4ff;text-decoration:underline;cursor:pointer}.ad .ad-ok{color:#3ddc96}.ad .ad-no{color:#ff7b88}.ad .ad-wt{color:#ffb84d}
 .ad-n{margin:0;color:var(--hint);font:500 12.5px/1.45 var(--font)}.ad-n+.ad-n,.ad-b+.ad-n,.ad-p .ad-n{margin-top:8px}.ad-e{padding:10px 0 4px;text-align:center}
 .ad-tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:#141c26}.ad-tabs button{flex:1;height:32px;border-radius:10px;color:var(--hint);font:700 12.5px var(--font);transition:background .15s,color .15s}.ad-tabs .on{background:#2f88e6;color:#fff}
@@ -95,34 +94,24 @@ const name=u=>u.username?'@'+u.username:u.first_name||'Player '+u.telegram_id,wh
 /* USDT travels in millionths */
 const u6=n=>(n/1e6).toFixed(6).replace(/\.?0+$/,''),to6=t=>{const n=Number(t.replace(',','.'));return t&&n>=0?Math.round(n*1e6):NaN},usdt=n=>u6(n)+' USDT';
 
-/* ---------- sample data of the two sections without a backend; a reload brings it back ---------- */
+/* ---------- sample data of Users Promo Orders, which has no backend yet; a reload brings it back ---------- */
 const NOW=Date.now(),D=864e5;
-const draft=()=>({kind:'text',excerpt:'Sample message',buttons:[],silent:false,previewed:false});
-const db={ orders:[{id:3,type:'task',state:'review',telegram_id:700000001,username:'sample_user',title:'Join my channel',description:'Daily crypto news',link:'https://t.me/telegram',executions:1000,done:0,price:3,created_at:NOW-D},
+const db={orders:[{id:3,type:'task',state:'review',telegram_id:700000001,username:'sample_user',title:'Join my channel',description:'Daily crypto news',link:'https://t.me/telegram',executions:1000,done:0,price:3,created_at:NOW-D},
   {id:2,type:'broadcast',state:'approved',telegram_id:700000002,username:'',title:'Sample bot ad',description:'A message a user paid to send to every player.',button_text:'Open',button_url:'https://t.me/telegram',price:3,created_at:NOW-2*D},
-  {id:1,type:'post',state:'rejected',telegram_id:700000001,username:'sample_user',title:'Sample channel post',description:'Post text',reason:'Broken link',price:3,created_at:NOW-3*D}],
- bc:{draft:draft(),run:null,history:[]},seq:1};
-const order=id=>db.orders.find(o=>o.id===id),paidAds=()=>db.orders.filter(o=>o.type==='broadcast'&&(o.state==='approved'||o.state==='sending')).sort((a,b)=>a.created_at-b.created_at);
+  {id:1,type:'post',state:'rejected',telegram_id:700000001,username:'sample_user',title:'Sample channel post',description:'Post text',reason:'Broken link',price:3,created_at:NOW-3*D}]};
+const order=id=>db.orders.find(o=>o.id===id);
 const DEMO={
  'orders':b=>db.orders.filter(o=>b.tab==='pending'?o.state==='review':b.tab==='rejected'?o.state==='rejected':!/review|rejected/.test(o.state)).sort((x,y)=>(b.tab==='pending'?1:-1)*(x.created_at-y.created_at)),
- 'orders/resolve':b=>{const o=order(b.id);if(b.on)o.state={task:'active',post:'published',broadcast:'approved'}[o.type];else{o.state='rejected';o.reason=b.reason}},
- 'bc':()=>{const r=db.bc.run;if(r&&r.status==='running'){r.processed=Math.min(r.audience,Math.round((Date.now()-r.started-r.paused)/1000*r.rate));if(r.processed>=r.audience)bcEnd('done')}return{...db.bc,ads:paidAds()}},
- 'bc/preview':b=>{Object.assign(db.bc.draft,b,{previewed:true});return DEMO.bc()},
- 'bc/start':()=>{const d=db.bc.draft;db.bc.run={seq:db.seq++,promo_id:d.promo_id,kind:d.kind,excerpt:d.excerpt,status:'running',audience:1500,processed:0,rate:5,started:Date.now(),paused:0};if(d.promo_id)order(d.promo_id).state='sending';return DEMO.bc()},
- 'bc/pause':()=>{DEMO.bc();const r=db.bc.run;if(r){r.status='paused';r.at=Date.now()}return DEMO.bc()},
- 'bc/resume':()=>{const r=db.bc.run;r.status='running';r.paused+=Date.now()-r.at;return DEMO.bc()},
- 'bc/cancel':()=>{DEMO.bc();if(db.bc.run)bcEnd('cancelled');return DEMO.bc()},
- 'bc/load':b=>{const o=order(b.id);db.bc.draft={promo_id:o.id,kind:'text',excerpt:o.title,buttons:o.button_url?[{text:o.button_text,url:o.button_url}]:[],silent:false,previewed:false};return DEMO.bc()},
- 'bc/history':()=>db.bc.history};
-function bcEnd(result){const r=db.bc.run;db.bc.history.unshift({...r,result,active:runMs(r)});if(r.promo_id)order(r.promo_id).state=result==='done'?'sent':'approved';db.bc.run=null;db.bc.draft=draft()}
-const runMs=r=>(r.status==='paused'?r.at:Date.now())-r.started-r.paused;
+ 'orders/resolve':b=>{const o=order(b.id);if(b.on)o.state={task:'active',post:'published',broadcast:'approved'}[o.type];else{o.state='rejected';o.reason=b.reason}}};
 /* the one door to the server: api(path,body) → Promise. srv and copyText are the app's own, handed over by index.html */
 let srv,copyText;const api=async(path,body={})=>DEMO[path]?DEMO[path](body):srv('admin/'+path,body);
 const ERR={network:'No connection. Try again',user_not_found:'User not found',invalid_id:'Enter a valid Telegram ID',own_account:'This is your own account',invalid_amount:'Invalid amount',invalid_days:'Enter 1 to 365 days',
  same_account:'Enter two different accounts',already_linked:'These accounts are already linked',not_linked:'This account is not linked',try_again:'Something changed. Try again',
  invalid_task:'Enter a task name',invalid_link:'The link must start with https://',invalid_reward:'Enter a valid reward',invalid_limit:'Enter a valid limit',invalid_image:'This image cannot be used',task_not_found:'This task was deleted',
- invalid_code:'Code: letters, numbers, - and _ only',code_exists:'Code already exists',code_not_found:'This code was deleted',link_exists:'A link with this name already exists',link_not_found:'This link was deleted'};
-const fail=e=>toast(e&&ERR[e.message]||'Failed. Try again');
+ invalid_code:'Code: letters, numbers, - and _ only',code_exists:'Code already exists',code_not_found:'This code was deleted',link_exists:'A link with this name already exists',link_not_found:'This link was deleted',
+ no_message:'Reply /broadcast to your message in the bot first',running:'Pause the broadcast first',active:'A broadcast is already running',preview_needed:'Send a preview first',start_expired:'Took too long: tap Start again',no_users:'No users to send to',
+ not_running:'The broadcast is not running',not_active:'No broadcast to control',already_running:'It is already running',invalid_buttons:'At most 3 buttons',invalid_button_text:'Button text: 1 to 40 characters',invalid_button_url:'Links must start with https://',changed:'The message changed meanwhile: tap Refresh'};
+const fail=e=>toast(e&&(e.message==='telegram'?'Telegram refused: '+(e.data.description||'unknown error'):ERR[e.message])||'Failed. Try again');
 
 /* ---------- the panel ---------- */
 const CUR={gold:'<span class="goldCoin"></span>Gold',usdt:'<span class="usdtCoin"></span>USDT'};
@@ -154,7 +143,7 @@ $('#wsAd .ad-in').innerHTML=`
 <section class="ad-c">${head('wd','#2fc79a','Stuck Withdrawals')}<p class="ad-n">Pending requests that never reached you are sent to you again with their buttons.</p>${btn('resend','Resend Stuck Withdrawals')}</section>
 <section class="ad-c" hidden>${head('orders','#ff7ab8','Users Promo Orders')}<p class="ad-n">Orders from the Advertise page. Approve puts a task live in Exclusive, publishes a post in Loot Rush News, or puts a bot broadcast in Broadcast → Paid ads; Reject refunds the user in full.</p>${listBtn('orders')}
  <div class="ad-list" id="adS-orders" hidden><div class="ad-tabs" id="adOT"><button type="button" data-a="otab" data-k="pending" class="on">Pending</button><button type="button" data-a="otab" data-k="approved">Approved</button><button type="button" data-a="otab" data-k="rejected">Rejected</button></div><div class="ad-list" id="adOrders"></div></div></section>
-<section class="ad-c" hidden>${head('cast','#ffa24a','Broadcast')}<p class="ad-n">Send a message from the bot to every user.</p>${btn('openbc','Open Broadcast')}</section>`;
+<section class="ad-c">${head('cast','#ffa24a','Broadcast')}<p class="ad-n">Send a message from the bot to every player.</p>${btn('openbc','Open Broadcast')}</section>`;
 $('#wsAt .ad-in').innerHTML=`
 ${lab('Task Name','atT')}${inp('atT','e.g. Follow our X account','maxlength="60"')}${lab('Description','atD')}${inp('atD','Short text shown under the title','maxlength="120"')}${lab('Link','atL')}${inp('atL','https://...','inputmode="url" autocapitalize="off"')}
 <span class="ad-l">Show In</span><div class="ad-tabs" id="atS"><button type="button" data-a="tsec" data-k="exclusive">Exclusive</button><button type="button" data-a="tsec" data-k="partner">Partner</button></div>
@@ -162,7 +151,7 @@ ${lab('Task Name','atT')}${inp('atT','e.g. Follow our X account','maxlength="60"
 <span class="ad-l">Task Image</span><div class="ad-up"><div class="ad-pv" id="atP">${ic('img')}</div><label class="ad-b o">Upload<input type="file" accept="image/*" id="atF" hidden></label></div>
 <div class="ad-g" style="margin-top:16px">${btn('tcancel','Cancel','o')}${btn('tsave','Save Task')}</div>`;
 $('#wsAb .ad-in').innerHTML=`
-<section class="ad-c"><p class="ad-n">Send your message to the bot, reply to it with /broadcast, then tap Refresh. Or load a paid ad from Paid ads below.</p><div id="abState" style="margin-top:8px"></div>
+<section class="ad-c"><p class="ad-n">Send your message to the bot, reply to it with /broadcast, then tap Refresh.</p><div id="abState" style="margin-top:8px"></div>
  <div id="abCompose" hidden><span class="ad-l" id="abBL">Buttons</span><div id="abBtns"></div><button class="ad-add" id="abAdd" type="button" data-a="badd">+ Add a button (optional)</button><p class="ad-n" id="abAdB" hidden></p>
   <label class="ad-ck"><input type="checkbox" id="abSil"> Silent (no notification sound)</label>${btn('bprev','Send Preview','o')}${btn('bstart','Start','g','id="abStart"')}<p class="ad-n" id="abHint"></p></div>
  <div class="ad-g" id="abCtl" hidden>${btn('bpause','Pause','o','id="abPause"')}${btn('bresume','Resume','','id="abRes"')}${btn('bcancel','Cancel','r')}</div>
@@ -218,7 +207,7 @@ const fill={
  async promo(){const l=(await api('promo')).items;$('#adS-promo').innerHTML=l.length?l.map(c=>`<div class="ad-t"><div><b>${esc(c.code)}</b><span>+${c.currency==='usdt'?usdt(c.reward):num(c.reward)+' Gold'} · ${num(c.uses_count)}${c.max_uses?'/'+num(c.max_uses):''} uses</span></div><div class="ad-a"><button type="button" class="x" data-a="pdel" data-id="${esc(c.code)}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No promo codes yet')},
  async links(){const l=(await api('links')).items;$('#adS-links').innerHTML=l.length?l.map(k=>`<div class="ad-t"><div><b>${esc(k.name)}</b><span class="ad-u" data-a="lcopy" data-id="${esc(k.code)}">${esc((TRK+k.code).slice(8))}</span><span>New Users: ${num(k.users)} · Active: ${num(k.active)}</span><span>Ads by Active: ${num(k.active_ads)} · Ads by Inactive: ${num(k.ads-k.active_ads)}</span><span>Total Ads: ${num(k.ads)} · ${day(k.created_at)}</span></div><div class="ad-a"><button type="button" data-a="lcopy" data-id="${esc(k.code)}" aria-label="Copy">${ic('copy')}</button><button type="button" class="x" data-a="ldel" data-id="${esc(k.code)}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No tracking links yet')},
  async orders(){orders=await api('orders',{tab:oTab});tabs('adOT',oTab);$('#adOrders').innerHTML=orders.length?orders.map(orderCard).join(''):none('No orders')},
- async bch(){const l=await api('bc/history');$('#adS-bch').innerHTML=l.length?l.map(h=>`<div class="ad-p"><div class="ad-ph"><span>#${h.seq} Broadcast · ${new Date(h.started).toISOString().slice(0,16).replace('T',' ')} UTC · ${Math.round(h.active/6e4)}m</span><span class="${h.result==='done'?'ad-ok':'ad-no'}">${h.result==='done'?'Done':'Cancelled'}</span></div><b class="t">${h.promo_id?'Paid ad #'+h.promo_id:'Text'} · ${esc(h.excerpt)}</b><div class="ad-m">Delivered ${num(h.processed)} · Blocked 0 · Failed 0 · Uncertain 0</div></div>`).join(''):none('No broadcasts yet')}};
+ async bch(){const l=(await api('broadcast/history')).history;$('#adS-bch').innerHTML=l.length?l.map(h=>`<div class="ad-p"><div class="ad-ph"><span>#${h.seq} Broadcast · ${new Date(h.started_at).toISOString().slice(0,16).replace('T',' ')} UTC · ${mins(h.active_ms)}</span><span class="${h.result==='done'?'ad-ok':'ad-no'}">${h.result==='done'?'Done':'Cancelled'}</span></div><b class="t">${h.promo_id?'Paid ad #'+h.promo_id:KIND[h.kind]||'Message'}${h.excerpt?' · '+esc(h.excerpt):''}</b><div class="ad-m">Delivered ${num(h.sent)} · Blocked ${num(h.blocked)} · Failed ${num(h.failed)} · Uncertain ${num(h.uncertain)}${h.skipped?' · Skipped '+num(h.skipped):''}</div></div>`).join(''):none('No broadcasts yet')}};
 const tabs=(box,k)=>document.querySelectorAll('#'+box+' button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
 const reShow=k=>{if(!$('#adS-'+k).hidden)return fill[k]()};
 
@@ -246,30 +235,39 @@ async function saveTask(){const title=val('atT'),link=val('atL'),reward=+val('at
  if(m&&!(+m>0&&Number.isInteger(+m))){toast(ERR.invalid_limit);return}
  await api('tasks/save',{id:editing?editing.id:null,section:tSec,title,description:val('atD'),link,reward,max_claims:m?+m:null,icon:tImg});toast(editing?'Task updated':'Task created');closeWs($('#wsAt'));return reShow('tasks')}
 
-/* ---------- broadcast ---------- */
-let bc={data:null,buttons:[],silent:false},tick;
+/* ---------- broadcast (as in MinerX-Realm) ----------
+   The message is made in the bot (reply /broadcast to it). The state is read when the page opens, then only by Refresh or a button */
+let bc={data:null,buttons:[],silent:false,ads:[],at:0},tick;
+const KIND={text:'Text',photo:'Photo',gif:'GIF',video:'Video',audio:'Audio',voice:'Voice',file:'File'};
+const mins=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m<60?m+'m':Math.floor(m/60)+'h '+m%60+'m'},ago=ms=>{const t=Math.max(0,Math.round(ms/1e3)),m=Math.round(t/60);return t<60?t+'s ago':m<60?m+'m ago':Math.floor(m/60)+'h '+m%60+'m ago'};
 const clean=l=>l.map(b=>({text:b.text.trim(),url:b.url.trim()}));
-const dirty=()=>{const d=bc.data&&bc.data.draft;return!!d&&(JSON.stringify(clean(bc.buttons))!==JSON.stringify(d.buttons)||bc.silent!==d.silent)};
-const dur=r=>{const s=Math.floor(runMs(r)/1000);return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m '+s%60+'s'};
-function apply(d,keep){bc.data=d;if(!keep){bc.buttons=d.draft?d.draft.buttons.map(b=>({...b})):[];bc.silent=!!(d.draft&&d.draft.silent)}drawBc();drawBtns();drawAds()}
-function drawBc(){const{draft:d,run:r}=bc.data,ok=!!(d&&d.previewed&&!dirty()),run=r&&r.status==='running';
- let h=row('Message',d?(d.promo_id?'Paid ad #'+d.promo_id:'Text')+' · '+esc(d.excerpt):'None yet');
+const dirty=()=>{const d=bc.data&&bc.data.draft;return!!d&&(JSON.stringify(clean(bc.buttons))!==JSON.stringify(clean(d.buttons))||bc.silent!==d.silent)};
+/* the sending time from the server (pauses left out), counted on here while it sends */
+const dur=r=>{const t=Math.floor((r.active_ms+(r.status==='paused'?0:Math.max(0,Date.now()-bc.at)))/1e3);return Math.floor(t/3600)+'h '+Math.floor(t%3600/60)+'m '+t%60+'s'};
+function apply(d,keep){bc.data=d;bc.at=Date.now();if(d.ads)bc.ads=d.ads;if(!keep){bc.buttons=d.draft?clean(d.draft.buttons):[];bc.silent=!!(d.draft&&d.draft.silent)}drawBc();drawBtns();drawAds()}
+function drawBc(){const{draft:d,run:r}=bc.data,ok=!!(d&&d.previewed&&!dirty()),run=!!r&&r.status==='running',paused=!!r&&r.status==='paused',stalled=!!r&&r.status==='stalled';
+ let h=row('Message',d?(d.promo_id?'Paid ad #'+d.promo_id:KIND[d.kind]||esc(d.kind))+(d.excerpt?' · '+esc(d.excerpt):''):'None yet');
  if(d&&!run)h+=row('Preview',ok?'Sent ✓':'Needed',ok?'ad-ok':'ad-wt');
- if(r){const p=Math.floor(r.processed*100/r.audience);h+=row('Status',`#${r.seq} Broadcast · ${r.promo_id?'Paid ad #'+r.promo_id+' · ':''}${run?'Running':'Paused'}`,run?'ad-ok':'ad-wt')+row('Progress',`${num(r.processed)} / ${num(r.audience)} (${p}%)`)+`<div class="ad-bar"><i style="width:${p}%"></i></div>`+row('Delivered',num(r.processed))+row('Blocked / Unreachable',0)+row('Failed',0)+row('Uncertain',0)+row('Speed',r.rate+' msg/s')+`<div class="ad-r"><span>Running for</span><span id="abFor">${dur(r)}</span></div>`+(run?'<p class="ad-n ad-wt">Don’t merge updates while it’s sending.</p>':'')}
- $('#abState').innerHTML=h;show('abCompose',d&&!run);const ad=!!(d&&d.promo_id);show('abBL',!ad);show('abBtns',!ad);show('abAdB',ad);
+ if(r){const p=r.audience?Math.min(100,Math.floor(r.processed*100/r.audience)):0;
+  h+=row('Status',`#${r.seq} Broadcast · ${r.promo_id?'Paid ad #'+r.promo_id+' · ':''}${run?r.waiting_until?'Waiting (Telegram limit)':'Running':stalled?'Stalled':'Paused'}`,run?'ad-ok':stalled?'ad-no':'ad-wt')+(paused&&r.pause_reason?`<p class="ad-n ad-wt">${esc(r.pause_reason)}</p>`:'')+
+   row('Progress',`${num(r.processed)} / ${num(r.audience)} (${p}%)`)+`<div class="ad-bar"><i style="width:${p}%"></i></div>`+row('Delivered',num(r.sent))+row('Blocked / Unreachable',num(r.blocked))+row('Failed',num(r.failed))+row('Uncertain',num(r.uncertain))+(r.skipped?row('Skipped by a restart','up to '+num(r.skipped)):'')+
+   row('Speed',r.rate+' msg/s')+`<div class="ad-r"><span>Running for</span><span id="abFor">${dur(r)}</span></div>`+row('Last activity',ago(bc.data.now-r.last_activity_at))+
+   (run?'<p class="ad-n ad-wt">Don’t merge updates while it’s sending.</p>':'')+(stalled?'<p class="ad-n ad-no">No activity for over 2 minutes: tap Resume to continue from where it stopped.</p>':'')}
+ $('#abState').innerHTML=h;show('abCompose',!!d&&(!r||paused));const ad=!!(d&&d.promo_id);show('abBL',!ad);show('abBtns',!ad);show('abAdB',ad);
  if(ad)$('#abAdB').innerHTML='Paid ad: the message and its button are the ones the user paid for.<br>'+(d.buttons[0]?esc(d.buttons[0].text)+' → '+esc(d.buttons[0].url):'No button');
  show('abStart',!r);$('#abStart').disabled=!ok;$('#abRes').disabled=!ok;set('abHint',ok?'':r?'Send a preview before Resume.':'Send a preview first: Start sends exactly what you previewed.');show('abHint',!ok);
- $('#abSil').checked=bc.silent;show('abCtl',r);show('abPause',run);show('abRes',r&&!run);
- clearInterval(tick);if(run)tick=setInterval(()=>{const e=$('#abFor');if(!e||!$('#wsAb').classList.contains('on'))clearInterval(tick);else e.textContent=dur(r)},1000)}
+ $('#abSil').checked=bc.silent;show('abCtl',!!r);show('abPause',run);show('abRes',!!r&&!run);
+ clearInterval(tick);if(run||stalled)tick=setInterval(()=>{const e=$('#abFor');if(!e||!$('#wsAb').classList.contains('on'))clearInterval(tick);else e.textContent=dur(r)},1000)}
 function drawBtns(){$('#abBtns').innerHTML=bc.buttons.map((b,i)=>`<div class="ad-bb"><div class="ad-f"><input class="ad-i" placeholder="Button text, e.g. «Open»" maxlength="80" value="${esc(b.text)}" data-bi="${i}" data-bf="text" aria-label="Button text"><button class="ad-del" type="button" data-a="bdel" data-id="${i}" aria-label="Delete">${ic('del')}</button></div><input class="ad-i" placeholder="https://t.me/your_link" inputmode="url" autocapitalize="off" value="${esc(b.url)}" data-bi="${i}" data-bf="url" aria-label="Button link"></div>`).join('');const d=bc.data.draft;show('abAdd',bc.buttons.length<3&&!(d&&d.promo_id))}
-function drawAds(){const{ads,run:r,draft:d}=bc.data;show('abAdsC',ads.length);
+function drawAds(){const{run:r,draft:d}=bc.data,ads=bc.ads;show('abAdsC',ads.length);
  $('#abAds').innerHTML=ads.map(o=>`<div class="ad-p"><div class="ad-ph"><span>#${o.id} · ${day(o.created_at)}</span><span>${o.username?esc(o.username)+' · ':''}${o.telegram_id}</span></div><b class="t">${esc(o.title)}</b><p>${esc(o.description)}</p>${linkLine(o,'blink')}<div class="ad-m">${usd(o.price)}</div>`+
   (r&&r.promo_id===o.id?`<p class="ad-n ad-wt">This ad is the broadcast above (${r.status==='running'?'sending':r.status}).</p>`:d&&d.promo_id===o.id?'<p class="ad-n ad-ok">Loaded: send a preview above, then Start.</p>':r?'<p class="ad-n ad-wt">Finish or cancel the broadcast above to load this ad.</p>':btn('bload','Load','',`data-id="${o.id}"`))+'</div>').join('')}
-const refresh=async()=>{apply(await api('bc'),dirty());reShow('bch')};
+const refresh=async()=>{apply(await api('broadcast/status'),dirty());return reShow('bch')};
 async function preview(){const b=clean(bc.buttons);for(let i=0;i<b.length;i++){const n=[...b[i].text].length;if(!n||n>40){toast(`Button ${i+1}: text must be 1 to 40 characters`);return}if(!/^https:\/\/\S+$/i.test(b[i].url)){toast(`Button ${i+1}: the link must start with https://`);return}}
- apply(await api('bc/preview',{buttons:b,silent:bc.silent}));toast('Preview sent to the bot')}
-function start(){const d=bc.data.draft,n=1500,min=Math.max(1,Math.ceil(n/5/60));ask(`${d.promo_id?'Send paid ad #'+d.promo_id:'Send this message'} to ${num(n)} users?\n\nIt takes about ${min} min. You can close the app meanwhile.`,async()=>{apply(await api('bc/start'));toast('Broadcast started')})}
-const ctl=async(a,t)=>{apply(await api('bc/'+a));toast(t);reShow('bch')};
+ try{apply(await api('broadcast/preview',{buttons:b,silent:bc.silent}));toast('Preview sent to the bot')}catch(e){if(e.data&&e.data.state)apply(e.data.state,true);throw e}}
+async function start(){const i=await api('broadcast/prepare'),m=Math.max(1,Math.ceil(i.audience/300)),h=i.last_started_at?Math.round((Date.now()-i.last_started_at)/36e5):24,d=bc.data.draft;
+ ask(`${d.promo_id?'Send paid ad #'+d.promo_id:'Send this message'} to ${num(i.audience)} users?\n\nIt takes about ${m<60?m+' min':mins(m*6e4)}. You can close the app meanwhile.`+(h<24?`\n\n⚠️ The last broadcast started ${Math.max(1,h)}h ago. Sending often makes users report the bot as spam.`:''),async()=>{apply(await api('broadcast/start'));toast('Broadcast started')})}
+const ctl=async(a,t)=>{apply(await api('broadcast/'+a));toast(t);return reShow('bch')};
 
 /* ---------- every button: data-a names its action ---------- */
 const A={
@@ -299,8 +297,8 @@ const A={
  openbc:async()=>{await refresh();openWs($('#wsAb'))},bref:refresh,badd:()=>{if(bc.buttons.length<3)bc.buttons.push({text:'',url:''});drawBtns();drawBc()},bdel:b=>{bc.buttons.splice(+b.dataset.id,1);drawBtns();drawBc()},bprev:preview,bstart:start,
  bpause:()=>ctl('pause','Broadcast paused'),bresume:()=>ctl('resume','Broadcast resumed'),
  bcancel:()=>{const p=bc.data.run&&bc.data.run.promo_id;ask(p?`Stop paid ad #${p}?\nIt goes back to Paid ads. Loaded again, it goes only to the players it has not reached.`:'Cancel this broadcast?\nUsers not reached yet won’t get it, and it can’t be resumed.',()=>ctl('cancel',p?`Paid ad #${p} stopped: back in Paid ads`:'Broadcast cancelled'))},
- blink:b=>openLink(bc.data.ads.find(x=>x.id===+b.dataset.id).button_url),
- bload:b=>{const i=+b.dataset.id,d=bc.data.draft,go=async()=>{apply(await api('bc/load',{id:i}));toast(`Paid ad #${i} loaded: send a preview`);$('#wsAb .ws-sheet').scrollTop=0};if(d&&d.promo_id!==i)ask(`Load paid ad #${i}?\nIt replaces the message waiting in Broadcast.`,go);else return go()},
+ blink:b=>openLink(bc.ads.find(x=>x.id===+b.dataset.id).button_url),
+ bload:b=>{const i=+b.dataset.id,d=bc.data.draft,go=async()=>{apply(await api('broadcast/load',{id:i}));toast(`Paid ad #${i} loaded: send a preview`);$('#wsAb .ws-sheet').scrollTop=0};if(d&&d.promo_id!==i)ask(`Load paid ad #${i}?\nIt replaces the message waiting in Broadcast.`,go);else return go()},
  top:()=>$('#wsAd .ws-sheet').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
 document.querySelectorAll('.ad').forEach(w=>w.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||b._busy)return;b._busy=true;Promise.resolve().then(()=>A[b.dataset.a](b)).catch(fail).finally(()=>{b._busy=false})}));
 $('#adUsdt').addEventListener('input',total);$('#adLock').addEventListener('input',total);$('#adFind').addEventListener('keydown',e=>{if(e.key==='Enter'){e.target.blur();find().catch(fail)}});
