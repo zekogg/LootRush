@@ -90,7 +90,11 @@ const none=t=>`<p class="ad-n ad-e">${t}</p>`;
 const NUM='inputmode="numeric"',DEC='inputmode="decimal"';
 const toastEl=document.createElement('div');toastEl.className='ad-toast';toastEl.setAttribute('role','status');$('#phone').appendChild(toastEl);let toastT;
 const toast=t=>{toastEl.textContent=t;toastEl.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('on'),2400)};
-const ask=(t,yes)=>{const go=()=>Promise.resolve().then(yes).catch(fail);if(tg&&tg.showConfirm&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.2'))tg.showConfirm(t,ok=>{if(ok)go()});else if(confirm(t))go()};
+/* the circle (index.html) in the middle of a button until its work is done; no second tap meanwhile. now: the button being tapped, so what is
+   done after a question turns on that button too */
+let now=null;const on1=(b,work)=>{const show=b&&b.matches('.ad-b:not([data-a=list]),.ad-a button,.ad-ls button');if(b)b._busy=(b._busy||0)+1;if(show)b.classList.add('bz');
+ return Promise.resolve().then(()=>{now=b;return work(b)}).finally(()=>{if(b&&!--b._busy&&show)b.classList.remove('bz')})};
+const ask=(t,yes,b=now)=>{const go=()=>on1(b,yes).catch(fail);if(tg&&tg.showConfirm&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.2'))tg.showConfirm(t,ok=>{if(ok)go()});else if(confirm(t))go()};
 const openLink=u=>{if(!/^https:\/\//i.test(u||''))return;if(/^https:\/\/(t|telegram)\.me\//i.test(u)&&tg&&tg.openTelegramLink)tg.openTelegramLink(u);else if(tg&&tg.openLink)tg.openLink(u);else window.open(u,'_blank')};
 const openWs=w=>{w.querySelector('.ws-sheet').scrollTop=0;w.hidden=false;w.offsetHeight;w.classList.add('on')},closeWs=w=>w.querySelector('[data-ws-close]').click();
 const name=u=>u.username?'@'+u.username:u.first_name||'Player '+u.telegram_id,who=u=>esc(name(u));
@@ -101,7 +105,7 @@ const D=864e5;
 /* the one door to the server: api(path,body) → Promise. srv and copyText are the app's own, handed over by index.html */
 /* list: what a list got is kept in memory for a minute, so Show, Hide and the tabs ask nothing meanwhile. api: everything else; an action
    (whatever is not in READS) empties what is kept, so the lists are read again at once */
-let srv,copyText,kept={};const READS=/^(user\/find|linked\/(find|check)|broadcast\/(status|history|prepare|preview))$/;
+let srv,copyText,circle='',kept={};const READS=/^(user\/find|linked\/(find|check)|broadcast\/(status|history|prepare|preview))$/;
 const list=async(path,body={})=>{const k=path+JSON.stringify(body),box=kept,old=box[k],age=old?Date.now()-old.at:-1;if(age>=0&&age<6e4)return old.d;
  const d=await srv('admin/'+path,body);if(box===kept)box[k]={at:Date.now(),d};return d};
 const api=async(path,body={})=>{if(READS.test(path))return srv('admin/'+path,body);kept={};try{return await srv('admin/'+path,body)}finally{kept={}}};
@@ -189,6 +193,7 @@ function status(){const u=found,v=u.vip,f=u.friends;
  $('#adFr').innerHTML=(u.invited_by?`<div class="ad-r"><span>Invited by</span>${userLink(u.invited_by)}</div>`:row('Invited by',u.tracking_code?'trk_'+esc(u.tracking_code):'None'))+row('Invites',num(f.invited))+row('Active Invites',num(f.active))+row('Ads by Active Referrals',num(f.active_ads))+row('Ads by Inactive Referrals',num(f.ads-f.active_ads))+row('Ads by All Referrals',num(f.ads))+row('Referrals Commission (10%)',num(f.commission));
  const l=u.linked;set('adLkN',Math.max(0,l.length-1));$('#adFo').disabled=!l.length;if(!l.length)fold(false);$('#adLinked').innerHTML=l.map(a=>lkRow(a,u.telegram_id)).join('')}
 const fold=on=>{show('adLinked',on);$('#adFo').setAttribute('aria-expanded',on)};
+const search=()=>on1($('#wsAd [data-a=find]'),find); /* from a tap on an ID, or Enter */
 const reFind=async()=>{if(!found)return;const f=await api('user/find',{id:found.telegram_id});f.gold=found.gold;f.usdt=found.usdt;f.locked_usdt=found.locked_usdt;found=f;status()}; /* the balance fields keep what is being typed */
 const reBan=()=>{if(!$('#adS-ban').hidden)return fill.ban()};
 const setBan=async on=>{const n=id('adBan');if(!n)return;await api('user/ban',{id:n,on});toast(on?'User banned':'User unbanned');await reBan();if(found&&found.telegram_id===n)await reFind()};
@@ -202,8 +207,8 @@ async function lkList(more){const t=lkTab,d=await list('linked',{tab:t,after:mor
  tabs('adLT',lkTab);if(more)$('#adLkL').insertAdjacentHTML('beforeend',h);else $('#adLkL').innerHTML=h||none(lkTab==='linked'?'No linked accounts':'No unlinked accounts');show('adLkM',d.more)}
 /* after Link or Unlink: the row leaves the list it was in, and what else is open is read again */
 const lkDone=async(t,b)=>{toast(t);const inList=b&&b.closest('#adLkL');if(inList)b.closest('.ad-t').remove();else if(!$('#adS-linked').hidden)await lkList();if(!$('#adLkR').hidden&&/^\d{3,16}$/.test(val('adLk')))await lkFind();if(!$('#adRes').hidden)await reFind()};
-async function link(a,b,from){const p=await api('linked/check',{a,b}),n=u=>name(u).slice(0,24)+' ('+u.telegram_id+')';
- ask(`Link these two accounts?\n\n✅ ${n(p.older)} is older and keeps playing\n⛔ ${n(p.newer)} can no longer enter`,async()=>{await api('linked/link',{a,b});if(!from){$('#adLkA').value='';$('#adLkB').value=''}await lkDone('Accounts linked',from)})}
+async function link(a,b,from,tapped=now){const p=await api('linked/check',{a,b}),n=u=>name(u).slice(0,24)+' ('+u.telegram_id+')';
+ ask(`Link these two accounts?\n\n✅ ${n(p.older)} is older and keeps playing\n⛔ ${n(p.newer)} can no longer enter`,async()=>{await api('linked/link',{a,b});if(!from){$('#adLkA').value='';$('#adLkB').value=''}await lkDone('Accounts linked',from)},tapped)}
 
 /* ---------- lists ---------- */
 const drawAmb=()=>{$('#adAmb').innerHTML=ambs.length?ambs.map(ambCard).join(''):none('No requests')},
@@ -243,6 +248,10 @@ const fill={
  async orders(){const t=oTab,d=await list('orders',{tab:t});if(t!==oTab)return;orders=d.items;tabs('adOT',t);drawOrders()},
  async bch(){const l=(await api('broadcast/history')).history;$('#adS-bch').innerHTML=l.length?l.map(h=>`<div class="ad-p"><div class="ad-ph"><span>#${h.seq} Broadcast · ${new Date(h.started_at).toISOString().slice(0,16).replace('T',' ')} UTC · ${mins(h.active_ms)}</span><span class="${h.result==='done'?'ad-ok':'ad-no'}">${h.result==='done'?'Done':'Cancelled'}</span></div><b class="t">${h.promo_id?'Paid ad #'+h.promo_id:KIND[h.kind]||'Message'}${h.excerpt?' · '+esc(h.excerpt):''}</b><div class="ad-m">Delivered ${num(h.sent)} · Blocked ${num(h.blocked)} · Failed ${num(h.failed)} · Uncertain ${num(h.uncertain)}${h.skipped?' · Skipped '+num(h.skipped):''}</div></div>`).join(''):none('No broadcasts yet')}};
 const tabs=(box,k)=>document.querySelectorAll('#'+box+' button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+/* a list that is opened, or another tab of it: the circle stands in its place until it is there */
+const BOX={tasks:['#adTasks','adTT',()=>tTab],orders:['#adOrders','adOT',()=>oTab],amb:['#adAmb','adAT',()=>aTab],linked:['#adLkL','adLT',()=>lkTab]};
+const load=async k=>{const [b,t,tab]=BOX[k]||['#adS-'+k],box=$(b),at=t&&tab();box.innerHTML=circle;if(t)tabs(t,at);if(k==='linked')show('adLkM',false);
+ try{await fill[k]()}catch(e){if(!t||at===tab())box.innerHTML=none('Could not load');throw e}};
 const reShow=k=>{if(!$('#adS-'+k).hidden)return fill[k]()};
 
 /* ---------- The Ambassador ---------- */
@@ -322,21 +331,21 @@ function drawAds(){const{run:r,draft:d}=bc.data,ads=bc.ads;show('abAdsC',ads.len
 const refresh=async()=>{apply(await api('broadcast/status'),dirty());return reShow('bch')};
 async function preview(){const b=clean(bc.buttons);for(let i=0;i<b.length;i++){const n=[...b[i].text].length;if(!n||n>40){toast(`Button ${i+1}: text must be 1 to 40 characters`);return}if(!/^https:\/\/\S+$/i.test(b[i].url)){toast(`Button ${i+1}: the link must start with https://`);return}}
  try{apply(await api('broadcast/preview',{buttons:b,silent:bc.silent}));toast('Preview sent to the bot')}catch(e){if(e.data&&e.data.state)apply(e.data.state,true);throw e}}
-async function start(){const i=await api('broadcast/prepare'),m=Math.max(1,Math.ceil(i.audience/300)),h=i.last_started_at?Math.round((Date.now()-i.last_started_at)/36e5):24,d=bc.data.draft;
- ask(`${d.promo_id?'Send paid ad #'+d.promo_id:'Send this message'} to ${num(i.audience)} users?${i.resumed?`\n\nIt already reached ${num(i.sent_before)} players: it goes on with the ones it has not reached.`:''}\n\nIt takes about ${m<60?m+' min':mins(m*6e4)}. You can close the app meanwhile.`+(h<24?`\n\n⚠️ The last broadcast started ${Math.max(1,h)}h ago. Sending often makes users report the bot as spam.`:''),async()=>{apply(await api('broadcast/start'));toast('Broadcast started')})}
+async function start(b){const i=await api('broadcast/prepare'),m=Math.max(1,Math.ceil(i.audience/300)),h=i.last_started_at?Math.round((Date.now()-i.last_started_at)/36e5):24,d=bc.data.draft;
+ ask(`${d.promo_id?'Send paid ad #'+d.promo_id:'Send this message'} to ${num(i.audience)} users?${i.resumed?`\n\nIt already reached ${num(i.sent_before)} players: it goes on with the ones it has not reached.`:''}\n\nIt takes about ${m<60?m+' min':mins(m*6e4)}. You can close the app meanwhile.`+(h<24?`\n\n⚠️ The last broadcast started ${Math.max(1,h)}h ago. Sending often makes users report the bot as spam.`:''),async()=>{apply(await api('broadcast/start'));toast('Broadcast started')},b)}
 const ctl=async(a,t)=>{apply(await api('broadcast/'+a));toast(t);return reShow('bch')};
 
 /* ---------- every button: data-a names its action ---------- */
 const A={
  find,save:saveBalance,fold:()=>fold($('#adLinked').hidden),
- lkfind:lkFind,lktab:b=>{lkTab=b.dataset.k;return lkList()},lkmore:()=>lkList(true),lklink:b=>link(+b.dataset.id,+b.dataset.m,b),lkoff:async b=>{await api('linked/unlink',{id:+b.dataset.id});return lkDone('Unlinked: this account can play again',b)},
+ lkfind:lkFind,lktab:b=>{lkTab=b.dataset.k;return load('linked')},lkmore:()=>lkList(true),lklink:b=>link(+b.dataset.id,+b.dataset.m,b),lkoff:async b=>{await api('linked/unlink',{id:+b.dataset.id});return lkDone('Unlinked: this account can play again',b)},
  link2:()=>{const a=id('adLkA'),b=a&&id('adLkB');if(b)return link(a,b)},
- finduser:b=>{$('#adFind').value=b.dataset.id;$('#wsAd .ws-sheet').scrollTop=0;return find()},
+ finduser:b=>{$('#adFind').value=b.dataset.id;$('#wsAd .ws-sheet').scrollTop=0;return search()},
  vipon:async()=>{const d=+val('adDays');if(!Number.isInteger(d)||d<1||d>365){toast('Enter 1 to 365 days');return}await api('user/vip',{id:found.telegram_id,days:d});toast(`VIP given for ${d} day${d===1?'':'s'}`);$('#adDays').value='';return reFind()},
  vipoff:()=>ask('Remove VIP from this user?'+(found.vip.paid?'\nIt was paid for, and the price is not given back.':''),async()=>{await api('user/vip',{id:found.telegram_id,days:0});toast('VIP removed');return reFind()}),
  ban:()=>setBan(true),unban:()=>setBan(false),pickban:b=>{$('#adBan').value=b.dataset.id},
- list:b=>{const k=b.dataset.k,s=$('#adS-'+k),on=s.hidden;s.hidden=!on;b.textContent=lists[k][+on];b.setAttribute('aria-expanded',on);if(on)return fill[k]()},
- newtask:()=>editTask(),ttab:b=>{tTab=b.dataset.k;return fill.tasks()},tsec:b=>{tSec=b.dataset.k;tabs('atS',tSec)},tcancel:()=>closeWs($('#wsAt')),tsave:saveTask,
+ list:b=>{const k=b.dataset.k,s=$('#adS-'+k),on=s.hidden;s.hidden=!on;b.textContent=lists[k][+on];b.setAttribute('aria-expanded',on);if(on)return load(k)},
+ newtask:()=>editTask(),ttab:b=>{tTab=b.dataset.k;return load('tasks')},tsec:b=>{tSec=b.dataset.k;tabs('atS',tSec)},tcancel:()=>closeWs($('#wsAt')),tsave:saveTask,
  tpin:async b=>{await api('tasks/pin',{id:+b.dataset.id,on:!!b.dataset.on});return fill.tasks()},tedit:b=>editTask(tasks.find(t=>t.id===+b.dataset.id)),
  tdel:b=>ask('Delete this task?',async()=>{await api('tasks/delete',{id:+b.dataset.id});return fill.tasks()}),
  promo:async()=>{const code=val('adCode'),currency=$('#adCur').value,w=val('adRew'),reward=currency==='usdt'?to6(w):+w,m=val('adMax');if(!code||!Number.isInteger(reward)||reward<=0){toast('Fill code and a valid reward');return}if(m&&!(+m>0&&Number.isInteger(+m))){toast(ERR.invalid_limit);return}
@@ -347,9 +356,9 @@ const A={
  lcopy:async b=>{toast(await copyText(TRK+b.dataset.id)?'Link copied':'Could not copy the link')},
  ldel:b=>ask(`Delete the link trk_${b.dataset.id}?\nIt stops counting new users. Made again with the same name, its numbers come back.`,async()=>{await api('links/delete',{code:b.dataset.id});toast('Link deleted');return fill.links()}),
  resend:async()=>{const r=await api('withdraw/resend');toast(r.found?`Sent ${r.sent} of ${r.found}`:'No stuck withdrawals')},
- otab:b=>{oTab=b.dataset.k;rejecting=null;return fill.orders()},olink:b=>{const o=orders.find(x=>x.id===+b.dataset.id);openLink(o.type==='task'?o.link:o.button_url)},
+ otab:b=>{oTab=b.dataset.k;rejecting=null;return load('orders')},olink:b=>{const o=orders.find(x=>x.id===+b.dataset.id);openLink(o.type==='task'?o.link:o.button_url)},
  aokon:b=>{aAsk={id:+b.dataset.id,a:'ok'};drawAmb();$('#adPay').focus()},anoon:b=>{aAsk={id:+b.dataset.id,a:'no'};drawAmb();$('#adANo').focus()},aoff:()=>{aAsk=null;drawAmb()},
- atab:b=>{aTab=b.dataset.k;aAsk=null;return fill.amb()},alink:b=>openLink(ambs.find(x=>x.id===+b.dataset.id).link),
+ atab:b=>{aTab=b.dataset.k;aAsk=null;return load('amb')},alink:b=>openLink(ambs.find(x=>x.id===+b.dataset.id).link),
  apay:async b=>{const gold=payGold();try{await api('ambassador/resolve',{id:+b.dataset.id,action:'pay',gold,force:!!aAsk.force})}
   catch(e){if(e.message==='post_gone'){aAsk.force=true;set('adPayV','The post was deleted or the invite link was removed. Tap Pay again to pay anyway, or Cancel and Reject.')}throw e}
   aAsk=null;toast(num(gold)+' Gold paid');return fill.amb()},
@@ -364,10 +373,10 @@ const A={
  blink:b=>openLink(bc.ads.find(x=>x.id===+b.dataset.id).button_url),
  bload:b=>{const i=+b.dataset.id,d=bc.data.draft,go=async()=>{apply(await api('broadcast/load',{id:i}));toast(`Paid ad #${i} loaded: send a preview`);$('#wsAb .ws-sheet').scrollTop=0};if(d&&d.promo_id!==i)ask(`Load paid ad #${i}?\nIt replaces the message waiting in Broadcast.`,go);else return go()},
  top:()=>$('#wsAd .ws-sheet').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
-document.querySelectorAll('.ad').forEach(w=>w.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||b._busy)return;b._busy=true;Promise.resolve().then(()=>A[b.dataset.a](b)).catch(fail).finally(()=>{b._busy=false})}));
-$('#adUsdt').addEventListener('input',total);$('#adLock').addEventListener('input',total);$('#adFind').addEventListener('keydown',e=>{if(e.key==='Enter'){e.target.blur();find().catch(fail)}});
+document.querySelectorAll('.ad').forEach(w=>w.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||b._busy)return;on1(b,A[b.dataset.a]).catch(fail)}));
+$('#adUsdt').addEventListener('input',total);$('#adLock').addEventListener('input',total);$('#adFind').addEventListener('keydown',e=>{if(e.key==='Enter'){e.target.blur();search().catch(fail)}});
 $('#abSil').addEventListener('change',e=>{bc.silent=e.target.checked;drawBc()});$('#abBtns').addEventListener('input',e=>{const i=e.target.dataset;if(i.bf){bc.buttons[+i.bi][i.bf]=e.target.value;drawBc()}});
 $('#wsAd').insertAdjacentHTML('beforeend',`<button class="ad-top" type="button" data-a="top" aria-label="Back to top">${ic('up')}</button>`);
 {const s=$('#wsAd .ws-sheet'),t=$('.ad-top');s.addEventListener('scroll',()=>t.classList.toggle('on',s.scrollTop>s.clientHeight),{passive:true})}
-window.LRAdmin={open:(s,c,n,k)=>{srv=s;copyText=c;waiting=n;stCache=stCache||k;openWs($('#wsAd'))}};
+window.LRAdmin={open:(s,c,n,k,o)=>{srv=s;copyText=c;waiting=n;circle=o;stCache=stCache||k;openWs($('#wsAd'))}};
 })();
