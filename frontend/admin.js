@@ -61,6 +61,10 @@ const css=document.createElement('style');css.textContent=`
 .ad-bar{height:6px;margin:2px 0 6px;border-radius:3px;background:#2a3544;overflow:hidden}.ad-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#3dc9ff,#1463ff)}
 .ad-top{position:absolute;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(180deg,#5cb2f9,#2f88e6);box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.4);opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s,transform .2s,visibility .2s}.ws.on .ad-top.on{opacity:1;visibility:visible;transform:none}.ad-top svg{width:21px;height:21px;stroke-width:2.8}
 .ad-toast{position:absolute;left:50%;top:14px;z-index:720;max-width:calc(100% - 32px);box-sizing:border-box;padding:11px 16px;border-radius:15px;background:#2a3646;box-shadow:0 10px 28px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.09);color:#fff;font:700 13px/1.35 var(--font);text-align:center;width:max-content;pointer-events:none;opacity:0;transform:translate(-50%,-14px);transition:opacity .2s,transform .25s}.ad-toast.on{opacity:1;transform:translate(-50%,0)}
+/* Statistics: the coins inside a row, and the chart of the new players */
+#adS-stats .ad-r b{color:#fff;font-weight:800}#adS-stats .ad-r .usdtCoin,#adS-stats .ad-r .goldCoin{display:inline-block;width:16px;height:16px;margin-right:5px;vertical-align:-3px}#adS-stats .ad-s+.ad-n{margin-top:10px}#adSt{text-align:center;font-size:12px}
+.ad-gh{display:flex;justify-content:space-between;gap:10px;padding:10px 2px 4px;font:600 12.5px var(--font);color:var(--hint)}.ad-gh b{color:#fff;font-weight:800;font-variant-numeric:tabular-nums}.ad .ad-gh b.up{color:#3ddc96}.ad-gh b.z{color:#9aa6b6}.ad-tr{font-style:normal;white-space:nowrap}.ad-tr svg{display:inline-block;width:10px;height:10px;margin-right:3px;fill:#3ddc96;stroke:none;vertical-align:-.5px}
+.ad-gr{display:block;width:100%;height:auto;cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ad-gx{display:flex;justify-content:space-between;padding:4px 2px 2px;font:600 11px var(--font);color:var(--hint);font-variant-numeric:tabular-nums}.ad-gx span{width:34px;margin:0 -9px;text-align:center}.ad-gx .on{color:#fff}
 /* linked accounts: the fold inside Find User, and one account = name, ID, status, button */
 .ad-fo{display:flex;align-items:center;width:100%;padding:0;color:#fff;text-align:left}.ad-fo h3{flex:1;margin:0}.ad-fo h3 span{margin:0 -7px}.ad-fo svg{flex:none;width:18px;height:18px;stroke-width:2.6;color:#9aa6b6;transition:transform .2s}.ad-fo[aria-expanded="true"] svg{transform:rotate(180deg)}.ad-fo:disabled svg{opacity:0}
 .ad-s .ad-t{background:#1f2935}.ad-t.ad-lk div span{white-space:normal;line-height:1.4}.ad-lk>div:first-child>.ad-u{display:inline-block;margin-top:3px;font:600 11.5px var(--font)}.ad-lk>div .ad-u,.ad-lk em{font-style:normal}.ad-lk>div>span .ad-u{display:inline;margin:0;font:inherit}
@@ -70,7 +74,7 @@ const css=document.createElement('style');css.textContent=`
 @media (prefers-reduced-motion:reduce){.ad-toast,.ad-top,.ad-fo svg{transition:none}}`;document.head.appendChild(css);
 
 /* ---------- small helpers ---------- */
-const P={find:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',ban:'<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',tasks:'<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/>',
+const P={stats:'<path d="M5 20v-7M12 20V4M19 20v-11"/>',find:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',ban:'<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',tasks:'<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/>',
  promo:'<path d="M3.5 11.5V5A1.5 1.5 0 0 1 5 3.5h6.5L20.5 12a1.8 1.8 0 0 1 0 2.5l-6 6a1.8 1.8 0 0 1-2.5 0z"/><circle cx="8" cy="8" r="1.2"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
  amb:'<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.8 5 2.8-1.5-7.5"/>',wd:'<path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M5 4h14"/>',orders:'<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12.5h5"/>',cast:'<path d="M4 10v4a1 1 0 0 0 1 1h3l8 4.5v-15L8 9H5a1 1 0 0 0-1 1z"/><path d="M19.5 9.5a4 4 0 0 1 0 5"/>',
  phone:'<rect x="3.5" y="5.5" width="9" height="15" rx="2.2"/><path d="M8 17.5h.01M14.5 3.5h3.800a2.200 2.200 0 0 1 2.200 2.200v10.600a2.200 2.200 0 0 1-2.200 2.200h-2.300"/>',
@@ -114,9 +118,10 @@ const fail=e=>toast(e&&(e.message==='telegram'?'Telegram refused: '+(e.data.desc
 
 /* ---------- the panel ---------- */
 const CUR={gold:'<span class="goldCoin"></span>Gold',usdt:'<span class="usdtCoin"></span>USDT'};
-const lists={ban:['Banned Users','Hide Banned Users'],tasks:['Show Tasks','Hide Tasks'],promo:['Show History','Hide History'],links:['Show Links','Hide Links'],orders:['Show Orders','Hide Orders'],amb:['Show Requests','Hide Requests'],bch:['Show History','Hide History'],linked:['Show Linked Accounts','Hide Linked Accounts']};
+const lists={stats:['Show Statistics','Hide Statistics'],ban:['Banned Users','Hide Banned Users'],tasks:['Show Tasks','Hide Tasks'],promo:['Show History','Hide History'],links:['Show Links','Hide Links'],orders:['Show Orders','Hide Orders'],amb:['Show Requests','Hide Requests'],bch:['Show History','Hide History'],linked:['Show Linked Accounts','Hide Linked Accounts']};
 const listBtn=k=>btn('list',lists[k][0],'o',`data-k="${k}" id="adL-${k}" aria-expanded="false"`);
 $('#wsAd .ad-in').innerHTML=`
+<section class="ad-c">${head('stats','#3ddc96','Statistics')}${listBtn('stats')}<div class="ad-list" id="adS-stats" hidden></div></section>
 <section class="ad-c">${head('find','#5ec4f3','Find User')}
  <div class="ad-f">${inp('adFind','Telegram ID',NUM+' aria-label="Telegram ID"')}${btn('find','Search')}</div>
  <div class="ad-res" id="adRes" hidden><div class="ad-nm" id="adName">—</div>
@@ -203,7 +208,32 @@ async function link(a,b,from){const p=await api('linked/check',{a,b}),n=u=>name(
 /* ---------- lists ---------- */
 const drawAmb=()=>{$('#adAmb').innerHTML=ambs.length?ambs.map(ambCard).join(''):none('No requests')},
  drawOrders=()=>{$('#adOrders').innerHTML=orders.length?orders.map(orderCard).join(''):none('No orders')};
+/* ---------- Statistics: Section Cache (index.html), 10 minutes, also after the bot is closed and whatever is done meanwhile: each read
+   goes over all the players ---------- */
+let st,stCache;setInterval(()=>stAge(),2e4);
+const stAge=()=>{const e=$('#adSt');if(e&&st){const m=Math.max(0,Math.floor((Date.now()-st.at)/6e4));e.textContent='Updated '+(m?m+' min ago':'just now')}};
+async function stats(){st=stCache.get();if(!st){const d=await srv('admin/stats',{});stCache.set(st={at:Date.now(),d})}drawStats()}
+function drawStats(){const d=st.d,n=d.joined,last=n.length-1,sum=l=>l.reduce((a,b)=>a+b,0);
+ const usd=v=>(v/1e6).toLocaleString('en-US',{maximumFractionDigits:2})+' USDT',box=(c,t,h)=>`<div class="ad-s" style="--c:${c}"><h3>${t}</h3><div>${h}</div></div>`;
+ const money=m=>row('USDT','<span class="usdtCoin"></span>'+usd(m.usdt))+row('Gold',`<span class="goldCoin"></span>${num(m.gold)} = ${usd(m.gold*10)}`)+row('<b>Total</b>',`<b>${usd(m.usdt+m.gold*10)}</b>`);
+ /* how much the new players of a day raised the total of the day before */
+ const rise=i=>{const was=d.players-sum(n.slice(i));return was>0||!n[i]?` · <em class="ad-tr">${n[i]?'<svg viewBox="0 0 10 10"><path d="M5 1.500 9 8H1z"/></svg>':''}${(was>0?n[i]/was*100:0).toFixed(1)}%</em>`:''};
+ const date=i=>new Date(Date.parse(d.today)-(last-i)*D),W=300,H=84,B=H-6,top=Math.max(1,...n),X=i=>8+i*(W-16)/last,Y=v=>B-v/top*(H-18),line=n.map((v,i)=>X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('L');
+ $('#adS-stats').innerHTML='<p class="ad-n" id="adSt"></p>'+box('#5ec4f3','Players',row('Total',num(d.players))+row('New today',num(n[last])+rise(last),n[last]?'ad-ok':'')+row('Active today',num(d.active)+(d.players?` · ${Math.round(d.active/d.players*100)}%`:''))+
+  `<div class="ad-gh"><span id="adGl"></span><b id="adGv"></b></div><svg class="ad-gr" id="adGs" viewBox="0 0 ${W} ${H}" role="img" aria-label="New players on each of the last ${n.length} days: ${n.join(', ')}"><defs><linearGradient id="adGf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc96" stop-opacity=".26"/><stop offset="1" stop-color="#3ddc96" stop-opacity="0"/></linearGradient></defs>
+  <path d="M8 ${B}H${W-8}" stroke="rgba(255,255,255,.09)" stroke-width="1"/><path d="M${line}L${X(last)} ${B}L8 ${B}z" fill="url(#adGf)" stroke="none"/><path id="adGx" d="M0 8V${B}" stroke="#9aa6b6" stroke-width="1" stroke-dasharray="3 3"/><path d="M${line}" fill="none" stroke="#3ddc96" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle id="adGd" r="4.500" fill="#3ddc96" stroke="#18212c" stroke-width="2"/></svg>
+  <div class="ad-gx">${n.map((v,i)=>`<span>${i===last?'Today':date(i).getUTCDate()}</span>`).join('')}</div>`)+
+  box('#ffcf4a','Ready to Withdraw',row(`Players with ${usdt(d.min)} or more`,num(d.ready.players))+money(d.ready))+box('#a98bff','All Players’ Balances',money(d.all))+'<p class="ad-n">Not counted: deposits, banned and linked accounts, and your account.</p>';
+ stAge();
+ /* a finger on the chart reads the day under it, and lifted it shows the whole week again */
+ const g=$('#adGs'),pick=i=>{const on=i!=null,k=on?i:last,v=$('#adGv');$('#adGl').textContent=!on?`New in the last ${n.length} days`:k===last?'Today':date(k).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  v.innerHTML=on?(n[k]?'+':'')+num(n[k])+rise(k):'+'+num(sum(n));v.className=on?n[k]?'up':'z':'';
+  $('#adGd').setAttribute('cx',X(k));$('#adGd').setAttribute('cy',Y(n[k]));$('#adGx').setAttribute('transform',`translate(${X(k)} 0)`);$('#adGx').setAttribute('opacity',+on);document.querySelectorAll('.ad-gx span').forEach((e,q)=>e.classList.toggle('on',q===i))};
+ const at=e=>{const b=g.getBoundingClientRect();pick(Math.max(0,Math.min(last,Math.round(((e.clientX-b.left)/b.width*W-8)/(W-16)*last))))};
+ g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);at(e)};g.onpointermove=e=>{if(g.hasPointerCapture(e.pointerId))at(e)};g.onpointerup=g.onpointercancel=()=>pick(null);pick(null)}
+
 const fill={
+ stats,
  async ban(){const l=(await list('banned')).items;$('#adS-ban').innerHTML=l.length?l.map(b=>`<button class="ad-t" type="button" data-a="pickban" data-id="${b.telegram_id}"><div><b>${who(b)}</b><span>ID: ${b.telegram_id} · Banned ${day(b.banned_at)}</span></div></button>`).join(''):none('No banned users')},
  linked:()=>lkList(),
  async tasks(){const t=tTab,d=await list('tasks',{section:t});if(t!==tTab)return;const l=tasks=d.items;tabs('adTT',tTab);$('#adTasks').innerHTML=l.length?l.map(t=>`<div class="ad-t">${t.icon?`<img src="${esc(t.icon)}" alt="">`:`<i>${ic('tasks')}</i>`}<div><b>${esc(t.title)}</b><span>+${num(t.reward)} Gold · ${num(t.claims_count)}${t.max_claims?'/'+num(t.max_claims):''} claims</span></div><div class="ad-a"><button type="button" data-a="tpin" data-id="${t.id}" data-on="${t.pinned_at?'':1}" class="${t.pinned_at?'on':''}" aria-label="${t.pinned_at?'Unpin':'Pin to top'}">${ic('pin')}</button><button type="button" data-a="tedit" data-id="${t.id}" aria-label="Edit">${ic('edit')}</button><button type="button" class="x" data-a="tdel" data-id="${t.id}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No tasks yet')},
@@ -339,5 +369,5 @@ $('#adUsdt').addEventListener('input',total);$('#adLock').addEventListener('inpu
 $('#abSil').addEventListener('change',e=>{bc.silent=e.target.checked;drawBc()});$('#abBtns').addEventListener('input',e=>{const i=e.target.dataset;if(i.bf){bc.buttons[+i.bi][i.bf]=e.target.value;drawBc()}});
 $('#wsAd').insertAdjacentHTML('beforeend',`<button class="ad-top" type="button" data-a="top" aria-label="Back to top">${ic('up')}</button>`);
 {const s=$('#wsAd .ws-sheet'),t=$('.ad-top');s.addEventListener('scroll',()=>t.classList.toggle('on',s.scrollTop>s.clientHeight),{passive:true})}
-window.LRAdmin={open:(s,c,n)=>{srv=s;copyText=c;waiting=n;openWs($('#wsAd'))}};
+window.LRAdmin={open:(s,c,n,k)=>{srv=s;copyText=c;waiting=n;stCache=stCache||k;openWs($('#wsAd'))}};
 })();
