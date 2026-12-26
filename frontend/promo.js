@@ -1,18 +1,8 @@
-/* Advertise page: a user orders an ad (a task in Exclusive, a post in the news channel or a bot broadcast) and follows the orders.
-   index.html loads this file on the first tap on Advertise and calls LRPromo.open().
-   UI ONLY for now: the balance and the first orders below are samples, Pay & Submit only adds a card to My Orders (reopening the bot
-   removes it) and no USDT is taken. The backend must check every field, the price and the balance again, keep the orders,
-   send them to the admin panel (Users Promo Orders) and refund the rejected ones. */
+/* Advertise page: a player orders an ad (a task in Exclusive, a post in the news channel or a bot broadcast), pays it from the USDT
+   balance and follows the orders. index.html loads this file on the first tap on Advertise and calls LRPromo.open(app); app is what
+   the page needs from it. Prices and limits come from the server, which checks everything again */
 (function(){
 const tg=window.Telegram&&window.Telegram.WebApp,w=document.querySelector('#wsPm'),v=x=>!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast(x));
-/* prices in USDT, limits, names */
-const PRICE={per100:.3,post:3,broadcast:3},REWARD=10,MIN=100,MAX=100000,NEWS='Loot Rush News',BOT='@Loot_RushBot';
-const NOW=Date.now(),DAY=864e5;
-let balance=12.5,type='task',tab='add',image=null,seq=4;
-const orders=[
- {id:3,type:'task',state:'active',title:'Join our channel',text:'Daily crypto news',link:'https://t.me/telegram',executions:1000,done:340,price:3,at:NOW-DAY},
- {id:2,type:'broadcast',state:'sent',title:'Our game is live',text:'Play with your friends and win prizes every day.',button:'Play now',delivered:1480,price:3,at:NOW-4*DAY},
- {id:1,type:'post',state:'rejected',title:'Sample post',text:'The text of your post shows here.',reason:'The link does not open',price:3,at:NOW-9*DAY}];
 
 const css=document.createElement('style');css.textContent=`
 /* a full page that slides in from the right, like the admin panel */
@@ -20,7 +10,6 @@ const css=document.createElement('style');css.textContent=`
 #wsPm .ws-sheet{height:calc(100% - var(--kb,0px));max-height:none;box-sizing:border-box;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));border:0;border-radius:0;box-shadow:none;transform:translateX(100%)}#wsPm.on .ws-sheet{transform:none}
 #wsPm [hidden]{display:none!important}
 #wsPm .pm-s{fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.pm-demo{height:18px;padding:0 7px;border-radius:9px;background:rgba(255,184,77,.14);box-shadow:inset 0 0 0 1px rgba(255,184,77,.4);color:#ffb84d;font:800 9.5px/18px var(--font);letter-spacing:.06em}
 .pm-hero{display:flex;align-items:center;gap:14px;margin:12px 0 14px;padding:14px 16px;border-radius:20px;background:radial-gradient(90% 150% at 12% 40%,rgba(157,123,255,.34),transparent 70%),linear-gradient(180deg,#232a3d,#1c2331);box-shadow:inset 0 0 0 1px rgba(169,139,255,.22)}
 .pm-hero svg{flex:none;width:58px;height:58px;overflow:visible;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}.pm-hero b{display:block;font:800 17px/1.25 var(--font)}.pm-hero span{display:block;margin-top:3px;color:#b3a9d4;font:500 12.5px/1.4 var(--font)}
 .pm-tabs{display:flex;gap:4px;padding:4px;border-radius:15px;background:#111820;margin-bottom:12px}.pm-tabs button{flex:1;height:38px;border-radius:11px;color:var(--hint);font:700 13.5px var(--font);transition:background .15s,color .15s}.pm-tabs .on{background:linear-gradient(180deg,#a98bff,#7049e6);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
@@ -48,11 +37,17 @@ textarea.pm-i{height:132px;padding:11px 13px;line-height:1.45;resize:none}.pm-i+
 .pm-n{margin:13px 4px 0;text-align:center;color:var(--hint);font:500 12px/1.45 var(--font)}
 .pm-o+.pm-o{margin-top:10px}.pm-ot{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--hint);font:600 11.5px var(--font)}.pm-st{flex:none;padding:4px 9px;border-radius:9px;color:var(--k);background:color-mix(in srgb,var(--k) 14%,transparent);font:800 11px var(--font)}
 .pm-o>b,.pm-op b{display:block;margin-top:9px;font:800 15px/1.3 var(--font);overflow-wrap:anywhere}.pm-o>p,.pm-op p{margin:3px 0 0;color:#aab5c4;font:500 12.5px/1.4 var(--font);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.pm-op{display:flex;gap:11px}.pm-op div{flex:1;min-width:0}.pm-op img{flex:none;width:54px;height:54px;margin-top:9px;border-radius:12px;object-fit:cover}
-.pm-o .lk{margin-top:5px;color:#7fc4ff;font:600 12px/1.4 var(--font);overflow-wrap:anywhere}.pm-pr{height:6px;margin-top:11px;border-radius:3px;background:#2c3747;overflow:hidden}.pm-pr i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#2fc79a,#3ddc96)}
+.pm-o .lk{margin-top:5px;color:#7fc4ff;font:600 12px/1.4 var(--font);overflow-wrap:anywhere}.pm-m .lk{margin:-4px 0;padding:4px 0}.pm-pr{height:6px;margin-top:11px;border-radius:3px;background:#2c3747;overflow:hidden}.pm-pr i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#2fc79a,#3ddc96)}
 .pm-m{display:flex;justify-content:space-between;gap:10px;margin-top:10px;color:var(--hint);font:600 12px var(--font);font-variant-numeric:tabular-nums}.pm-m b{color:#fff}.pm-m span:last-child{color:#dfe6ef;font-weight:700}
 .pm-re{margin-top:10px;padding:9px 11px;border-radius:12px;background:rgba(255,90,106,.09);color:#ffb0b7;font:500 12px/1.45 var(--font);overflow-wrap:anywhere}`;
 document.head.appendChild(css);
 
+/* app: srv (the signed request), stored (a balance from the server), say (a toast), link (opens a link), conf (prices in millionths of
+   a USDT, limits), balance() in USDT */
+const make=({srv,stored,say,link:openUrl,conf,balance})=>{
+const PRICE={per100:conf.per100/1e6,post:conf.post/1e6,broadcast:conf.broadcast/1e6},REWARD=conf.reward,MIN=conf.min,MAX=conf.max,NEWS='Loot Rush News',BOT='@Loot_RushBot',IMG_MAX=1048576;
+/* orders: null = not loaded yet; at: when they were */
+let type='task',tab='add',image=null,busy=false,orders=null,at=0,failed=false;
 const S=d=>`<svg viewBox="0 0 24 24" class="pm-s" aria-hidden="true">${d}</svg>`,US='<span class="usdtCoin"></span>';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=n=>Number(n).toLocaleString('en-US');
 const usd=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:3})+' USDT';
@@ -69,8 +64,8 @@ const url='inputmode="url" autocapitalize="off" spellcheck="false"';
 /* a channel post and a broadcast share their form; only the post has an image */
 const message=(p,t,max,name,tip)=>`
 <div class="pm-l">${name} details</div><div class="pm-c">${t==='post'?`<div class="pm-f"><div class="pm-fh"><span>Image <em>(optional)</em></span></div>
- <label class="pm-im" id="pmImAdd"><input type="file" accept="image/jpeg,image/png" id="pmImF" hidden>${S('<rect x="3.500" y="4.500" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.600"/><path d="m4 17 5-4 4 3 3-2.500 4 3.500"/>')}Add a JPG or PNG image</label>
- <div class="pm-ig" id="pmIm" hidden><img alt=""><div>Image added<small></small></div><button type="button" data-a="noimg">Remove</button></div><p class="pm-h er" id="pmImH" hidden>Use a JPG or PNG image</p></div>`:''}
+ <label class="pm-im" id="pmImAdd"><input type="file" accept="image/jpeg,image/png" id="pmImF" hidden>${S('<rect x="3.500" y="4.500" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.600"/><path d="m4 17 5-4 4 3 3-2.500 4 3.500"/>')}<span>Add a JPG or PNG image</span></label>
+ <div class="pm-ig" id="pmIm" hidden><img alt=""><div>Image added<small></small></div><button type="button" data-a="noimg">Remove</button></div><p class="pm-h er" id="pmImH" hidden></p></div>`:''}
  <div class="pm-f">${head(p+'T','Title',0,100)}${inp(p+'T','e.g. Our game is live',100)}</div>
  <div class="pm-f">${head(p+'X','Text',0,max)}<textarea class="pm-i" id="${p}X" maxlength="${max}" placeholder="Tell players about your project" dir="auto"></textarea></div>
  <div class="pm-f">${head(p+'B','Button',1,20)}${inp(p+'B','Button text, e.g. Play now',20)}${inp(p+'L','https://t.me/YourLink',256,url+' aria-label="Button link"')}<p class="pm-h" id="${p}H">${tip}</p></div></div>
@@ -100,7 +95,7 @@ w.querySelector('.pm-in').innerHTML=`
 const $=s=>w.querySelector(s),all=s=>[...w.querySelectorAll(s)],val=id=>$('#'+id).value.trim();
 const link=s=>{if(!/^https:\/\/\S+$/i.test(s))return false;try{const u=new URL(s);return u.hostname.indexOf('.')>0&&!u.username&&!u.password}catch(_){return false}};
 const hint=(id,t,er)=>{const e=$('#'+id);e.textContent=t;e.classList.toggle('er',!!er)};
-const execs=()=>+$('#pmE').value||0,priceOf=t=>t==='task'?Math.round(execs()*PRICE.per100*10)/1000:PRICE[t];
+const execs=()=>+$('#pmE').value||0,priceOf=t=>t==='task'?Math.round(execs()*conf.per100/100)/1e6:PRICE[t];
 
 /* checks a form and draws what depends on it; true = everything needed is there */
 const checkTask=()=>{const e=$('#pmE'),d=e.value.replace(/\D/g,'').slice(0,6);if(d!==e.value)e.value=d;const n=execs(),l=val('pmL'),lok=link(l),nok=n>=MIN&&n<=MAX;
@@ -112,37 +107,60 @@ const checkMsg=p=>{const t=val(p+'T'),x=val(p+'X'),b=val(p+'B'),l=val(p+'L'),lok
  hint(p+'H',ok?TIP[p]:!b?'Add the button text too, or clear the link':!l?'Add the button link too, or clear the text':'Use a full link that starts with https://',!ok);
  [['T',t,'Your title'],['X',x,'Your text']].forEach(([k,s,ph])=>{const e=$('#'+p+'P'+k);e.textContent=s||ph;e.classList.toggle('ph',!s)});
  const pb=$('#'+p+'PB');pb.hidden=!(b&&lok);pb.firstChild.textContent=b;return !!t&&!!x&&ok};
-const draw=()=>{const ok={task:checkTask(),post:checkMsg('pmP'),broadcast:checkMsg('pmM')};
- all('[data-n]').forEach(i=>{const e=$('#'+i.dataset.n);i.textContent=e.value.length+'/'+e.maxLength});$('#pmBal').textContent=balance.toFixed(3);
- all('.pm-go').forEach(b=>{const t=b.dataset.t2,low=ok[t]&&priceOf(t)>balance;b.disabled=!ok[t];b.classList.toggle('dep',low);b.dataset.a=low?'dep':'pay';b.textContent=low?'Not enough USDT · Deposit':'Pay & Submit'})};
+const draw=()=>{const bal=balance(),ok={task:checkTask(),post:checkMsg('pmP'),broadcast:checkMsg('pmM')};
+ all('[data-n]').forEach(i=>{const e=$('#'+i.dataset.n);i.textContent=e.value.length+'/'+e.maxLength});$('#pmBal').textContent=(Math.floor(bal*1e3+1e-6)/1e3).toFixed(3);
+ all('.pm-go').forEach(b=>{const t=b.dataset.t2,low=ok[t]&&priceOf(t)>bal+1e-7;b.disabled=!ok[t]||busy;b.classList.toggle('dep',low);b.dataset.a=low?'dep':'pay';b.textContent=busy?'Sending…':low?'Not enough USDT · Deposit':'Pay & Submit'})};
 const setType=t=>{type=t;all('.pm-ty button').forEach(b=>{const on=b.dataset.k===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});all('[data-f]').forEach(f=>f.hidden=f.dataset.f!==t)};
-const setTab=t=>{tab=t;all('.pm-tabs button').forEach(b=>{const on=b.dataset.k===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});$('#pmAdd').hidden=t!=='add';$('#pmOrd').hidden=t==='add';$('.ws-sheet').scrollTop=0;if(t==='orders')drawOrders()};
-const setImage=f=>{const old=image;image=f?{url:URL.createObjectURL(f),size:f.size}:null;$('#pmImAdd').hidden=!!f;$('#pmIm').hidden=!f;const pv=$('#pmPvI');pv.hidden=!f;
- if(f){pv.src=$('#pmIm img').src=image.url;$('#pmIm small').textContent=f.size>=1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB'}else{pv.removeAttribute('src');$('#pmIm img').removeAttribute('src')}
- if(old&&!orders.some(o=>o.image===old.url))URL.revokeObjectURL(old.url)};
+const setTab=t=>{tab=t;all('.pm-tabs button').forEach(b=>{const on=b.dataset.k===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});$('#pmAdd').hidden=t!=='add';$('#pmOrd').hidden=t==='add';$('.ws-sheet').scrollTop=0;if(t==='orders')loadOrders()};
+/* image = {blob, url} */
+const setImage=b=>{if(image)URL.revokeObjectURL(image.url);image=b?{blob:b,url:URL.createObjectURL(b)}:null;$('#pmImAdd').hidden=!!b;$('#pmIm').hidden=!b;const pv=$('#pmPvI');pv.hidden=!b;
+ if(b){pv.src=$('#pmIm img').src=image.url;$('#pmIm small').textContent='JPG · '+(b.size>=1048576?(b.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b.size/1024))+' KB')}else{pv.removeAttribute('src');$('#pmIm img').removeAttribute('src')}};
+/* the chosen image as a JPEG of at most 1280 px and 1 MB: lower quality, then smaller, until it fits. A transparent PNG gets a white
+   background, as Telegram shows it (the same as in MinerX-Realm) */
+const compress=file=>new Promise((yes,no)=>{const u=URL.createObjectURL(file),im=new Image(),end=e=>no(new Error(e));
+ im.onload=()=>{URL.revokeObjectURL(u);const W=im.naturalWidth,H=im.naturalHeight,Q=[.88,.8,.7,.6];if(!W||!H)return end('read');if(Math.max(W,H)/Math.min(W,H)>20)return end('ratio');
+  const go=(k,q)=>{const c=document.createElement('canvas'),g=c.getContext('2d');c.width=Math.max(1,Math.round(W*k));c.height=Math.max(1,Math.round(H*k));g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+   c.toBlob(b=>!b?end('encode'):b.size<=IMG_MAX?yes(b):q<Q.length-1?go(k,q+1):k>.2?go(k*.75,0):end('size'),'image/jpeg',Q[q])};go(Math.min(1,1280/Math.max(W,H)),0)};
+ im.onerror=()=>{URL.revokeObjectURL(u);end('read')};im.src=u});
+let picking=false;const pickImage=async f=>{const er=t=>{$('#pmImH').textContent=t;$('#pmImH').hidden=!t},label=$('#pmImAdd span');if(!f||picking||busy)return;
+ if(!/^image\/(jpeg|png)$/i.test(f.type)&&!/\.(jpe?g|png)$/i.test(f.name||''))return er('Use a JPG or PNG image');if(f.size>25*1048576)return er('This image is too big, choose another one');
+ picking=true;er('');const was=label.textContent;label.textContent='Preparing the image…';
+ try{setImage(await compress(f))}catch(e){er(e.message==='ratio'?'This image is too long or too narrow':'This image can’t be used, choose another one')}label.textContent=was;picking=false};
 
 /* My Orders */
 const ST={review:['Under review','#ffb84d'],active:['Active','#3ddc96'],completed:['Completed','#5ec4f3'],published:['Published','#3ddc96'],approved:['Approved','#5ec4f3'],sending:['Sending','#5ec4f3'],sent:['Sent','#3ddc96'],rejected:['Rejected','#ff7b88'],ended:['Ended','#9aa6b6']};
-const card=o=>{const [s,k]=ST[o.state],body=`<b dir="auto">${esc(o.title)}</b>${o.text?`<p dir="auto">${esc(o.text)}</p>`:''}`,run=/active|completed/.test(o.state);
- const left=o.type==='task'?run?`<b>${num(o.done)}</b> / ${num(o.executions)} executions`:`<b>${num(o.executions)}</b> executions`:o.type==='post'?NEWS:o.state==='sent'?`Delivered to <b>${num(o.delivered)}</b> players`:o.state==='approved'?'Waiting to be sent':'All players';
- return `<div class="pm-c pm-o"><div class="pm-ot"><span>#${o.id} · ${T[o.type].n} · ${new Date(o.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</span><span class="pm-st" style="--k:${k}">${s}</span></div>`+
-  (o.image?`<div class="pm-op"><img src="${o.image}" alt=""><div>${body}</div></div>`:body)+(o.type==='task'?`<div class="lk">${esc(o.link)}</div>`:o.button?`<div class="lk" dir="auto">Button: ${esc(o.button)}</div>`:'')+
-  (run?`<div class="pm-pr"><i style="width:${Math.min(100,o.done/o.executions*100).toFixed(1)}%"></i></div>`:'')+`<div class="pm-m"><span>${left}</span><span>${usd(o.price)}</span></div>`+
-  (o.state==='rejected'?`<div class="pm-re">${o.reason?`Reason: ${esc(o.reason)}<br>`:''}${usd(o.price)} went back to your balance.</div>`:'')+'</div>'};
-const drawOrders=()=>{$('#pmOrd').innerHTML=orders.length?orders.map(card).join(''):`<div class="em on" style="--c:#a98bff"><div class="em-i">${S('<path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.500 8.500h5M9.500 12.500h5"/>').replace('pm-s','em-s')}</div><b>No orders yet</b></div>`};
+const card=o=>{const [s,k]=ST[o.state],body=`<b dir="auto">${esc(o.title)}</b>${o.description?`<p dir="auto">${esc(o.description)}</p>`:''}`,run=/active|completed/.test(o.state);
+ const left=o.type==='task'?run?`<b>${num(o.done)}</b> / ${num(o.executions)} executions`:`<b>${num(o.executions)}</b> executions`:o.type==='post'?o.post_url?`<button class="lk" type="button" data-a="view" data-k="${o.id}">View the post</button>`:NEWS:o.state==='sent'?`Delivered to <b>${num(o.delivered)}</b> players`:o.state==='approved'?'Waiting to be sent':'All players';
+ return `<div class="pm-c pm-o"><div class="pm-ot"><span>#${o.id} · ${T[o.type].n} · ${new Date(o.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}</span><span class="pm-st" style="--k:${k}">${s}</span></div>`+
+  (o.image_url?`<div class="pm-op"><img src="${esc(o.image_url)}" alt="" loading="lazy"><div>${body}</div></div>`:body)+(o.type==='task'?`<div class="lk">${esc(o.link)}</div>`:o.button_text?`<div class="lk" dir="auto">Button: ${esc(o.button_text)}</div>`:'')+
+  (run?`<div class="pm-pr"><i style="width:${Math.min(100,o.done/o.executions*100).toFixed(1)}%"></i></div>`:'')+`<div class="pm-m"><span>${left}</span><span>${usd(o.price/1e6)}</span></div>`+
+  (o.state==='rejected'?`<div class="pm-re">${o.reason?`Reason: ${esc(o.reason)}<br>`:''}${usd(o.price/1e6)} went back to your balance.</div>`:'')+'</div>'};
+const drawOrders=()=>{const none=t=>`<div class="em on" style="--c:#a98bff"><div class="em-i">${S('<path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.500 8.500h5M9.500 12.500h5"/>').replace('pm-s','em-s')}</div><b>${t}</b></div>`;
+ $('#pmOrd').innerHTML=!orders?none(failed?'Could not load your orders. Try again':'Loading…'):orders.length?orders.map(card).join(''):none('No orders yet')};
+/* asked for when the tab is opened, at most once a minute */
+let asking=false;const loadOrders=async()=>{failed=false;drawOrders();if(asking||orders&&Date.now()-at<6e4)return;asking=true;
+ try{orders=(await srv('promo/orders')).orders;at=Date.now()}catch(e){failed=true}asking=false;drawOrders()};
 
-const submit=t=>{const price=priceOf(t),p=t==='post'?'pmP':'pmM';
- const o=t==='task'?{title:val('pmT'),text:val('pmD'),link:val('pmL'),executions:execs(),done:0}:{title:val(p+'T'),text:val(p+'X'),button:val(p+'B'),image:t==='post'&&image?image.url:''};
+const ERR={insufficient_funds:'Not enough USDT',too_many_pending:'You already have 3 orders under review',invalid_link:'Use a full link that starts with https://',invalid_button_link:'Telegram does not accept this button link',
+ invalid_button_text:'Add both the button text and its link',invalid_image:'This image can’t be used, choose another one',send_failed:'Could not send your order, nothing was paid. Try again',
+ invalid_title:'Check the title',invalid_description:'Check the description',invalid_text:'Check the text',invalid_executions:'Check the number of executions',blocked:''};
+const submit=t=>{if(busy)return;const price=priceOf(t),p=t==='post'?'pmP':'pmM';
+ const o=t==='task'?{title:val('pmT'),description:val('pmD'),link:val('pmL'),executions:execs()}:{title:val(p+'T'),text:val(p+'X'),button_text:val(p+'B'),button_url:val(p+'L')};o.type=t;
  const q=(t==='task'?`Pay ${usd(price)} for ${num(o.executions)} executions?`:t==='post'?`Pay ${usd(price)} to publish this post in ${NEWS}?`:`Pay ${usd(price)} to send this message to all players?`)+'\n\nThe admin reviews your order. If it is rejected, your USDT comes back to you.';
- const go=()=>{balance=Math.round((balance-price)*1000)/1000;orders.unshift({...o,id:seq++,type:t,state:'review',price,at:Date.now()});
-  (t==='task'?['pmT','pmD','pmL']:['T','X','B','L'].map(k=>p+k)).forEach(i=>$('#'+i).value='');if(t==='task')$('#pmE').value=100;if(t==='post')setImage(null);
-  try{if(v('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}draw();setTab('orders')};
+ const go=async()=>{if(busy)return;busy=true;draw();let data=o;
+  if(t==='post'){data=new FormData();for(const k in o)data.append(k,o[k]);if(image)data.append('image',image.blob,'post.jpg')} /* the image goes as a file */
+  try{const d=await srv('promo/create',data);if(orders)orders.unshift(d.order);
+   (t==='task'?['pmT','pmD','pmL']:['T','X','B','L'].map(k=>p+k)).forEach(i=>$('#'+i).value='');if(t==='task')$('#pmE').value=MIN;if(t==='post')setImage(null);
+   try{if(v('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}busy=false;stored(d);draw();say('Order sent for review');setTab('orders')}
+  catch(e){busy=false;stored(e.data||{});draw();if(e.message==='network'||e.message==='server_error'){at=0;say('No answer. Look in My Orders before you try again')}else{const m=ERR[e.message];if(m!=='')say(m||'Something went wrong')}}};
  if(v('6.2'))tg.showConfirm(q,y=>{if(y)go()});else if(confirm(q))go()};
-const A={tab:b=>setTab(b.dataset.k),type:b=>setType(b.dataset.k),exec:b=>{$('#pmE').value=b.dataset.k;draw()},noimg:()=>setImage(null),dep:()=>{document.activeElement?.blur?.();document.querySelector('#wlDep').click()},pay:b=>submit(b.dataset.t2)};
+const A={tab:b=>setTab(b.dataset.k),type:b=>setType(b.dataset.k),exec:b=>{$('#pmE').value=b.dataset.k;draw()},noimg:()=>setImage(null),dep:()=>{document.activeElement?.blur?.();document.querySelector('#wlDep').click()},pay:b=>submit(b.dataset.t2),view:b=>openUrl(orders.find(o=>o.id===+b.dataset.k).post_url)};
 w.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b)});
 w.addEventListener('input',e=>{if(e.target.matches('.pm-i'))draw()});
-$('#pmImF').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const ok=/^image\/(jpeg|png)$/.test(f.type);$('#pmImH').hidden=ok;if(ok)setImage(f)});
-setType(type);setTab(tab);draw();
-/* opens on the Add tab; what was typed stays until the bot is closed */
-window.LRPromo={open(){setTab('add');w.hidden=false;w.offsetHeight;w.classList.add('on')}};
+$('#pmImF').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';pickImage(f)});
+setType(type);
+return {draw,setTab}};
+/* opens on the Add tab; what was typed stays until the bot is closed. draw: the balance changed (index.html calls it) */
+let page=null;
+window.LRPromo={open(app){page=page||make(app);page.setTab('add');page.draw();w.hidden=false;w.offsetHeight;w.classList.add('on')},draw(){if(page)page.draw()}};
 })();

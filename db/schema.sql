@@ -185,3 +185,36 @@ CREATE TABLE tracking_links (
   name TEXT NOT NULL,
   created_at INTEGER NOT NULL
 ) WITHOUT ROWID;
+
+-- Stage 14: Advertise. What players pay to show: a task in Exclusive, a post in the news channel, or a message to every player
+CREATE TABLE promo_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  telegram_id INTEGER NOT NULL,                       -- who made it
+  type TEXT NOT NULL CHECK (type IN ('task', 'post', 'broadcast')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'publishing', 'approved', 'completed', 'sending', 'sent', 'rejected')),
+                                                      -- publishing: a post on its way to the channel; completed: a task with all its
+                                                      -- executions; sending / sent: a message
+  title TEXT NOT NULL,
+  description TEXT,                                   -- the task's description, or the text of the post or the message
+  link TEXT,                                          -- task
+  executions INTEGER,                                 -- task: how many players can do it
+  button_text TEXT,                                   -- post and message: the button under it, if there is one
+  button_url TEXT,
+  image_file_id TEXT,                                 -- post: Telegram's id of the picture, and of the small one shown in the app
+  image_thumb_id TEXT,
+  price_usdt INTEGER NOT NULL CHECK (price_usdt >= 0), -- paid when it was made, in millionths; a reject gives it back
+  locked_usdt INTEGER NOT NULL DEFAULT 0 CHECK (locked_usdt >= 0 AND locked_usdt <= price_usdt),
+                                                      -- the part of price_usdt that came from users.locked_usdt
+  vip_free_task_date TEXT,                            -- the free task of a paid VIP: day 1 of its 30 days; NULL = a paid order
+  reason TEXT,                                        -- why it was rejected
+  task_id INTEGER,                                    -- its row in tasks, once approved
+  channel_message_id INTEGER,                         -- the post in the news channel
+  delivered INTEGER,                                  -- message: how many players got it
+  admin_message_id INTEGER,                           -- the admin's copy in the bot
+  created_at INTEGER NOT NULL,
+  resolved_at INTEGER                                 -- approved, rejected, published or sent
+);
+CREATE INDEX promo_orders_status ON promo_orders (status, id);
+CREATE INDEX promo_orders_telegram_id ON promo_orders (telegram_id, status);
+CREATE INDEX promo_orders_task_id ON promo_orders (task_id) WHERE task_id IS NOT NULL;
+CREATE UNIQUE INDEX promo_orders_vip_free_task_date ON promo_orders (telegram_id, vip_free_task_date) WHERE vip_free_task_date IS NOT NULL;

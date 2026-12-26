@@ -1,7 +1,6 @@
 /* Admin panel: styles, screens and code. index.html loads this file only when the admin opens the panel; the empty pages #wsAd (panel)
    and #wsAb (Broadcast) and the task editor sheet #wsAt are added there, for the admin only, so Telegram's Back closes them like every sheet.
-   api() below asks the server, which checks on every request that it is the admin (hiding the button protects nothing). Users Promo Orders is
-   still UI ONLY: its section is hidden, and DEMO answers for it from sample data kept in memory. */
+   api() below asks the server, which checks on every request that it is the admin (hiding the button protects nothing). */
 (function(){
 const $=s=>document.querySelector(s),tg=window.Telegram&&window.Telegram.WebApp;
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -53,7 +52,7 @@ const css=document.createElement('style');css.textContent=`
 .ad-del{flex:none;width:44px;height:44px;border-radius:13px}
 .ad-p{padding:11px 12px 12px;border-radius:14px;background:#18212c;border:1px solid rgba(255,255,255,.05)}.ad-ph{display:flex;justify-content:space-between;gap:8px;color:var(--hint);font:600 11px var(--font)}.ad-ph span:last-child{text-align:right}
 .ad-p b.t{display:block;margin-top:7px;font:800 14px/1.3 var(--font);overflow-wrap:anywhere}.ad-p p{margin:3px 0 0;color:#aab5c4;font:500 12.5px/1.4 var(--font);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.ad-ln{display:block;margin-top:6px;color:#7fc4ff;font:600 12px/1.4 var(--font);overflow-wrap:anywhere;text-align:left}.ad-m{margin-top:7px;color:var(--hint);font:600 11.5px var(--font)}.ad-m b{color:#fff}
+.ad-ln{display:block;margin-top:6px;color:#7fc4ff;font:600 12px/1.4 var(--font);overflow-wrap:anywhere;text-align:left}.ad-m{margin-top:7px;color:var(--hint);font:600 11.5px var(--font)}.ad-m b{color:#fff}.ad-im{display:block;max-width:100%;max-height:150px;margin-top:8px;border-radius:10px}
 .ad-p .ad-g{margin-top:11px}.ad-p .ad-i{margin-top:11px}.ad-p .ad-b{min-height:38px;font-size:13px}
 .ad-up{display:flex;align-items:center;gap:10px}.ad-pv{flex:none;width:56px;height:56px;border-radius:16px;border:1.5px dashed #3a4658;box-sizing:border-box;background:center/cover no-repeat;display:grid;place-items:center;color:#5d6a7c}.ad-pv svg{width:22px;height:22px}.ad-pv.has{border-style:solid}.ad-pv.has svg{display:none}.ad-up .ad-b{margin-top:0;cursor:pointer}
 .ad-bb{padding:10px;border-radius:14px;background:#18212c;margin-bottom:9px}.ad-bb>.ad-i{margin-top:8px}
@@ -94,23 +93,17 @@ const name=u=>u.username?'@'+u.username:u.first_name||'Player '+u.telegram_id,wh
 /* USDT travels in millionths */
 const u6=n=>(n/1e6).toFixed(6).replace(/\.?0+$/,''),to6=t=>{const n=Number(t.replace(',','.'));return t&&n>=0?Math.round(n*1e6):NaN},usdt=n=>u6(n)+' USDT';
 
-/* ---------- sample data of Users Promo Orders, which has no backend yet; a reload brings it back ---------- */
-const NOW=Date.now(),D=864e5;
-const db={orders:[{id:3,type:'task',state:'review',telegram_id:700000001,username:'sample_user',title:'Join my channel',description:'Daily crypto news',link:'https://t.me/telegram',executions:1000,done:0,price:3,created_at:NOW-D},
-  {id:2,type:'broadcast',state:'approved',telegram_id:700000002,username:'',title:'Sample bot ad',description:'A message a user paid to send to every player.',button_text:'Open',button_url:'https://t.me/telegram',price:3,created_at:NOW-2*D},
-  {id:1,type:'post',state:'rejected',telegram_id:700000001,username:'sample_user',title:'Sample channel post',description:'Post text',reason:'Broken link',price:3,created_at:NOW-3*D}]};
-const order=id=>db.orders.find(o=>o.id===id);
-const DEMO={
- 'orders':b=>db.orders.filter(o=>b.tab==='pending'?o.state==='review':b.tab==='rejected'?o.state==='rejected':!/review|rejected/.test(o.state)).sort((x,y)=>(b.tab==='pending'?1:-1)*(x.created_at-y.created_at)),
- 'orders/resolve':b=>{const o=order(b.id);if(b.on)o.state={task:'active',post:'published',broadcast:'approved'}[o.type];else{o.state='rejected';o.reason=b.reason}}};
+const D=864e5;
 /* the one door to the server: api(path,body) → Promise. srv and copyText are the app's own, handed over by index.html */
-let srv,copyText;const api=async(path,body={})=>DEMO[path]?DEMO[path](body):srv('admin/'+path,body);
+let srv,copyText;const api=async(path,body={})=>srv('admin/'+path,body);
 const ERR={network:'No connection. Try again',user_not_found:'User not found',invalid_id:'Enter a valid Telegram ID',own_account:'This is your own account',invalid_amount:'Invalid amount',invalid_days:'Enter 1 to 365 days',
  same_account:'Enter two different accounts',already_linked:'These accounts are already linked',not_linked:'This account is not linked',try_again:'Something changed. Try again',
  invalid_task:'Enter a task name',invalid_link:'The link must start with https://',invalid_reward:'Enter a valid reward',invalid_limit:'Enter a valid limit',invalid_image:'This image cannot be used',task_not_found:'This task was deleted',
  invalid_code:'Code: letters, numbers, - and _ only',code_exists:'Code already exists',code_not_found:'This code was deleted',link_exists:'A link with this name already exists',link_not_found:'This link was deleted',
  no_message:'Reply /broadcast to your message in the bot first',running:'Pause the broadcast first',active:'A broadcast is already running',preview_needed:'Send a preview first',start_expired:'Took too long: tap Start again',no_users:'No users to send to',
- not_running:'The broadcast is not running',not_active:'No broadcast to control',already_running:'It is already running',invalid_buttons:'At most 3 buttons',invalid_button_text:'Button text: 1 to 40 characters',invalid_button_url:'Links must start with https://',changed:'The message changed meanwhile: tap Refresh'};
+ not_running:'The broadcast is not running',not_active:'No broadcast to control',already_running:'It is already running',invalid_buttons:'At most 3 buttons',invalid_button_text:'Button text: 1 to 40 characters',invalid_button_url:'Links must start with https://',changed:'The message changed meanwhile: tap Refresh',
+ promo_run:'A paid ad is being sent',ad_unavailable:'This order is no longer approved',already_sent:'This ad was already sent',not_approved:'This order is no longer approved',order_not_found:'Order not found',db_error:'The database did not answer. Try again',
+ publish_unknown:'Telegram did not answer: check the channel before approving again'};
 const fail=e=>toast(e&&(e.message==='telegram'?'Telegram refused: '+(e.data.description||'unknown error'):ERR[e.message])||'Failed. Try again');
 
 /* ---------- the panel ---------- */
@@ -141,7 +134,7 @@ $('#wsAd .ad-in').innerHTML=`
  ${lab('Usage Limit (blank = unlimited)','adMax')}${inp('adMax','e.g. 500',NUM)}${btn('promo','Create')}${listBtn('promo')}<div class="ad-list" id="adS-promo" hidden></div></section>
 <section class="ad-c">${head('link','#3dc9ff','Tracking Links')}${lab('Name','adTrk')}${inp('adTrk','For Example: Loot Rush Ads','maxlength="60"')}${btn('link','Create Link')}${listBtn('links')}<div class="ad-list" id="adS-links" hidden></div></section>
 <section class="ad-c">${head('wd','#2fc79a','Stuck Withdrawals')}<p class="ad-n">Pending requests that never reached you are sent to you again with their buttons.</p>${btn('resend','Resend Stuck Withdrawals')}</section>
-<section class="ad-c" hidden>${head('orders','#ff7ab8','Users Promo Orders')}<p class="ad-n">Orders from the Advertise page. Approve puts a task live in Exclusive, publishes a post in Loot Rush News, or puts a bot broadcast in Broadcast → Paid ads; Reject refunds the user in full.</p>${listBtn('orders')}
+<section class="ad-c">${head('orders','#ff7ab8','Users Promo Orders')}<p class="ad-n">Orders from the Advertise page. Approve puts a task live in Exclusive, publishes a post in Loot Rush News, or puts a bot broadcast in Broadcast → Paid ads; Reject refunds the user in full.</p>${listBtn('orders')}
  <div class="ad-list" id="adS-orders" hidden><div class="ad-tabs" id="adOT"><button type="button" data-a="otab" data-k="pending" class="on">Pending</button><button type="button" data-a="otab" data-k="approved">Approved</button><button type="button" data-a="otab" data-k="rejected">Rejected</button></div><div class="ad-list" id="adOrders"></div></div></section>
 <section class="ad-c">${head('cast','#ffa24a','Broadcast')}<p class="ad-n">Send a message from the bot to every player.</p>${btn('openbc','Open Broadcast')}</section>`;
 $('#wsAt .ad-in').innerHTML=`
@@ -206,22 +199,28 @@ const fill={
  async tasks(){const l=tasks=(await api('tasks',{section:tTab})).items;tabs('adTT',tTab);$('#adTasks').innerHTML=l.length?l.map(t=>`<div class="ad-t">${t.icon?`<img src="${esc(t.icon)}" alt="">`:`<i>${ic('tasks')}</i>`}<div><b>${esc(t.title)}</b><span>+${num(t.reward)} Gold · ${num(t.claims_count)}${t.max_claims?'/'+num(t.max_claims):''} claims</span></div><div class="ad-a"><button type="button" data-a="tpin" data-id="${t.id}" data-on="${t.pinned_at?'':1}" class="${t.pinned_at?'on':''}" aria-label="${t.pinned_at?'Unpin':'Pin to top'}">${ic('pin')}</button><button type="button" data-a="tedit" data-id="${t.id}" aria-label="Edit">${ic('edit')}</button><button type="button" class="x" data-a="tdel" data-id="${t.id}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No tasks yet')},
  async promo(){const l=(await api('promo')).items;$('#adS-promo').innerHTML=l.length?l.map(c=>`<div class="ad-t"><div><b>${esc(c.code)}</b><span>+${c.currency==='usdt'?usdt(c.reward):num(c.reward)+' Gold'} · ${num(c.uses_count)}${c.max_uses?'/'+num(c.max_uses):''} uses</span></div><div class="ad-a"><button type="button" class="x" data-a="pdel" data-id="${esc(c.code)}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No promo codes yet')},
  async links(){const l=(await api('links')).items;$('#adS-links').innerHTML=l.length?l.map(k=>`<div class="ad-t"><div><b>${esc(k.name)}</b><span class="ad-u" data-a="lcopy" data-id="${esc(k.code)}">${esc((TRK+k.code).slice(8))}</span><span>New Users: ${num(k.users)} · Active: ${num(k.active)}</span><span>Ads by Active: ${num(k.active_ads)} · Ads by Inactive: ${num(k.ads-k.active_ads)}</span><span>Total Ads: ${num(k.ads)} · ${day(k.created_at)}</span></div><div class="ad-a"><button type="button" data-a="lcopy" data-id="${esc(k.code)}" aria-label="Copy">${ic('copy')}</button><button type="button" class="x" data-a="ldel" data-id="${esc(k.code)}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No tracking links yet')},
- async orders(){orders=await api('orders',{tab:oTab});tabs('adOT',oTab);$('#adOrders').innerHTML=orders.length?orders.map(orderCard).join(''):none('No orders')},
+ async orders(){orders=(await api('orders',{tab:oTab})).items;tabs('adOT',oTab);$('#adOrders').innerHTML=orders.length?orders.map(orderCard).join(''):none('No orders')},
  async bch(){const l=(await api('broadcast/history')).history;$('#adS-bch').innerHTML=l.length?l.map(h=>`<div class="ad-p"><div class="ad-ph"><span>#${h.seq} Broadcast · ${new Date(h.started_at).toISOString().slice(0,16).replace('T',' ')} UTC · ${mins(h.active_ms)}</span><span class="${h.result==='done'?'ad-ok':'ad-no'}">${h.result==='done'?'Done':'Cancelled'}</span></div><b class="t">${h.promo_id?'Paid ad #'+h.promo_id:KIND[h.kind]||'Message'}${h.excerpt?' · '+esc(h.excerpt):''}</b><div class="ad-m">Delivered ${num(h.sent)} · Blocked ${num(h.blocked)} · Failed ${num(h.failed)} · Uncertain ${num(h.uncertain)}${h.skipped?' · Skipped '+num(h.skipped):''}</div></div>`).join(''):none('No broadcasts yet')}};
 const tabs=(box,k)=>document.querySelectorAll('#'+box+' button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
 const reShow=k=>{if(!$('#adS-'+k).hidden)return fill[k]()};
 
 /* ---------- promo orders ---------- */
 const STATE={active:'Active',completed:'Completed',rejected:'Rejected',ended:'Ended (task deleted)',published:'Published',approved:'Approved · waiting to be sent',sending:'Sending',sent:'Sent'},TYPE={task:'Task',post:'Channel post',broadcast:'Bot broadcast'};
-/* same text as on the Advertise page */
-const usd=n=>n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:3})+" USDT";
+/* same text as on the Advertise page; prices travel in millionths */
+const usd=n=>(n/1e6).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:3})+" USDT";
 const linkLine=(o,a)=>o.button_text&&o.button_url?`<button class="ad-ln" type="button" data-a="${a}" data-id="${o.id}">${esc(o.button_text)} → ${esc(o.button_url)}</button>`:'<div class="ad-m">No button</div>';
 function orderCard(o){const st=o.state!=='review'?' · '+STATE[o.state]:'',task=o.type==='task';
- return `<div class="ad-p"><div class="ad-ph"><span>#${o.id} · ${TYPE[o.type]} · ${day(o.created_at)}</span><button type="button" class="ad-u" data-a="finduser" data-id="${o.telegram_id}">${o.username?esc(o.username)+' · ':''}${o.telegram_id}</button></div><b class="t">${esc(o.title)}</b><p>${esc(o.description)}</p>`+
-  (task?`<button class="ad-ln" type="button" data-a="olink" data-id="${o.id}">${esc(o.link)}</button><div class="ad-m">${/active|completed/.test(o.state)?`<b>${num(o.done)}</b> / ${num(o.executions)}`:`<b>${num(o.executions)}</b>`} executions · ${usd(o.price)}${st}</div>`:linkLine(o,'olink')+`<div class="ad-m">${usd(o.price)}${st}</div>`)+
+ return `<div class="ad-p"><div class="ad-ph"><span>#${o.id} · ${o.vip_free_task_date?'<span class="ad-wt">VIP free task</span>':TYPE[o.type]} · ${day(o.created_at)}</span><button type="button" class="ad-u" data-a="finduser" data-id="${o.telegram_id}">${o.username?esc(o.username)+' · ':''}${o.telegram_id}</button></div>${o.image_url?`<img class="ad-im" src="${esc(o.image_url)}" alt="" loading="lazy">`:''}<b class="t">${esc(o.title)}</b><p>${esc(o.description)}</p>`+
+  (task?`<button class="ad-ln" type="button" data-a="olink" data-id="${o.id}">${esc(o.link)}</button><div class="ad-m">${/active|completed/.test(o.state)?`<b>${num(o.done)}</b> / ${num(o.executions)}`:`<b>${num(o.executions)}</b>`} executions · ${o.vip_free_task_date?'Free':usd(o.price)}${st}</div>`:linkLine(o,'olink')+`<div class="ad-m">${usd(o.price)}${st}${o.state==='sent'?` · delivered to <b>${num(o.delivered)}</b>`:''}</div>${o.post_url?`<button class="ad-ln" type="button" data-a="opost" data-id="${o.id}">View the post</button>`:''}`)+
   (o.type==='broadcast'&&o.state==='approved'?'<p class="ad-n ad-wt">Send it from Broadcast → Paid ads.</p>':'')+
-  (o.state==='rejected'?`<p class="ad-n ad-no">${o.reason?'Reason: '+esc(o.reason):'No reason given'} · refunded</p>`:'')+
-  (o.state!=='review'?'':rejecting===o.id?`${inp('adWhy','Reason (the user sees it)','maxlength="200" aria-label="Reason"')}<div class="ad-g">${btn('orejoff','Cancel','o')}${btn('orej','Reject &amp; Refund','r',`data-id="${o.id}"`)}</div>`:`<div class="ad-g">${btn('ook','Approve','g',`data-id="${o.id}"`)}${btn('orejon','Reject','r',`data-id="${o.id}"`)}</div>`)+'</div>'}
+  (o.state==='rejected'?`<p class="ad-n ad-no">${o.reason?'Reason: '+esc(o.reason):'No reason given'}${o.vip_free_task_date?'':' · refunded'}</p>`:'')+
+  (o.state!=='review'?'':rejecting===o.id?`${inp('adWhy','Reason (the user sees it)','maxlength="200" aria-label="Reason"')}<div class="ad-g">${btn('orejoff','Cancel','o')}${btn('orej',o.vip_free_task_date?'Reject':'Reject &amp; Refund','r',`data-id="${o.id}"`)}</div>`:`<div class="ad-g">${btn('ook','Approve','g',`data-id="${o.id}"`)}${btn('orejon','Reject','r',`data-id="${o.id}"`)}</div>`)+'</div>'}
+
+/* approve or reject. When it was already decided (from the bot, or by an earlier tap) the list is read again */
+async function resolve(i,what,done){try{await api('orders/resolve',{id:i,...what});toast(`Order #${i}${done}`)}
+ catch(e){const d=e.data||{};if(e.message==='publish_failed')return toast('Not published. Telegram: '+(d.detail||'no reason given'));if(e.message!=='not_pending'&&e.message!=='publish_unknown'&&e.message!=='order_not_found')throw e;
+  e.message==='not_pending'?toast(d.order_status==='publishing'?`Order #${i} is being published: try again in 2 minutes if it is not in the channel`:`Order #${i} was already ${d.order_status==='rejected'?'rejected':'approved'}`):fail(e)}
+ rejecting=null;return fill.orders()}
 
 /* ---------- task editor ---------- */
 const pic=u=>{tImg=u||null;$('#atP').style.backgroundImage=u?`url("${u}")`:'';$('#atP').classList.toggle('has',!!u)};
@@ -260,13 +259,13 @@ function drawBc(){const{draft:d,run:r}=bc.data,ok=!!(d&&d.previewed&&!dirty()),r
  clearInterval(tick);if(run||stalled)tick=setInterval(()=>{const e=$('#abFor');if(!e||!$('#wsAb').classList.contains('on'))clearInterval(tick);else e.textContent=dur(r)},1000)}
 function drawBtns(){$('#abBtns').innerHTML=bc.buttons.map((b,i)=>`<div class="ad-bb"><div class="ad-f"><input class="ad-i" placeholder="Button text, e.g. «Open»" maxlength="80" value="${esc(b.text)}" data-bi="${i}" data-bf="text" aria-label="Button text"><button class="ad-del" type="button" data-a="bdel" data-id="${i}" aria-label="Delete">${ic('del')}</button></div><input class="ad-i" placeholder="https://t.me/your_link" inputmode="url" autocapitalize="off" value="${esc(b.url)}" data-bi="${i}" data-bf="url" aria-label="Button link"></div>`).join('');const d=bc.data.draft;show('abAdd',bc.buttons.length<3&&!(d&&d.promo_id))}
 function drawAds(){const{run:r,draft:d}=bc.data,ads=bc.ads;show('abAdsC',ads.length);
- $('#abAds').innerHTML=ads.map(o=>`<div class="ad-p"><div class="ad-ph"><span>#${o.id} · ${day(o.created_at)}</span><span>${o.username?esc(o.username)+' · ':''}${o.telegram_id}</span></div><b class="t">${esc(o.title)}</b><p>${esc(o.description)}</p>${linkLine(o,'blink')}<div class="ad-m">${usd(o.price)}</div>`+
+ $('#abAds').innerHTML=ads.map(o=>`<div class="ad-p"><div class="ad-ph"><span>#${o.id} · ${day(o.created_at)}</span><span>${o.username?esc(o.username)+' · ':''}${o.telegram_id}</span></div><b class="t">${esc(o.title)}</b><p>${esc(o.description)}</p>${linkLine(o,'blink')}<div class="ad-m">${usd(o.price)}${o.sent_before?` · reached <b>${num(o.sent_before)}</b> before, goes on with the rest`:''}</div>`+
   (r&&r.promo_id===o.id?`<p class="ad-n ad-wt">This ad is the broadcast above (${r.status==='running'?'sending':r.status}).</p>`:d&&d.promo_id===o.id?'<p class="ad-n ad-ok">Loaded: send a preview above, then Start.</p>':r?'<p class="ad-n ad-wt">Finish or cancel the broadcast above to load this ad.</p>':btn('bload','Load','',`data-id="${o.id}"`))+'</div>').join('')}
 const refresh=async()=>{apply(await api('broadcast/status'),dirty());return reShow('bch')};
 async function preview(){const b=clean(bc.buttons);for(let i=0;i<b.length;i++){const n=[...b[i].text].length;if(!n||n>40){toast(`Button ${i+1}: text must be 1 to 40 characters`);return}if(!/^https:\/\/\S+$/i.test(b[i].url)){toast(`Button ${i+1}: the link must start with https://`);return}}
  try{apply(await api('broadcast/preview',{buttons:b,silent:bc.silent}));toast('Preview sent to the bot')}catch(e){if(e.data&&e.data.state)apply(e.data.state,true);throw e}}
 async function start(){const i=await api('broadcast/prepare'),m=Math.max(1,Math.ceil(i.audience/300)),h=i.last_started_at?Math.round((Date.now()-i.last_started_at)/36e5):24,d=bc.data.draft;
- ask(`${d.promo_id?'Send paid ad #'+d.promo_id:'Send this message'} to ${num(i.audience)} users?\n\nIt takes about ${m<60?m+' min':mins(m*6e4)}. You can close the app meanwhile.`+(h<24?`\n\n⚠️ The last broadcast started ${Math.max(1,h)}h ago. Sending often makes users report the bot as spam.`:''),async()=>{apply(await api('broadcast/start'));toast('Broadcast started')})}
+ ask(`${d.promo_id?'Send paid ad #'+d.promo_id:'Send this message'} to ${num(i.audience)} users?${i.resumed?`\n\nIt already reached ${num(i.sent_before)} players: it goes on with the ones it has not reached.`:''}\n\nIt takes about ${m<60?m+' min':mins(m*6e4)}. You can close the app meanwhile.`+(h<24?`\n\n⚠️ The last broadcast started ${Math.max(1,h)}h ago. Sending often makes users report the bot as spam.`:''),async()=>{apply(await api('broadcast/start'));toast('Broadcast started')})}
 const ctl=async(a,t)=>{apply(await api('broadcast/'+a));toast(t);return reShow('bch')};
 
 /* ---------- every button: data-a names its action ---------- */
@@ -292,8 +291,9 @@ const A={
  resend:async()=>{const r=await api('withdraw/resend');toast(r.found?`Sent ${r.sent} of ${r.found}`:'No stuck withdrawals')},
  otab:b=>{oTab=b.dataset.k;rejecting=null;return fill.orders()},olink:b=>{const o=orders.find(x=>x.id===+b.dataset.id);openLink(o.type==='task'?o.link:o.button_url)},
  orejon:async b=>{rejecting=+b.dataset.id;await fill.orders();$('#adWhy').focus()},orejoff:()=>{rejecting=null;return fill.orders()},
- orej:async b=>{const i=+b.dataset.id;await api('orders/resolve',{id:i,on:false,reason:val('adWhy')});rejecting=null;toast(`Order #${i} rejected and refunded`);return fill.orders()},
- ook:b=>{const o=orders.find(x=>x.id===+b.dataset.id),i=o.id;ask(o.type==='post'?`Publish order #${i} in Loot Rush News now?`:o.type==='broadcast'?`Approve order #${i}?\nIt waits in Broadcast → Paid ads until you send it.`:`Approve order #${i}?\nIts task goes live in Exclusive.`,async()=>{await api('orders/resolve',{id:i,on:true});toast(`Order #${i}`+(o.type==='post'?' published':o.type==='broadcast'?' approved: send it from Broadcast':' approved'));fill.orders()})},
+ opost:b=>openLink(orders.find(x=>x.id===+b.dataset.id).post_url),
+ orej:b=>{const i=+b.dataset.id,vip=orders.find(x=>x.id===i).vip_free_task_date;return resolve(i,{action:'reject',reason:val('adWhy')},vip?' rejected':' rejected and refunded')},
+ ook:b=>{const o=orders.find(x=>x.id===+b.dataset.id),i=o.id;ask(o.type==='post'?`Publish order #${i} in Loot Rush News now?`:o.type==='broadcast'?`Approve order #${i}?\nIt waits in Broadcast → Paid ads until you send it.`:`Approve order #${i}?\nIts task goes live in Exclusive.`,()=>resolve(i,{action:'approve'},o.type==='post'?' published':o.type==='broadcast'?' approved: send it from Broadcast':' approved'))},
  openbc:async()=>{await refresh();openWs($('#wsAb'))},bref:refresh,badd:()=>{if(bc.buttons.length<3)bc.buttons.push({text:'',url:''});drawBtns();drawBc()},bdel:b=>{bc.buttons.splice(+b.dataset.id,1);drawBtns();drawBc()},bprev:preview,bstart:start,
  bpause:()=>ctl('pause','Broadcast paused'),bresume:()=>ctl('resume','Broadcast resumed'),
  bcancel:()=>{const p=bc.data.run&&bc.data.run.promo_id;ask(p?`Stop paid ad #${p}?\nIt goes back to Paid ads. Loaded again, it goes only to the players it has not reached.`:'Cancel this broadcast?\nUsers not reached yet won’t get it, and it can’t be resumed.',()=>ctl('cancel',p?`Paid ad #${p} stopped: back in Paid ads`:'Broadcast cancelled'))},
