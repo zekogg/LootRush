@@ -73,6 +73,9 @@ const PAYOUTS_ROWS = 15;
 // the signed data Telegram gives the app when it opens is refused after this long, so a stolen copy cannot be used for ever
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const DEVICE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Where Loot Rush can be played (Telegram.WebApp.platform). A computer runs several copies of Telegram at once, each with its own
+// device id, so one person could play with many accounts there
+const PHONE_PLATFORMS = ["android", "android_x", "ios"];
 const TRACKING_CODE_PATTERN = /^[a-z0-9_]{1,24}$/;
 // Every UPDATE a player can cause ends with this, so a banned or a linked (second) account can change nothing
 const CAN_PLAY = "banned_at IS NULL AND linked_to IS NULL";
@@ -150,6 +153,33 @@ export default {
   },
 };
 
+// An account opened on a device that belongs to another one: one device, one account, so the newer of the two becomes a linked
+// account of the older one, which keeps (or gets) the device. So however many accounts are opened on it, only the oldest is
+// left. An account the admin unlinked (unlinked_at) and the admin's own are never linked here. Accounts that were linked to the
+// newer one move to the older one too: linked_to always names an account that can play. Returns the player's own linked_to
+async function settleDevice(env, deviceId, telegramId, user) {
+  const owner = await env.DB.prepare(
+    `SELECT o.telegram_id, o.created_at, o.unlinked_at
+     FROM devices d JOIN users p ON p.telegram_id = d.telegram_id JOIN users o ON o.telegram_id = COALESCE(p.linked_to, p.telegram_id)
+     WHERE d.device_id = ?`
+  ).bind(deviceId).first();
+  if (!owner) return null;
+  const own = owner.telegram_id === telegramId; // the device of an account that is already linked to this one
+  const newer = !own && (user.created_at - owner.created_at || telegramId - owner.telegram_id) > 0;
+  const [first, second] = newer ? [owner.telegram_id, telegramId] : [telegramId, owner.telegram_id];
+  const link = !own && second !== ADMIN_TELEGRAM_ID && !(newer ? user : owner).unlinked_at;
+  const stmts = [];
+  if (link) {
+    stmts.push(env.DB.prepare(
+      `UPDATE users SET linked_to = ?1 WHERE (telegram_id = ?2 OR linked_to = ?2) AND telegram_id <> ?1
+         AND (SELECT linked_to FROM users WHERE telegram_id = ?1) IS NULL`
+    ).bind(first, second));
+  }
+  if (!newer) stmts.push(env.DB.prepare("UPDATE devices SET telegram_id = ? WHERE device_id = ?").bind(telegramId, deviceId));
+  if (stmts.length) await env.DB.batch(stmts);
+  return newer && link ? first : null;
+}
+
 // /api/user: everything the app needs when it opens. Creates the account the first time
 async function handleGetUser(request, env, url, ctx) {
   let body;
@@ -160,6 +190,7 @@ async function handleGetUser(request, env, url, ctx) {
   }
   const auth = await authenticateRequest(request, env, body);
   if (!auth.ok) return auth.response;
+  if (!PHONE_PLATFORMS.includes(body.platform)) return jsonResponse({ phone_only: true });
   const { telegramId, username, firstName, photoUrl, referredBy, trackingCode } = auth;
   // random id the app keeps in localStorage; accounts opened on the same device share it
   const deviceId = typeof body.device_id === "string" && DEVICE_ID_PATTERN.test(body.device_id) ? body.device_id : null;
@@ -172,7 +203,7 @@ async function handleGetUser(request, env, url, ctx) {
             u.adsgram_ads_today, u.gigapub_ads_today, u.bonus_ads_today, u.sponsored_tasks_today, u.bonus_ad_at,
             u.created_at, u.gold_earned, u.ads_watched, u.games_played, u.best_streak, ${VIP_COLUMNS},
             (SELECT COALESCE(SUM(net_usdt), 0) FROM withdrawals WHERE telegram_id = u.telegram_id AND status = 'approved') AS withdrawn,
-            u.linked_to, u.banned_at, d.telegram_id AS device_owner
+            u.linked_to, u.unlinked_at, u.banned_at, d.telegram_id AS device_owner
      FROM users u LEFT JOIN devices d ON d.device_id = ?2
      WHERE u.telegram_id = ?1`
   ).bind(telegramId, deviceId);
@@ -187,7 +218,8 @@ async function handleGetUser(request, env, url, ctx) {
       env.DB.prepare(
         `INSERT OR IGNORE INTO users (telegram_id, username, first_name, photo_url, referred_by, tracking_code, linked_to, device_date, created_at)
          VALUES (?1, ?2, ?3, ?4, (SELECT telegram_id FROM users WHERE telegram_id = ?5), ?6,
-                 (SELECT telegram_id FROM devices WHERE device_id = ?7 AND telegram_id <> ?1), ?8, ?9)`
+                 (SELECT COALESCE(o.linked_to, o.telegram_id) FROM devices d JOIN users o ON o.telegram_id = d.telegram_id WHERE d.device_id = ?7),
+                 ?8, ?9)`
       ).bind(telegramId, username, firstName, photoUrl, referredBy, trackingCode, deviceId, todayUTC(), now)
     ];
     if (deviceId) {
@@ -217,6 +249,8 @@ async function handleGetUser(request, env, url, ctx) {
         env.DB.prepare("UPDATE users SET device_date = ?1 WHERE telegram_id = ?2 AND device_date IS NOT ?1").bind(todayUTC(), telegramId),
         env.DB.prepare("INSERT OR IGNORE INTO devices (device_id, telegram_id, created_at) SELECT ?, ?, ? WHERE changes() = 1").bind(deviceId, telegramId, Date.now())
       ]);
+    } else if (user.device_owner && user.device_owner !== telegramId && !user.linked_to && !user.banned_at) {
+      user.linked_to = await settleDevice(env, deviceId, telegramId, user);
     }
   }
 
@@ -1406,27 +1440,25 @@ function withdrawAdminNotice(env, row, text) {
   return sendMessage(env, ADMIN_TELEGRAM_ID, payload);
 }
 // Lines on the admin's copy, from what the database already holds: when the account registered and its ads; its friends
-// (active / invited) and the last active one; who invited it (or its ad link) and how many accounts are linked to it. Null when
-// it can't be read (the request is shown without them)
+// (active / invited) and all the ads of the active ones; who invited it (or its ad link) and how many accounts are linked to
+// it. Null when it can't be read (the request is shown without them)
 async function withdrawAdminInfo(env, telegramId) {
   try {
-    const [userRes, countRes, friendRes, linkedRes] = await env.DB.batch([
+    const [userRes, countRes, linkedRes] = await env.DB.batch([
       env.DB.prepare("SELECT created_at, ads_watched, referred_by, tracking_code FROM users WHERE telegram_id = ?1").bind(telegramId),
-      env.DB.prepare(`SELECT COUNT(*) AS invited, COALESCE(SUM(${FRIEND_ACTIVE}), 0) AS active FROM users WHERE ${FRIENDS_OF}`).bind(telegramId),
       env.DB.prepare(
-        `SELECT telegram_id, created_at, ads_watched FROM users WHERE ${FRIENDS_OF} AND ${FRIEND_ACTIVE} ORDER BY created_at DESC LIMIT 1`
+        `SELECT COUNT(*) AS invited, COALESCE(SUM(${FRIEND_ACTIVE}), 0) AS active, COALESCE(SUM(ads_watched * ${FRIEND_ACTIVE}), 0) AS ads
+         FROM users WHERE ${FRIENDS_OF}`
       ).bind(telegramId),
       env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE linked_to = ?1").bind(telegramId)
     ]);
     const u = userRes.results[0];
     if (!u) return null;
-    const { invited, active } = countRes.results[0];
-    const friend = friendRes.results[0];
+    const { invited, active, ads } = countRes.results[0];
     const source = u.referred_by || (u.tracking_code ? `trk_${u.tracking_code}` : null);
     return (
       `🕒 Registered: ${formatDateTimeUTC(u.created_at)} · 📺 Ads: ${u.ads_watched}\n` +
-      (invited ? `👥 Friends: ${active} active / ${invited}` : "👥 Friends: 0") +
-      (friend ? ` · Last: <code>${friend.telegram_id}</code> · ${formatDateTimeUTC(friend.created_at)} · 📺 ${friend.ads_watched}` : "") + "\n" +
+      (invited ? `👥 Friends: ${active} active / ${invited} · 📺 ${ads}` : "👥 Friends: 0") + "\n" +
       `🔗 Invited by: ${source ? `<code>${source}</code>` : "none"} · 📱 Linked Accounts: ${linkedRes.results[0].n}`
     );
   } catch (e) {
