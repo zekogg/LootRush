@@ -110,7 +110,9 @@ const checkMsg=p=>{const t=val(p+'T'),x=val(p+'X'),b=val(p+'B'),l=val(p+'L'),lok
  const pb=$('#'+p+'PB');pb.hidden=!(b&&lok);pb.firstChild.textContent=b;return !!t&&!!x&&ok};
 const draw=()=>{const bal=balance(),ok={task:checkTask(),post:checkMsg('pmP'),broadcast:checkMsg('pmM')};
  all('[data-n]').forEach(i=>{const e=$('#'+i.dataset.n);i.textContent=e.value.length+'/'+e.maxLength});$('#pmBal').textContent=(Math.floor(bal*1e3+1e-6)/1e3).toFixed(3);
- all('.pm-go').forEach(b=>{const t=b.dataset.t2,low=ok[t]&&priceOf(t)>bal+1e-7;b.disabled=!ok[t]||busy;b.classList.toggle('dep',low);b.dataset.a=low?'dep':'pay';b.textContent=low?'Not enough USDT · Deposit':'Pay & Submit'})};
+ all('.pm-go').forEach(b=>{const t=b.dataset.t2,low=ok[t]&&priceOf(t)>bal+1e-7;b.disabled=!ok[t]||busy||hold>0&&!low;b.classList.toggle('dep',low);b.dataset.a=low?'dep':'pay';b.textContent=low?'Not enough USDT · Deposit':hold||'Pay & Submit'})};
+/* an order that was refused: the button counts 5 s down before the next try */
+let hold=0;const pause=async()=>{for(hold=5;hold;hold--){draw();await new Promise(r=>setTimeout(r,1000))}draw()};
 const setType=t=>{type=t;all('.pm-ty button').forEach(b=>{const on=b.dataset.k===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});all('[data-f]').forEach(f=>f.hidden=f.dataset.f!==t)};
 const setTab=t=>{tab=t;all('.pm-tabs button').forEach(b=>{const on=b.dataset.k===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});$('#pmAdd').hidden=t!=='add';$('#pmOrd').hidden=t==='add';$('.ws-sheet').scrollTop=0;if(t==='orders')loadOrders()};
 /* image = {blob, url} */
@@ -148,12 +150,12 @@ const ERR={insufficient_funds:'Not enough USDT',too_many_pending:'You already ha
 const submit=t=>{if(busy)return;const price=priceOf(t),p=t==='post'?'pmP':'pmM';
  const o=t==='task'?{title:val('pmT'),description:val('pmD'),link:val('pmL'),executions:execs()}:{title:val(p+'T'),text:val(p+'X'),button_text:val(p+'B'),button_url:val(p+'L')};o.type=t;
  const q=(t==='task'?`Pay ${usd(price)} for ${num(o.executions)} executions?`:t==='post'?`Pay ${usd(price)} to publish this post in ${NEWS}?`:`Pay ${usd(price)} to send this message to all players?`)+'\n\nThe admin reviews your order. If it is rejected, your USDT comes back to you.';
- const go=async()=>{if(busy)return;busy=true;draw();let data=o;
+ const go=async()=>{if(busy||hold)return;busy=true;draw();let data=o;
   if(t==='post'){data=new FormData();for(const k in o)data.append(k,o[k]);if(image)data.append('image',image.blob,'post.jpg')} /* the image goes as a file */
   try{const d=await waiting($('.pm-go[data-t2="'+t+'"]'),srv('promo/create',data));orders=cache.get()||orders;if(orders){orders.unshift(d.order);orders.splice(10);cache.keep()}
    (t==='task'?['pmT','pmD','pmL']:['T','X','B','L'].map(k=>p+k)).forEach(i=>$('#'+i).value='');if(t==='task')$('#pmE').value=MIN;if(t==='post')setImage(null);
    try{if(v('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}busy=false;stored(d);draw();say('Order sent for review');setTab('orders')}
-  catch(e){busy=false;stored(e.data||{});draw();if(e.message==='network'||e.message==='server_error'){cache.clear();say('No answer. Look in My Orders before you try again')}else{const m=ERR[e.message];if(m!=='')say(m||'Something went wrong')}}};
+  catch(e){busy=false;stored(e.data||{});draw();if(e.message==='network'||e.message==='server_error'){cache.clear();say('No answer. Look in My Orders before you try again')}else{const m=ERR[e.message];if(m!=='')say(m||'Something went wrong')}pause()}};
  if(v('6.2'))tg.showConfirm(q,y=>{if(y)go()});else if(confirm(q))go()};
 const A={news:()=>openUrl(news),tab:b=>setTab(b.dataset.k),type:b=>setType(b.dataset.k),exec:b=>{$('#pmE').value=b.dataset.k;draw()},noimg:()=>setImage(null),dep:()=>{document.activeElement?.blur?.();document.querySelector('#wlDep').click()},pay:b=>submit(b.dataset.t2),view:b=>openUrl(orders.find(o=>o.id===+b.dataset.k).post_url)};
 w.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b)});

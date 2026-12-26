@@ -42,6 +42,13 @@ new_sqlite_classes = ["DepositChecker"]
 tag = "v3"
 new_sqlite_classes = ["BroadcastSender"]
 
+# Rate limit: كل لاعب (حسب Telegram ID) يرسل 30 طلباً في الدقيقة كحد أقصى، والزائد يُرفض قبل قاعدة البيانات (tooFast في worker.js)
+# الأدمن مستثنى. العدّ عند Cloudflare، بلا قراءة أو كتابة في قاعدة البيانات. المدة 10 أو 60 ثانية فقط
+[[ratelimits]]
+name = "PLAYER_LIMIT"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
 # يشغّل scheduled() في worker.js كل يوم 00:00 UTC: يختار رمز Daily Lock ويرسله للأدمن فقط، ويحدّث ترتيب Weekly Leaders،
 # ويوم الجمعة يوزّع جوائز الأسبوع الذي انتهى
 [triggers]
