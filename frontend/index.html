@@ -2193,8 +2193,13 @@ window.blockedScreen=(kind,data)=>{if(window.LRBlocked)return LRBlocked.show(kin
 /* Server clock: timers use the server's time (X-Server-Time header), not the phone's clock */
 const syncClock=(res,sentAt)=>{const ms=Number(res.headers.get('X-Server-Time'));if(!isFinite(ms)||ms<=0)return;const o=ms-(sentAt+Date.now())/2;clockOffset=Math.abs(o)>1000?o:0};
 let oldTold=false;
-const srv=async(path,data)=>{const t=Date.now(),form=data instanceof FormData;let res,d;if(form)data.append('initData',tg?.initData||''); /* a form carries an image */
-  try{res=await fetch('/api/'+path,{method:'POST',...form?{body:data}:{headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',...data}),keepalive:true}});syncClock(res,t);d=await res.json()}catch(_){throw new Error('network')}
+/* No answer for LIMIT (an order may carry an image, the admin's buttons may wait for others: LONG) = no connection, so nothing waits forever. The request
+   itself is not stopped, as the server may be in the middle of it; what it has done by then is asked for, except where the caller asks again itself */
+const LIMIT=2e4,LONG=45e3;
+const srv=async(path,data)=>{const t=Date.now(),form=data instanceof FormData;let res,d,timer,late=false;if(form)data.append('initData',tg?.initData||''); /* a form carries an image */
+  try{const go=async()=>{res=await fetch('/api/'+path,{method:'POST',...form?{body:data}:{headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',...data}),keepalive:true}});syncClock(res,t);d=await res.json()};
+    await Promise.race([go(),new Promise((_,no)=>{timer=setTimeout(()=>{late=true;no()},/^(promo\/create|admin\/)/.test(path)?LONG:LIMIT)})])}
+  catch(_){if(late&&!/^(user$|gift$|admin\/)/.test(path))loadUser();throw new Error('network')}finally{clearTimeout(timer)}
   if(res.ok)return d;
   /* the app stayed open for more than a day: Telegram signs new data only when it is opened again */
   if(d.error==='expired'&&!oldTold){oldTold=true;const m='Loot Rush has been open for a long time. Please close it and open it again.';try{tg.showAlert(m)}catch(_){alert(m)}}
