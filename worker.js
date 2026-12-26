@@ -2469,6 +2469,7 @@ async function handleAdmin(request, env, path) {
   const auth = await authenticateRequest(request, env, body);
   if (!auth.ok) return auth.response;
   if (auth.telegramId !== ADMIN_TELEGRAM_ID) return jsonResponse({ error: "forbidden" }, 403);
+  if (path.startsWith("broadcast/") && BROADCAST_ACTIONS.includes(path.slice(10))) return adminBroadcast(env, path.slice(10), body, new URL(request.url).origin);
   if (!Object.hasOwn(ADMIN_ACTIONS, path)) return jsonResponse({ error: "not_found" }, 404);
   return ADMIN_ACTIONS[path](env, body);
 }
@@ -2754,6 +2755,559 @@ async function adminWithdrawResend(env) {
   return jsonResponse({ found: results.length, sent });
 }
 
+// --- Broadcast (the same as in MinerX-Realm) ---
+// The admin sends a message to the bot and replies to it with /broadcast; the bot keeps it and, from the
+// admin panel (Send Preview, Start), copies it to every user with copyMessage. BroadcastSender (Durable Object, one
+// instance) does the sending in batches, one batch per alarm run, so it goes on for hours with no cron and nothing
+// left open. Each group of users is saved as done BEFORE it is sent, so nobody gets the message twice: a restart in
+// the middle of a group skips the rest of that group instead (counted as "skipped by a restart"). A message is sent
+// again only after a 429, when Telegram says it was not sent; a timeout or a network error may have delivered it, so
+// it is never repeated. Nothing is written to D1: the progress and the history live in the object's own storage
+const BROADCAST_BATCH_SIZE = 20;            // users per alarm run (20 Telegram calls of the 50 a run may make)
+const BROADCAST_SAVE_EVERY = 10;            // progress is saved before each group of 10 is sent
+const BROADCAST_MAX_PER_SEC = 5;            // starting speed (Telegram allows about 30 a second for the whole bot)
+const BROADCAST_MIN_PER_SEC = 3;            // the slowest it gets after repeated 429s
+const BROADCAST_SEND_TIMEOUT_MS = 10000;    // one Telegram call; after it the message counts as uncertain
+const BROADCAST_429_EXTRA_MS = 2000;        // waited on top of Telegram's retry_after
+const BROADCAST_429_SLOWDOWN_EVERY = 3;     // every 3rd 429 halves the speed (never below the minimum)
+const BROADCAST_429_MAX_PER_USER = 5;       // 429s in a row on the same user before the broadcast is paused
+const BROADCAST_429_NOTIFY_MS = 5 * 60 * 1000; // a wait this long is told to the admin
+const BROADCAST_MAX_ERRORS_IN_ROW = 10;     // unexpected / uncertain errors in a row before the broadcast is paused
+const BROADCAST_ERROR_RETRY_MS = 10000;     // next run after an alarm run that failed
+const BROADCAST_STALLED_MS = 2 * 60 * 1000; // a running broadcast with no activity this long shows as Stalled
+const BROADCAST_HISTORY_MAX = 10;
+const BROADCAST_TEXT_MAX = 3500;            // a text message (Telegram allows 4096)
+const BROADCAST_CAPTION_MAX = 1024;         // the text under a photo / video: Telegram's limit for bots
+const BROADCAST_BUTTONS_MAX = 3;
+const BROADCAST_BUTTON_TEXT_MAX = 40;
+const BROADCAST_CONFIRM_TTL_MS = 10 * 60 * 1000; // Start must be confirmed within this after its user count
+const PLAY_LINK = "https://t.me/Loot_RushBot/play"; // the app's own link
+const BROADCAST_ACTIONS = ["status", "preview", "prepare", "start", "pause", "resume", "cancel", "history"];
+
+function broadcastStub(env) {
+  return env.BROADCAST_SENDER.get(env.BROADCAST_SENDER.idFromName("main"));
+}
+
+// One Telegram call with a time limit, sorted into what the broadcast does next:
+// ok | rate_limited (429: not sent, sent again after the wait) | blocked (the user blocked the bot, deleted the
+// account, never started it...) | fatal (the message itself is refused, so it would fail for everyone: paused at
+// once) | unexpected (another refusal) | uncertain (timeout, network, 5xx: it may have arrived)
+async function broadcastTelegramCall(env, method, payload) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BROADCAST_SEND_TIMEOUT_MS);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+    const data = await res.json().catch(() => null);
+    if (!data) return { kind: "uncertain", description: `HTTP ${res.status}` };
+    if (data.ok) return { kind: "ok", result: data.result };
+    const code = Number(data.error_code) || res.status;
+    const description = String(data.description || `error ${code}`);
+    const d = description.toLowerCase();
+    let kind;
+    if (code === 429) kind = "rate_limited";
+    else if (code === 401 || code === 404) kind = "fatal";
+    else if (code === 403) kind = "blocked";
+    else if (code === 400 && /chat not found|peer_id_invalid|user not found|user is deactivated|input_user_deactivated|bot can't initiate|chat_write_forbidden/.test(d)) kind = "blocked";
+    else if (code === 400 && /message to copy not found|message_id_invalid|message can't be copied|button|url|reply markup|can't parse|too long|web_app|entit|caption|text must be non-empty|wrong file/.test(d)) kind = "fatal";
+    else if (code >= 500) kind = "uncertain";
+    else kind = "unexpected";
+    const retryAfter = Number(data.parameters && data.parameters.retry_after) || 0;
+    return { kind, code, description, retryAfter };
+  } catch (e) {
+    return { kind: "uncertain", description: e && e.name === "AbortError" ? "no answer within 10s" : String((e && e.message) || e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The message the admin replied /broadcast to: what it is, or null when it can't be broadcast
+function broadcastMessageKind(msg) {
+  if (typeof msg.text === "string") return "text";
+  if (msg.photo) return "photo";
+  if (msg.animation) return "gif";
+  if (msg.video) return "video";
+  if (msg.audio) return "audio";
+  if (msg.voice) return "voice";
+  if (msg.document) return "file";
+  return null;
+}
+const BROADCAST_KIND_LABELS = { text: "Text", photo: "Photo", gif: "GIF", video: "Video", audio: "Audio", voice: "Voice", file: "File" };
+
+// The panel's buttons, checked: at most 3, each a https link with 1-40 characters of text
+function validateBroadcastButtons(list, origin) {
+  if (list == null) return { buttons: [] };
+  if (!Array.isArray(list) || list.length > BROADCAST_BUTTONS_MAX) return { error: "invalid_buttons" };
+  const buttons = [];
+  for (const b of list) {
+    const text = b && typeof b.text === "string" ? b.text.trim() : "";
+    const length = Array.from(text).length;
+    if (!length || length > BROADCAST_BUTTON_TEXT_MAX) return { error: "invalid_button_text" };
+    const url = typeof b.url === "string" ? b.url.trim() : "";
+    let parsed = null;
+    try { parsed = new URL(url); } catch (e) { parsed = null; }
+    if (!parsed || parsed.protocol !== "https:" || !parsed.hostname || /\s/.test(url) || url.length > 512) {
+      return { error: "invalid_button_url" };
+    }
+    // the app's own link, with nothing after it, becomes a button that opens the app directly (no extra step); a link
+    // with ?startapp= (a tracking or referral link) stays a link, since that button would not pass the code on
+    const isAppLink = parsed.hostname.toLowerCase() === "t.me" && !parsed.search && !parsed.hash &&
+      parsed.pathname.replace(/\/+$/, "").toLowerCase() === new URL(PLAY_LINK).pathname.toLowerCase();
+    buttons.push(isAppLink ? { text, url, app: origin } : { text, url });
+  }
+  return { buttons };
+}
+// the broadcast's message to one chat, copied from the admin's chat
+function broadcastDraftCall(env, chatId, draft, buttons, silent) {
+  const common = { chat_id: chatId, reply_markup: broadcastReplyMarkup(buttons), disable_notification: silent ? true : undefined };
+  return broadcastTelegramCall(env, "copyMessage", { ...common, from_chat_id: draft.chatId, message_id: draft.messageId });
+}
+function broadcastReplyMarkup(buttons) {
+  if (!buttons || !buttons.length) return undefined;
+  return {
+    inline_keyboard: buttons.map((b) => [b.app ? { text: b.text, web_app: { url: b.app } } : { text: b.text, url: b.url }])
+  };
+}
+function broadcastDuration(ms) {
+  const minutes = Math.max(0, Math.round(ms / 60000));
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+// The admin replied /broadcast to one of their own messages: it is checked, copied back to them exactly as users
+// will get it (Telegram checks it as the bot sends it), then kept as the broadcast's message
+async function handleBroadcastCommand(message, env) {
+  const reply = (text) => sendMessage(env, ADMIN_TELEGRAM_ID, {
+    text,
+    reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true }
+  }).catch(() => null);
+  const src = message.reply_to_message;
+  if (!src) {
+    await reply("Send the message to the bot first, then reply to it with /broadcast.");
+    return;
+  }
+  if (!src.from || src.from.id !== ADMIN_TELEGRAM_ID) {
+    await reply("Reply /broadcast to a message you sent yourself, not to one from the bot.");
+    return;
+  }
+  if (src.media_group_id) {
+    await reply("Albums can't carry buttons, so they can't be broadcast. Send a single photo or video instead.");
+    return;
+  }
+  const kind = broadcastMessageKind(src);
+  if (!kind) {
+    await reply("This type of message can't be broadcast. Use text, a photo, a video, a GIF, a file, audio or a voice message.");
+    return;
+  }
+  const body = kind === "text" ? src.text : (src.caption || "");
+  const max = kind === "text" ? BROADCAST_TEXT_MAX : BROADCAST_CAPTION_MAX;
+  if (body.length > max) {
+    await reply(kind === "text"
+      ? `The text is ${body.length} characters; the limit is ${max}. Remove ${body.length - max} characters and try again.`
+      : `The text under the ${BROADCAST_KIND_LABELS[kind].toLowerCase()} is ${body.length} characters; bots can send at most ${max}. Remove ${body.length - max} characters and try again.`);
+    return;
+  }
+  const stub = broadcastStub(env);
+  const state = await stub.fetch("https://broadcast/status", { method: "POST", body: "{}" }).then((r) => r.json()).catch(() => null);
+  if (!state) {
+    await reply("Could not save the message, try again.");
+    return;
+  }
+  if (state.run && (state.run.status === "running" || state.run.status === "stalled")) {
+    await reply("A broadcast is being sent: pause or cancel it in the Admin Panel before changing its message.");
+    return;
+  }
+  const copy = await broadcastTelegramCall(env, "copyMessage", {
+    chat_id: ADMIN_TELEGRAM_ID, from_chat_id: ADMIN_TELEGRAM_ID, message_id: src.message_id
+  });
+  if (copy.kind !== "ok") {
+    await reply(`Telegram refused to copy this message, so it can't be broadcast: ${copy.description}`);
+    return;
+  }
+  const firstLine = body.split("\n").map((l) => l.trim()).find((l) => l) || "";
+  const excerpt = Array.from(firstLine).slice(0, 60).join("") + (Array.from(firstLine).length > 60 ? "…" : "");
+  const saved = await stub.fetch("https://broadcast/draft", {
+    method: "POST",
+    body: JSON.stringify({ chatId: ADMIN_TELEGRAM_ID, messageId: src.message_id, kind, excerpt })
+  }).then((r) => r.json()).catch(() => null);
+  if (!saved || !saved.ok) {
+    await reply(saved && saved.error === "running"
+      ? "A broadcast is being sent: pause or cancel it in the Admin Panel before changing its message."
+      : "Could not save the message, try again.");
+    return;
+  }
+  await reply(
+    "✅ Broadcast message saved. The copy above is exactly what users will get.\n\n" +
+    (state.run
+      ? "A paused broadcast will use this message: open the Admin Panel → 📢 Broadcast, tap Send Preview, then Resume."
+      : "Open the Admin Panel → 📢 Broadcast to add buttons, send a preview and start.") +
+    "\n\nDon't delete your original message until the broadcast has finished: every copy is made from it."
+  );
+}
+
+// /api/admin/broadcast/<action>: handleAdmin has checked the admin; the request goes to BroadcastSender
+async function adminBroadcast(env, action, body, origin) {
+  let payload = {};
+  if (action === "preview") {
+    const checked = validateBroadcastButtons(body.buttons, origin);
+    if (checked.error) return jsonResponse({ error: checked.error }, 400);
+    payload = { buttons: checked.buttons, silent: body.silent === true };
+  }
+  const res = await broadcastStub(env).fetch(`https://broadcast/${action}`, { method: "POST", body: JSON.stringify(payload) });
+  const data = await res.json().catch(() => null);
+  if (!data) return jsonResponse({ error: "failed" }, 502);
+  return jsonResponse(data, res.status);
+}
+
+export class BroadcastSender {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.running = false;
+    this.st = {};
+    state.blockConcurrencyWhile(async () => {
+      this.st = (await state.storage.get("bc")) || {};
+    });
+  }
+  save() {
+    return this.state.storage.put("bc", this.st);
+  }
+  notify(text) {
+    return sendMessage(this.env, ADMIN_TELEGRAM_ID, { text }).catch(() => null);
+  }
+  isStalled(run, now) {
+    return run.status === "running" && now - Math.max(run.nextRunAt || 0, run.lastActivityAt || 0) > BROADCAST_STALLED_MS;
+  }
+  // how long it has been sending: from Start, without the time spent paused (Telegram's waits count as sending)
+  activeMs(run, now) {
+    return Math.max(0, (run.pausedAt || now) - run.startedAt - (run.pausedMs || 0));
+  }
+  // broadcasts are numbered #1, #2...
+  nextSeq() {
+    this.st.seq = (this.st.seq || 0) + 1;
+    return this.st.seq;
+  }
+  view() {
+    const now = Date.now();
+    const { draft, run } = this.st;
+    return {
+      ok: true,
+      now,
+      draft: draft ? {
+        kind: draft.kind, excerpt: draft.excerpt,
+        buttons: draft.buttons || [], silent: !!draft.silent, previewed: !!draft.previewed
+      } : null,
+      run: run ? {
+        seq: run.seq,
+        status: this.isStalled(run, now) ? "stalled" : run.status,
+        waiting_until: run.status === "running" && run.waitingUntil > now ? run.waitingUntil : null,
+        pause_reason: run.pauseReason || null,
+        audience: run.audience,
+        processed: run.sent + run.blocked + run.failed + run.uncertain,
+        sent: run.sent, blocked: run.blocked, failed: run.failed, uncertain: run.uncertain, skipped: run.skipped,
+        rate: run.rate,
+        active_ms: this.activeMs(run, now),
+        last_activity_at: run.lastActivityAt
+      } : null
+    };
+  }
+  async fetch(request) {
+    const action = new URL(request.url).pathname.slice(1);
+    let body = {};
+    try { body = await request.json(); } catch (e) { body = {}; }
+    const st = this.st;
+    const active = !!st.run;
+    const sending = active && st.run.status === "running";
+    if (action === "status") return jsonResponse(this.view());
+    if (action === "history") {
+      return jsonResponse({ ok: true, history: (await this.state.storage.get("bc_hist")) || [] });
+    }
+    if (action === "draft") {
+      if (sending) return jsonResponse({ error: "running" }, 409);
+      const prev = st.draft || {};
+      st.draft = {
+        chatId: body.chatId, messageId: body.messageId, kind: body.kind, excerpt: body.excerpt,
+        buttons: prev.buttons || [], silent: !!prev.silent, previewed: false
+      };
+      st.pendingStart = null;
+      await this.save();
+      return jsonResponse({ ok: true });
+    }
+    if (action === "preview") {
+      if (!st.draft) return jsonResponse({ error: "no_message" }, 409);
+      if (sending) return jsonResponse({ error: "running" }, 409);
+      const draft = st.draft;
+      const buttons = body.buttons || [];
+      const copy = await broadcastDraftCall(this.env, ADMIN_TELEGRAM_ID, draft, buttons, body.silent);
+      if (st.draft !== draft) return jsonResponse({ error: "changed" }, 409);
+      st.draft.buttons = buttons;
+      st.draft.silent = !!body.silent;
+      st.draft.previewed = copy.kind === "ok";
+      st.pendingStart = null;
+      await this.save();
+      if (copy.kind !== "ok") return jsonResponse({ error: "telegram", description: copy.description, state: this.view() }, 502);
+      return jsonResponse(this.view());
+    }
+    if (action === "prepare") {
+      if (active) return jsonResponse({ error: "active" }, 409);
+      if (!st.draft || !st.draft.previewed) return jsonResponse({ error: "preview_needed" }, 409);
+      const draft = st.draft;
+      // the users it goes to: everyone not banned and not linked to an older account, except the
+      // admin (who got the preview), up to the highest id now,
+      // so users who join while it runs don't make its end move
+      const row = await this.env.DB.prepare(
+        "SELECT COUNT(*) AS n, MAX(telegram_id) AS max_id FROM users WHERE banned_at IS NULL AND linked_to IS NULL AND telegram_id <> ?"
+      ).bind(ADMIN_TELEGRAM_ID).first();
+      if (st.draft !== draft || st.run) return jsonResponse({ error: "changed" }, 409);
+      st.pendingStart = { audience: Number(row && row.n) || 0, maxId: Number(row && row.max_id) || 0, at: Date.now(), messageId: draft.messageId };
+      await this.save();
+      return jsonResponse({ ok: true, audience: st.pendingStart.audience, last_started_at: st.lastStartedAt || null });
+    }
+    if (action === "start") {
+      if (active) return jsonResponse({ error: "active" }, 409);
+      if (!st.draft || !st.draft.previewed) return jsonResponse({ error: "preview_needed" }, 409);
+      const pending = st.pendingStart;
+      if (!pending || Date.now() - pending.at > BROADCAST_CONFIRM_TTL_MS || pending.messageId !== st.draft.messageId) {
+        return jsonResponse({ error: "start_expired" }, 409);
+      }
+      if (!pending.audience) return jsonResponse({ error: "no_users" }, 409);
+      const seq = this.nextSeq();
+      const now = Date.now();
+      st.run = {
+        id: now, seq, startedAt: now, pausedMs: 0, pausedAt: null,
+        maxId: pending.maxId, audience: pending.audience, cursor: 0, inGroup: 0,
+        status: "running", pauseReason: null, rate: BROADCAST_MAX_PER_SEC,
+        sent: 0, blocked: 0, failed: 0, uncertain: 0, skipped: 0,
+        errorsInRow: 0, count429: 0, rlUser: null, waitingUntil: 0, nextRunAt: now, lastActivityAt: now
+      };
+      st.pendingStart = null;
+      st.lastStartedAt = now;
+      await this.save();
+      await this.state.storage.setAlarm(now);
+      return jsonResponse(this.view());
+    }
+    if (action === "pause") {
+      if (!sending) return jsonResponse({ error: "not_running" }, 409);
+      st.run.status = "paused";
+      st.run.pauseReason = "Paused by you";
+      st.run.pausedAt = Date.now();
+      st.run.waitingUntil = 0;
+      await this.save();
+      await this.state.storage.deleteAlarm();
+      return jsonResponse(this.view());
+    }
+    if (action === "resume") {
+      if (!active) return jsonResponse({ error: "not_active" }, 409);
+      const run = st.run;
+      if (run.status === "running" && !this.isStalled(run, Date.now())) return jsonResponse({ error: "already_running" }, 409);
+      if (!st.draft || !st.draft.previewed) return jsonResponse({ error: "preview_needed" }, 409);
+      const now = Date.now();
+      if (run.pausedAt) {
+        run.pausedMs = (run.pausedMs || 0) + Math.max(0, now - run.pausedAt);
+        run.pausedAt = null;
+      }
+      run.status = "running";
+      run.pauseReason = null;
+      run.errorsInRow = 0;
+      run.rlUser = null;
+      run.waitingUntil = 0;
+      run.nextRunAt = now;
+      run.lastActivityAt = now;
+      await this.save();
+      await this.state.storage.setAlarm(now);
+      return jsonResponse(this.view());
+    }
+    if (action === "cancel") {
+      if (!active) return jsonResponse({ error: "not_active" }, 409);
+      await this.finish("cancelled");
+      return jsonResponse(this.view());
+    }
+    return jsonResponse({ error: "not_found" }, 404);
+  }
+  // the run ends (all sent, or cancelled): it goes into the history, the admin gets the report, and the message is
+  // forgotten so the same broadcast can't be started again by mistake
+  async finish(result) {
+    const run = this.st.run;
+    if (!run) return;
+    const draft = this.st.draft || {};
+    const now = Date.now();
+    const entry = {
+      seq: run.seq, started_at: run.startedAt, finished_at: now, active_ms: this.activeMs(run, now),
+      result, kind: draft.kind || null, excerpt: draft.excerpt || "",
+      audience: run.audience, sent: run.sent, blocked: run.blocked, failed: run.failed, uncertain: run.uncertain, skipped: run.skipped
+    };
+    const history = (await this.state.storage.get("bc_hist")) || [];
+    history.unshift(entry);
+    this.st.run = null;
+    this.st.draft = null;
+    this.st.pendingStart = null;
+    await this.state.storage.put({ bc_hist: history.slice(0, BROADCAST_HISTORY_MAX), bc: this.st });
+    await this.state.storage.deleteAlarm();
+    // Reach: delivered out of everyone it was tried on, rounded down (never shows more than it was)
+    const n = (x) => x.toLocaleString("en-US");
+    const attempted = entry.sent + entry.blocked + entry.failed + entry.uncertain;
+    await this.notify(
+      (result === "done" ? `📢 #${entry.seq} Broadcast finished ✅` : `🛑 #${entry.seq} Broadcast cancelled`) + "\n\n" +
+      (entry.excerpt ? `💬 Message: ${entry.excerpt}\n` : "") +
+      `📨 Delivered: ${n(entry.sent)}\n` +
+      `🚫 Blocked / unreachable: ${n(entry.blocked)}\n` +
+      `❌ Failed: ${n(entry.failed)}\n` +
+      `❔ Uncertain: ${n(entry.uncertain)}\n` +
+      (entry.skipped ? `⏭ Skipped by a restart: up to ${n(entry.skipped)}\n` : "") +
+      (attempted ? `📊 Reach: ${Math.floor(entry.sent * 100 / attempted)}% (${n(entry.sent)} of ${n(attempted)})\n` : "") +
+      `⏱ Time: ${broadcastDuration(entry.active_ms)}`
+    );
+  }
+  async alarm() {
+    if (this.running) return;
+    this.running = true;
+    try {
+      await this.step();
+    } catch (e) {
+      // never thrown out of the alarm (Cloudflare would give up after a few failed runs): tried again shortly
+      console.error("broadcast step failed:", e?.message || e);
+      const run = this.st.run;
+      if (run && run.status === "running") {
+        // a group cut off by the error stays in inGroup, so the next run counts it as skipped
+        run.nextRunAt = Date.now() + BROADCAST_ERROR_RETRY_MS;
+        await this.save().catch(() => null);
+        await this.state.storage.setAlarm(run.nextRunAt).catch(() => null);
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+  // one batch: up to 20 users after the last one done, in 2 groups of 10, each saved as done before it is sent
+  async step() {
+    const run = this.st.run;
+    const draft = this.st.draft;
+    if (!run || run.status !== "running") return;
+    if (!draft) {
+      await this.pause(run, "The message is missing: reply /broadcast to it again, send a preview, then resume");
+      return;
+    }
+    // a group saved as being sent but never saved as finished: a restart stopped it, and its users are not sent to
+    // again (none of them can get the message twice)
+    if (run.inGroup) {
+      run.skipped += run.inGroup;
+      run.inGroup = 0;
+    }
+    run.waitingUntil = 0;
+    run.lastActivityAt = Date.now();
+    const { results } = await this.env.DB.prepare(
+      "SELECT telegram_id FROM users WHERE telegram_id > ? AND telegram_id <= ? AND banned_at IS NULL AND linked_to IS NULL AND telegram_id <> ? ORDER BY telegram_id LIMIT ?"
+    ).bind(run.cursor, run.maxId, ADMIN_TELEGRAM_ID, BROADCAST_BATCH_SIZE).all();
+    const ids = (results || []).map((r) => r.telegram_id);
+    if (!ids.length) {
+      await this.finish("done");
+      return;
+    }
+    const batchStart = Date.now();
+    let attempted = 0;
+    let stop = null; // { pause: reason } | { wait: ms } | { halted: true }
+    for (let g = 0; g < ids.length && !stop; g += BROADCAST_SAVE_EVERY) {
+      const group = ids.slice(g, g + BROADCAST_SAVE_EVERY);
+      const before = run.cursor;
+      run.cursor = group[group.length - 1];
+      run.inGroup = group.length;
+      await this.save();
+      for (let i = 0; i < group.length; i++) {
+        const userId = group[i];
+        const notSentFrom = i ? group[i - 1] : before; // the cursor when this user and the rest are left unsent
+        if (this.st.run !== run) return; // cancelled meanwhile: already in the history
+        if (run.status !== "running") {
+          // paused meanwhile: this user and the rest of the group are sent after the resume
+          run.cursor = notSentFrom;
+          stop = { halted: true };
+          break;
+        }
+        const r = await broadcastDraftCall(this.env, userId, draft, draft.buttons, draft.silent);
+        attempted++;
+        run.lastActivityAt = Date.now();
+        if (this.st.run !== run) return;
+        if (r.kind === "ok") {
+          run.sent++;
+          run.errorsInRow = 0;
+          run.rlUser = null;
+        } else if (r.kind === "blocked") {
+          run.blocked++;
+          run.rlUser = null;
+        } else if (r.kind === "rate_limited") {
+          // not sent: this user and the rest of the group go again after Telegram's wait, more slowly every 3rd time
+          run.cursor = notSentFrom;
+          run.count429++;
+          if (run.count429 % BROADCAST_429_SLOWDOWN_EVERY === 0) run.rate = Math.max(BROADCAST_MIN_PER_SEC, run.rate / 2);
+          run.rlUser = run.rlUser && run.rlUser.id === userId ? { id: userId, n: run.rlUser.n + 1 } : { id: userId, n: 1 };
+          if (run.rlUser.n >= BROADCAST_429_MAX_PER_USER) {
+            stop = { pause: `Telegram asked the bot to wait ${BROADCAST_429_MAX_PER_USER} times in a row (${r.description})` };
+          } else {
+            stop = { wait: Math.max(1, r.retryAfter) * 1000 + BROADCAST_429_EXTRA_MS };
+          }
+          break;
+        } else if (r.kind === "fatal") {
+          // the message itself is refused, so it would fail for everyone: this user is sent to after the resume
+          run.cursor = notSentFrom;
+          stop = { pause: `Telegram refused the message: ${r.description}` };
+          break;
+        } else {
+          // may have arrived (uncertain) or refused for an unknown reason: counted, never sent again
+          if (r.kind === "uncertain") run.uncertain++;
+          else run.failed++;
+          run.errorsInRow++;
+          if (run.errorsInRow >= BROADCAST_MAX_ERRORS_IN_ROW) {
+            run.cursor = userId;
+            stop = { pause: `${BROADCAST_MAX_ERRORS_IN_ROW} errors in a row, the last: ${r.description}` };
+            break;
+          }
+        }
+      }
+      run.inGroup = 0;
+    }
+    if (this.st.run !== run) return;
+    if ((stop && stop.halted) || run.status !== "running") {
+      // paused while the batch was being sent: no next run until Resume
+      await this.save();
+      return;
+    }
+    if (stop && stop.pause) {
+      await this.pause(run, stop.pause);
+      return;
+    }
+    if (stop && stop.wait) {
+      run.waitingUntil = Date.now() + stop.wait;
+      run.nextRunAt = run.waitingUntil;
+      await this.save();
+      await this.state.storage.setAlarm(run.nextRunAt);
+      if (stop.wait >= BROADCAST_429_NOTIFY_MS) {
+        await this.notify(`⏳ #${run.seq} Broadcast: Telegram asked the bot to wait ${broadcastDuration(stop.wait)}. It goes on by itself after it.`);
+      }
+      return;
+    }
+    if (ids.length < BROADCAST_BATCH_SIZE) {
+      await this.finish("done");
+      return;
+    }
+    // the speed: this batch takes at least attempted / rate seconds
+    const delay = Math.max(250, Math.ceil(attempted * 1000 / run.rate) - (Date.now() - batchStart));
+    run.nextRunAt = Date.now() + delay;
+    await this.save();
+    await this.state.storage.setAlarm(run.nextRunAt);
+  }
+  async pause(run, reason) {
+    run.status = "paused";
+    run.pauseReason = reason;
+    run.pausedAt = Date.now();
+    run.waitingUntil = 0;
+    run.inGroup = 0;
+    await this.save();
+    await this.state.storage.deleteAlarm();
+    await this.notify(`⏸ #${run.seq} Broadcast paused: ${reason}\n\nOpen the Admin Panel → 📢 Broadcast to resume or cancel it.`);
+  }
+}
+
 // Request authentication
 async function authenticateRequest(request, env, preParsedBody) {
   let body = preParsedBody;
@@ -2868,6 +3422,10 @@ async function handleTelegram(request, env, url) {
       // the player tapped Allow in the app's "allow messages" window: they came from a link and never pressed Start,
       // so this is their first message from the bot
       await sendWelcome(env, msg.chat.id, url.origin);
+    } else if (msg && typeof msg.text === "string" && /^\/broadcast(@\w+)?$/i.test(msg.text.trim()) &&
+               msg.chat && msg.chat.id === ADMIN_TELEGRAM_ID && msg.from && msg.from.id === ADMIN_TELEGRAM_ID) {
+      // the admin's /broadcast, a reply to the message to send to every player (anyone else's /broadcast is ignored)
+      await handleBroadcastCommand(msg, env);
     } else if (msg && msg.reply_to_message && msg.chat && msg.chat.id === ADMIN_TELEGRAM_ID &&
                msg.from && msg.from.id === ADMIN_TELEGRAM_ID) {
       // the admin's reply to a withdrawal request: its TxID, or a reject

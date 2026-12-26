@@ -25,6 +25,11 @@ class_name = "WithdrawSender"
 name = "DEPOSIT_CHECKER"
 class_name = "DepositChecker"
 
+# Broadcast: يرسل رسالة الأدمن إلى كل اللاعبين على دفعات
+[[durable_objects.bindings]]
+name = "BROADCAST_SENDER"
+class_name = "BroadcastSender"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["WithdrawSender"]
@@ -32,6 +37,10 @@ new_sqlite_classes = ["WithdrawSender"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["DepositChecker"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["BroadcastSender"]
 
 # يشغّل scheduled() في worker.js كل يوم 00:00 UTC: يختار رمز Daily Lock ويرسله للأدمن فقط، ويحدّث ترتيب Weekly Leaders،
 # ويوم الجمعة يوزّع جوائز الأسبوع الذي انتهى
