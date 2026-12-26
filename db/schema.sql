@@ -205,7 +205,7 @@ CREATE TABLE promo_orders (
   price_usdt INTEGER NOT NULL CHECK (price_usdt >= 0), -- paid when it was made, in millionths; a reject gives it back
   locked_usdt INTEGER NOT NULL DEFAULT 0 CHECK (locked_usdt >= 0 AND locked_usdt <= price_usdt),
                                                       -- the part of price_usdt that came from users.locked_usdt
-  vip_date TEXT,                                      -- the free task of a paid VIP: day 1 of its 30 days; NULL = a paid order
+  vip_free_task_date TEXT,                            -- the free task of a paid VIP: day 1 of its 30 days; NULL = a paid order
   reason TEXT,                                        -- why it was rejected
   task_id INTEGER,                                    -- its row in tasks, once approved
   channel_message_id INTEGER,                         -- the post in the news channel
@@ -217,4 +217,4 @@ CREATE TABLE promo_orders (
 CREATE INDEX promo_orders_status ON promo_orders (status, id);
 CREATE INDEX promo_orders_telegram_id ON promo_orders (telegram_id, status);
 CREATE INDEX promo_orders_task_id ON promo_orders (task_id) WHERE task_id IS NOT NULL;
-CREATE UNIQUE INDEX promo_orders_vip_date ON promo_orders (telegram_id, vip_date) WHERE vip_date IS NOT NULL;
+CREATE UNIQUE INDEX promo_orders_vip_free_task_date ON promo_orders (telegram_id, vip_free_task_date) WHERE vip_free_task_date IS NOT NULL;

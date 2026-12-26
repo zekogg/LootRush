@@ -2452,12 +2452,12 @@ const Vip=(()=>{const page=$('#vip'),rows=[...document.querySelectorAll('#vipTas
  return {draw,get on(){return isOn()},get left(){return isOn()?days(today(),vip.end):0},
   /* VIP tasks whose goal is reached today; the check-in is only a tap */
   ready:()=>vip.tasks.filter(x=>x.id!=='checkin'&&HAVE[x.id](today())>=x.goal).length}})();
-/* The free task of a paid VIP: one for each VIP that was bought. vip.task = the newest one as stored {vip_date, state, title, description, link,
+/* The free task of a paid VIP: one for each VIP that was bought. vip.task = the newest one as stored {vip_free_task_date, state, title, description, link,
    executions, done, reason}, null = none yet. In review or running it stays until it is finished, also after the VIP; else it belongs to
    the VIP it was made with. Nothing is asked for here: it comes with /api/user */
 const VipTask=(()=>{const box=$('#vipFt'),w=$('#wsVk'),F=['vkT','vkD','vkL'].map(i=>$('#'+i)),go=$('#vkGo');let busy=false,drawn='';
  const ST={create:0,review:['In review','#ffb84d'],active:['Active','#3ddc96'],completed:['Completed','#5ec4f3'],rejected:['Rejected','#ff7b88'],ended:['Ended','#9aa6b6']};
- const state=()=>{const t=vip.task,paid=!!vip.paid&&vip.paid>dayUTC(serverNow()-vip.days*864e5);return t&&(t.state==='review'||t.state==='active')?t.state:!paid?'locked':t&&t.vip_date===vip.paid?t.state:'create'};
+ const state=()=>{const t=vip.task,paid=!!vip.paid&&vip.paid>dayUTC(serverNow()-vip.days*864e5);return t&&(t.state==='review'||t.state==='active')?t.state:!paid?'locked':t&&t.vip_free_task_date===vip.paid?t.state:'create'};
  const link=s=>{if(!/^https:\/\/\S+$/i.test(s))return false;try{const u=new URL(s);return u.hostname.indexOf('.')>0&&!u.username&&!u.password}catch(_){return false}};
  const row=(tx,end)=>`<div class="vf-r"><span class="vf-i"><svg viewBox="0 0 24 24" class="vp-s" aria-hidden="true"><path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/></svg></span><div class="vp-tx"><b>Your free task</b><span>${tx}</span></div>${end}</div>`;
  const draw=()=>{if(!vip||!promo)return;const s=state(),t=vip.task,k=s+JSON.stringify(t);if(k===drawn)return;drawn=k;

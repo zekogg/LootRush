@@ -2462,7 +2462,7 @@ function randomIndex(n) {
 // Players pay USDT (the deposited part first, like VIP) for a task in Tasks → Exclusive, a post in the news channel, or a message
 // from the bot to every player. An order is paid when it is made, waits for the admin (a bot message with Approve / Reject, and
 // Users Promo Orders in the admin panel) and is refunded in full when rejected. Every text is plain: the bot messages escape it
-// and the app shows it as text. An order with a vip_date is the free task of a paid VIP (/api/vip/task); its price is 0.
+// and the app shows it as text. An order with a vip_free_task_date is the free task of a paid VIP (/api/vip/task); its price is 0.
 // Prices are millionths of a USDT
 const PROMO_TASK_PRICE_PER_100 = 300000;
 const PROMO_TASK_REWARD = 10;
@@ -2555,7 +2555,7 @@ function promoOrderView(o) {
     executions: o.executions,
     done,
     price: o.price_usdt,
-    vip_date: o.vip_date || null,
+    vip_free_task_date: o.vip_free_task_date || null,
     reason: o.status === "rejected" ? (o.reason || "") : "",
     button_text: o.button_text || null,
     button_url: o.button_url || null,
@@ -2665,10 +2665,10 @@ function buildPromoAdminText(o, name) {
   if (o.type === "post") return buildPromoPostAdminText(o, name);
   if (o.type === "broadcast") return buildPromoBroadcastAdminText(o, name);
   const status = o.status === "pending" ? "🟡 Under review"
-    : o.status === "rejected" ? (o.vip_date ? "❌ Rejected" : "❌ Rejected · refunded")
+    : o.status === "rejected" ? (o.vip_free_task_date ? "❌ Rejected" : "❌ Rejected · refunded")
     : o.status === "completed" ? "✅ Approved · completed" : "✅ Approved · live in Exclusive";
   const lines = [
-    `📢 <b>Promo Order #${o.id}</b> · ${o.vip_date ? "👑 VIP free task" : "Task"}`,
+    `📢 <b>Promo Order #${o.id}</b> · ${o.vip_free_task_date ? "👑 VIP free task" : "Task"}`,
     status,
     "",
     `<b>${escapeHtml(o.title)}</b>`
@@ -2678,7 +2678,7 @@ function buildPromoAdminText(o, name) {
     `🔗 ${escapeHtml(o.link)}`,
     "",
     `👥 Executions: ${promoNumber(o.executions)} · 🎁 ${PROMO_TASK_REWARD} Gold each`,
-    o.vip_date ? "💰 Free with VIP" : `💰 Paid: ${usdtExactText(o.price_usdt)} USDT`,
+    o.vip_free_task_date ? "💰 Free with VIP" : `💰 Paid: ${usdtExactText(o.price_usdt)} USDT`,
     `👤 <a href="tg://user?id=${Number(o.telegram_id)}">${escapeHtml(name || "User")}</a> · 🆔 <code>${Number(o.telegram_id)}</code>`
   );
   if (o.status === "rejected" && o.reason) lines.push("", `📝 Reason: ${escapeHtml(o.reason)}`);
@@ -2881,7 +2881,7 @@ async function rejectPromoOrder(env, orderId, reason, messageId) {
     refreshPromoAdminCopy(env, order, messageId),
     sendMessage(env, order.telegram_id, {
       text: `❌ Promo Order #${order.id} rejected\n\n` + (reason ? `Reason: ${reason}\n\n` : "") +
-        (order.vip_date ? "👑 Your free VIP task is still yours: edit it on the VIP page and send it again while your VIP is active."
+        (order.vip_free_task_date ? "👑 Your free VIP task is still yours: edit it on the VIP page and send it again while your VIP is active."
           : `💰 ${usdtExactText(order.price_usdt)} USDT was refunded to your balance.`),
       link_preview_options: { is_disabled: true }
     })
@@ -2907,7 +2907,7 @@ async function completePromoTask(env, ctx, taskId) {
 // why a player can't order now (a check before an image is sent anywhere, and the reason an order did not go in), or null
 async function promoRefusal(env, telegramId, price) {
   const row = await env.DB.prepare(
-    `SELECT usdt, (SELECT COUNT(*) FROM promo_orders WHERE telegram_id = ?1 AND status = 'pending' AND vip_date IS NULL) AS pending
+    `SELECT usdt, (SELECT COUNT(*) FROM promo_orders WHERE telegram_id = ?1 AND status = 'pending' AND vip_free_task_date IS NULL) AS pending
      FROM users WHERE telegram_id = ?1 AND ${CAN_PLAY}`
   ).bind(telegramId).first();
   if (!row) return "blocked"; // refused() says so by itself
@@ -3053,7 +3053,7 @@ async function handlePromoCreate(request, env, ctx) {
        SELECT telegram_id, ?, 'pending', ?, ?, ?, ?, ?, MIN(?, locked_usdt), ?, ?, ?, ?, ?
        FROM users
        WHERE telegram_id = ? AND ${CAN_PLAY} AND usdt >= ?
-         AND (SELECT COUNT(*) FROM promo_orders WHERE telegram_id = ? AND status = 'pending' AND vip_date IS NULL) < ?
+         AND (SELECT COUNT(*) FROM promo_orders WHERE telegram_id = ? AND status = 'pending' AND vip_free_task_date IS NULL) < ?
        RETURNING *`
     ).bind(
       fields.type, fields.title, fields.description, fields.link, fields.executions, fields.price, fields.price, Date.now(),
@@ -3083,7 +3083,7 @@ async function handlePromoOrders(request, env) {
   const auth = await authenticateRequest(request, env);
   if (!auth.ok) return auth.response;
   const result = await env.DB.prepare(
-    `${PROMO_ORDER_VIEW_SELECT} WHERE o.telegram_id = ? AND o.vip_date IS NULL ORDER BY o.id DESC LIMIT 30`
+    `${PROMO_ORDER_VIEW_SELECT} WHERE o.telegram_id = ? AND o.vip_free_task_date IS NULL ORDER BY o.id DESC LIMIT 30`
   ).bind(auth.telegramId).all();
   return jsonResponse({ orders: await promoOrderViews(env, result.results || []) });
 }
@@ -3178,7 +3178,7 @@ async function handlePromoCallback(cbq, env) {
     }
     if (action === "rj") {
       await sendMessage(env, ADMIN_TELEGRAM_ID, {
-        text: `✍️ Reply with the reason to reject Promo Order #${orderId}\n\n${order.vip_date ? "👑 VIP free task" : `💰 ${usdtExactText(order.price_usdt)} USDT`} · 🆔 ${order.telegram_id}\nThe user gets the reason${order.vip_date ? "" : " and the refund"}.`,
+        text: `✍️ Reply with the reason to reject Promo Order #${orderId}\n\n${order.vip_free_task_date ? "👑 VIP free task" : `💰 ${usdtExactText(order.price_usdt)} USDT`} · 🆔 ${order.telegram_id}\nThe user gets the reason${order.vip_free_task_date ? "" : " and the refund"}.`,
         reply_parameters: { message_id: messageId, allow_sending_without_reply: true },
         reply_markup: { force_reply: true, input_field_placeholder: "Reason" }
       });
@@ -3228,25 +3228,25 @@ async function handlePromoReasonReply(message, env, orderId, answer) {
         : "⚠️ This order was already approved, it can't be rejected.");
       return;
     }
-    await answer(`❌ Promo Order #${orderId} rejected. The user got the reason${order.vip_date ? "" : " and the refund"}.`);
+    await answer(`❌ Promo Order #${orderId} rejected. The user got the reason${order.vip_free_task_date ? "" : " and the refund"}.`);
   } catch (e) {
     console.error("promo reason reject failed:", e?.message || e);
     await answer("⚠️ Something went wrong, try again.");
   }
 }
 
-// --- The free task of a paid VIP: one for each time VIP was bought (vip_date = day 1 of those 30 days). It is an order like the
+// --- The free task of a paid VIP: one for each time VIP was bought (vip_free_task_date = day 1 of those 30 days). It is an order like the
 // others, with no price; made on the VIP page ---
 
 // the player's newest free task as the VIP page shows it, null when there was none
 async function vipTaskView(env, telegramId) {
   const row = await env.DB.prepare(
-    `${PROMO_ORDER_VIEW_SELECT} WHERE o.telegram_id = ? AND o.vip_date IS NOT NULL ORDER BY o.vip_date DESC LIMIT 1`
+    `${PROMO_ORDER_VIEW_SELECT} WHERE o.telegram_id = ? AND o.vip_free_task_date IS NOT NULL ORDER BY o.vip_free_task_date DESC LIMIT 1`
   ).bind(telegramId).first();
   return row ? vipTaskCard(promoOrderView(row)) : null;
 }
-function vipTaskCard({ vip_date, state, title, description, link, executions, done, reason }) {
-  return { vip_date, state, title, description, link, executions, done, reason };
+function vipTaskCard({ vip_free_task_date, state, title, description, link, executions, done, reason }) {
+  return { vip_free_task_date, state, title, description, link, executions, done, reason };
 }
 // /api/vip/task {title, description, link}: makes it, or sends a rejected one again with its changes (the same order). Only
 // while the bought VIP lasts (or waits for free VIP to end), and not while the one before it is in review or running
@@ -3263,12 +3263,12 @@ async function handleVipTask(request, env, ctx) {
   const { error, title, description, link } = promoReadTask(body);
   if (error) return jsonResponse({ error }, 400);
   const order = await env.DB.prepare(
-    `INSERT INTO promo_orders (telegram_id, type, status, title, description, link, executions, price_usdt, locked_usdt, created_at, vip_date)
+    `INSERT INTO promo_orders (telegram_id, type, status, title, description, link, executions, price_usdt, locked_usdt, created_at, vip_free_task_date)
      SELECT telegram_id, 'task', 'pending', ?2, ?3, ?4, ?5, 0, 0, ?6, vip_paid_date FROM users u
      WHERE telegram_id = ?1 AND ${CAN_PLAY} AND vip_paid_date > ?7
-       AND NOT EXISTS (SELECT 1 FROM promo_orders o WHERE o.telegram_id = ?1 AND o.vip_date IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM promo_orders o WHERE o.telegram_id = ?1 AND o.vip_free_task_date IS NOT NULL
          AND (o.status = 'pending' OR (o.status = 'approved' AND EXISTS (SELECT 1 FROM tasks WHERE id = o.task_id))))
-     ON CONFLICT (telegram_id, vip_date) WHERE vip_date IS NOT NULL DO UPDATE
+     ON CONFLICT (telegram_id, vip_free_task_date) WHERE vip_free_task_date IS NOT NULL DO UPDATE
        SET status = 'pending', title = excluded.title, description = excluded.description, link = excluded.link,
            created_at = excluded.created_at, reason = NULL, resolved_at = NULL, admin_message_id = NULL
        WHERE status = 'rejected'
