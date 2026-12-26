@@ -1,0 +1,13 @@
+# File cache: the phone keeps pictures, animations and their player for one day, then asks whether they changed.
+# index.html and the .js files next to it are left out on purpose: Cloudflare's default makes the phone ask for them on
+# every open, so an update of the code arrives at once.
+# vendor/dotlottie is two files (index.js and the .wasm) that must be of the same version: put a new version in a new folder.
+# A path must match one rule only (Cloudflare joins the values of two).
+/anim/*
+  Cache-Control: public, max-age=86400
+/img/*
+  Cache-Control: public, max-age=86400
+/vendor/*
+  Cache-Control: public, max-age=86400
+/usdt.png
+  Cache-Control: public, max-age=86400
