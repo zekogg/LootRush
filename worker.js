@@ -3536,6 +3536,7 @@ const ADMIN_MAX_AMOUNT = 1e12;
 const ADMIN_ICON_PATTERN = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
 const ADMIN_ICON_MAX = 60000; // characters; every player who opens Tasks loads it
 const ADMIN_ACTIONS = {
+  "stats": adminStats,
   "user/find": adminUserFind, "user/balance": adminUserBalance, "user/vip": adminUserVip, "user/ban": adminUserBan, "banned": adminBannedList,
   "linked": adminLinkedList, "linked/find": adminLinkedFind, "linked/check": adminLinkCheck, "linked/link": adminLink, "linked/unlink": adminUnlink,
   "tasks": adminTasksList, "tasks/save": adminTaskSave, "tasks/pin": adminTaskPin, "tasks/delete": adminTaskDelete,
@@ -3664,6 +3665,27 @@ async function linkedGroup(env, u) {
 }
 
 // linked/find {id}: either of the two accounts finds both
+// stats: the Statistics section, one read of every player and no write. Banned and linked accounts and the admin's own are left out.
+// Money leaves the deposited part (locked_usdt) out; ready = players whose USDT and Gold together reach the smallest withdrawal
+const STATS_DAYS = 7;
+async function adminStats(env) {
+  const today = todayUTC();
+  const free = "MAX(0, usdt - locked_usdt)";
+  const ready = `${free} + gold * ${CONVERT_USDT_PER_GOLD} >= ${WITHDRAW_MIN_CENTS * 10000}`;
+  const active = ["ads_today_date", "games_date", "lock_date", "checkin_date", "streak_last_claim_date", "mining_cycle_date", "vip_tasks_date"].map((c) => `${c} IS ?1`).join(" OR ");
+  // since_N: the players who joined in the last N days before today, and today
+  const since = Array.from({ length: STATS_DAYS }, (_, n) => `TOTAL(created_at >= ?2 - ${n * 86400000}) AS since_${n}`).join(", ");
+  const u = await env.DB.prepare(
+    `SELECT COUNT(*) AS players, TOTAL(${active}) AS active, ${since}, TOTAL(${free}) AS usdt, TOTAL(gold) AS gold,
+            TOTAL(${ready}) AS ready, TOTAL(CASE WHEN ${ready} THEN ${free} END) AS ready_usdt, TOTAL(CASE WHEN ${ready} THEN gold END) AS ready_gold
+     FROM users WHERE ${CAN_PLAY} AND telegram_id != ?3`
+  ).bind(today, Date.parse(today), ADMIN_TELEGRAM_ID).first();
+  const joined = Array.from({ length: STATS_DAYS }, (_, n) => u[`since_${n}`] - (n ? u[`since_${n - 1}`] : 0)).reverse();
+  return jsonResponse({
+    today, players: u.players, active: u.active, joined, // joined: new players of each day, today last
+    min: WITHDRAW_MIN_CENTS * 10000, ready: { players: u.ready, usdt: u.ready_usdt, gold: u.ready_gold }, all: { usdt: u.usdt, gold: u.gold }
+  });
+}
 async function adminLinkedFind(env, body) {
   if (!isId(body.id)) return jsonResponse({ error: "invalid_id" }, 400);
   const u = await env.DB.prepare("SELECT telegram_id, linked_to, unlinked_from FROM users WHERE telegram_id = ?").bind(body.id).first();
