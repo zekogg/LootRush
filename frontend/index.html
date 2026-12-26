@@ -329,6 +329,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .ste .lb{color:var(--hint);font:700 12px var(--font);letter-spacing:.12em;text-transform:uppercase}
 .ste .val{display:flex;align-items:center;gap:8px;margin-top:6px;font:800 28px var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .ste .goldCoin{width:28px;height:28px}
+.tk-er{padding:26px 16px;text-align:center;color:var(--hint);font:500 13px var(--font)}
 .tk-cats{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 6px 12px;border-radius:22px;background:linear-gradient(180deg,#1f2835,#19212c);border:1px solid rgba(255,255,255,.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
 .tk-cat{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px}
 .tk-cat+.tk-cat::before{content:"";position:absolute;left:0;top:12px;height:30px;width:1px;background:rgba(255,255,255,.06)}
@@ -421,7 +422,8 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
   box-shadow:0 0 0 1px rgba(255,255,255,.26),0 2px 6px rgba(0,0,0,.45);color:#fff;font:800 9px/15px var(--font);letter-spacing:.05em;text-shadow:none;pointer-events:none}
 .pc-go:not(:disabled)::after{top:auto;bottom:0;transform:translate(-50%,54%)}
 /* the circle of everything that waits for the server. .bz: on a button, in the middle in place of its text (see waiting()); the button keeps its size and
-   colour, and the circle shows only when the answer takes longer than 0.2 s. .spin: the circle alone. --z: its size; --w1, --w2: its two colours */
+   colour, and the circle shows only when the answer takes longer than 0.2 s. .spin: the circle alone; .spin.mid: in the place of
+   a list until it is there, also only after 0.2 s. --z: its size; --w1, --w2: its two colours */
 .bz{position:relative;--z:22px;opacity:1!important;filter:none!important;pointer-events:none;color:transparent!important;text-shadow:none!important;transition:transform .12s,box-shadow .12s,color 0s .2s,text-shadow 0s .2s!important}
 .bz>*{opacity:0!important;transition:opacity 0s .2s!important}
 /* its letters are cut out of a background */
@@ -432,7 +434,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
   background:conic-gradient(transparent 20deg,var(--w1,#fff) 178deg,transparent 180deg 200deg,var(--w1,#fff) 358deg,transparent 360deg);-webkit-mask:radial-gradient(closest-side,transparent 76%,#000 79% 97%,transparent);mask:radial-gradient(closest-side,transparent 76%,#000 79% 97%,transparent)}
 :is(.bz,.spin)::after{width:calc(var(--z,20px)*.56);height:calc(var(--z,20px)*.56);margin:calc(var(--z,20px)*-.28) 0 0 calc(var(--z,20px)*-.28);animation-direction:reverse;
   background:conic-gradient(transparent 0deg,var(--w2,#ffd54a) 3deg,transparent 300deg);-webkit-mask:radial-gradient(closest-side,transparent 58%,#000 61% 97%,transparent);mask:radial-gradient(closest-side,transparent 58%,#000 61% 97%,transparent)}
-.bz::before,.bz::after{animation:spin 1s linear infinite,bz 0s .2s both}.bz::after{animation-direction:reverse,normal}
+.spin.mid{--z:30px;margin:30px auto}:is(.bz,.mid)::before,:is(.bz,.mid)::after{animation:spin 1s linear infinite,bz 0s .2s both}:is(.bz,.mid)::after{animation-direction:reverse,normal}
 @keyframes spin{to{transform:rotate(1turn)}}@keyframes bz{from{opacity:0}to{opacity:1}}
 /* over the app from the tap until the ad has ended (the ad itself shows above it) and its reward has arrived */
 .al{position:fixed;inset:0;z-index:950;display:grid;place-items:center;background:rgba(8,12,18,.66);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}.al.on{opacity:1;visibility:visible}
@@ -1719,7 +1721,7 @@ if(tg?.initDataUnsafe?.user?.id===MAINTENANCE_ADMIN_ID){
   $('.view[data-v="wallet"] .ne-h').insertAdjacentHTML('beforeend','<button class="adm" id="admBtn" type="button" aria-label="Admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.7c0 4.7 3.2 8.4 7.5 9.9 4.3-1.5 7.5-5.2 7.5-9.9V5.6z"/><circle cx="12" cy="9.6" r="2.3"/><path d="M8.2 16.4c.5-2.2 2-3.3 3.8-3.3s3.3 1.1 3.8 3.3"/></svg></button>');
   $('#wsLb').insertAdjacentHTML('afterend',[['wsAd','Admin'],['wsAb','Broadcast'],['wsAt','Add A Task']].map(([id,t])=>`<div class="ws ad${id==='wsAt'?'':' pg'}" id="${id}" hidden><div class="ws-dim" data-ws-close></div><div class="ws-sheet" role="dialog" aria-modal="true" aria-label="${t}"><div class="ws-hd"><i class="ws-grab"></i><button class="ws-back" type="button" data-ws-close aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button><div class="ws-ht"><b>${t}</b></div></div><div class="ad-in"></div></div></div>`).join(''));
   $('#admBtn').insertAdjacentHTML('beforeend','<b class="adm-n" hidden></b>');
-  $('#admBtn').addEventListener('click',()=>{if(window.LRAdmin)return LRAdmin.open(srv,copyText,adminWaiting,section('stats'));if($('#admJs'))return;const s=document.createElement('script');s.id='admJs';s.src='admin.js';s.onload=()=>LRAdmin.open(srv,copyText,adminWaiting,section('stats'));s.onerror=()=>s.remove();document.head.appendChild(s)});}
+  const openAdmin=()=>LRAdmin.open(srv,copyText,adminWaiting,section('stats'),CIRCLE);$('#admBtn').addEventListener('click',()=>{if(window.LRAdmin)return openAdmin();if($('#admJs'))return;const s=document.createElement('script');s.id='admJs';s.src='admin.js';s.onload=openAdmin;s.onerror=()=>s.remove();document.head.appendChild(s)});}
 /* Wallet balances, refreshed each time the section opens; the rate and the minimum come from the server */
 function fillWallet(){const g=Math.floor(st.goldBal),r=cvRate,ok=!!r&&g>=r.min,c=$('#wlCan'),e=c.querySelector('em');
   $('#walletGold').textContent=fmtGold(g);$('#walletUsdt').textContent=fmtUsdt(st.usdtBal);if(!r)return;$('#wlTot').textContent=`About $${(g*r.usdt/1e6+st.usdtBal).toFixed(3)} in total`;
@@ -1752,10 +1754,10 @@ tkCats.forEach(c=>{c.addEventListener('click',()=>tkShow(c.dataset.p));
 /* Advertise (icon, Exclusive card, VIP free task): the Advertise page, its code (promo.js) is loaded on the first tap. promo = the prices and
    limits, from /api/user */
 /* The Ambassador: its page (#wsAm) is loaded on the first tap; amb = its limits from the server, waiting (the admin only) = posts to answer */
-let amb=null;const openAmb=()=>LRAmb.open({srv,waiting,cache:section('ambassador'),say:t=>Toast.say(t),link:openTask,now:serverNow,conf:amb});
+let amb=null;const openAmb=()=>LRAmb.open({srv,waiting,circle:CIRCLE,cache:section('ambassador'),say:t=>Toast.say(t),link:openTask,now:serverNow,conf:amb});
 const adminWaiting=n=>{const b=$('.adm-n');if(b){b.hidden=!n;b.textContent=n>99?'99+':n}};
 $('#amOpen').addEventListener('click',()=>{if(!amb)return;if(window.LRAmb)return openAmb();if($('#amJs'))return;const s=document.createElement('script');s.id='amJs';s.src='ambassador.js';s.onload=openAmb;s.onerror=()=>s.remove();document.head.appendChild(s)});
-let promo=null;const openPromo=()=>LRPromo.open({srv,waiting,news:LINKS.news,cache:section('orders'),stored,say:t=>Toast.say(t),link:openTask,conf:promo,balance:()=>st.usdtBal});
+let promo=null;const openPromo=()=>LRPromo.open({srv,waiting,circle:CIRCLE,news:LINKS.news,cache:section('orders'),stored,say:t=>Toast.say(t),link:openTask,conf:promo,balance:()=>st.usdtBal});
 document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',()=>{if(!promo)return;if(window.LRPromo)return openPromo();if($('#pmJs'))return;const s=document.createElement('script');s.id='pmJs';s.src='promo.js';s.onload=openPromo;s.onerror=()=>s.remove();document.head.appendChild(s)}));
 /* Friends: copy the invite link; the tick shows only once it is really copied */
 $('#frCopy').addEventListener('click',async e=>{const b=e.currentTarget,s=b.querySelector('svg');b._i=b._i||s.innerHTML;if(!await copyText(inviteLink()))return;
@@ -1806,11 +1808,13 @@ const section=name=>{const K='lr_sec_'+name+'_'+(tg?.initDataUnsafe?.user?.id||0
 /* Exclusive and Partner: the tasks this player can still do, asked for when Tasks opens (Section Cache). One that was done stays with its
    tick until the list is asked for again */
 const TK_ICON={exclusive:['#a98bff','#7049e6',`<svg viewBox="0 0 24 24"><path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/></svg>`],partner:['#ffa24a','#ea6f12',`<svg viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg>`]};
-const tkCache=section('tasks');let tkShown=null,tkAsking=false;
+const CIRCLE='<i class="spin mid" role="status" aria-label="Loading"></i>',tkCache=section('tasks');let tkShown=null,tkAsking=false;
 const openTask=u=>{if(/^https:\/\/(www\.)?(t|telegram)\.me\//i.test(u))return tgLink(u);if(!/^https:\/\//i.test(u))return false;try{tg.openLink(u)}catch(_){window.open(u,'_blank')}};
 async function loadTasks(){if(!checkin||tkAsking)return;let list=tkCache.get();if(list&&list===tkShown)return;
-  if(!list){tkAsking=true;try{list=(await srv('tasks')).tasks;tkCache.set(list)}catch(_){}tkAsking=false;if(!list)return}
-  tkShown=list;taskRows.length=ckRows.length;const box={exclusive:$('#tkEx'),partner:$('#tkPa')};for(const k in box)box[k].replaceChildren();
+  const box={exclusive:$('#tkEx'),partner:$('#tkPa')};
+  if(!list){const say=h=>{if(!tkShown)for(const k in box)box[k].innerHTML=h};say(CIRCLE);tkAsking=true; /* a list that is there stays until the new one comes */
+    try{list=(await srv('tasks')).tasks;tkCache.set(list)}catch(_){say('<div class="tk-er">Could not load the tasks</div>')}tkAsking=false;if(!list)return}
+  tkShown=list;taskRows.length=ckRows.length;for(const k in box)box[k].replaceChildren();
   for(const t of list){const [c1,c2,svg]=TK_ICON[t.section],c=document.createElement('div');let done=t.done?'Done':'';c.className='tk';c.style.cssText=`--t1:${c1};--t2:${c2}`;
     c.innerHTML=`<span class="ti">${svg}</span><div class="bd"><b></b><p></p><span class="rw"></span></div><button class="tbtn" type="button">Start</button>`;
     c.querySelector('b').textContent=t.title;const p=c.querySelector('p');t.description?p.textContent=t.description:p.remove();goldTag(c,t.reward);

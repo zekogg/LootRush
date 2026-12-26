@@ -45,7 +45,7 @@ document.head.appendChild(css);
 
 /* app: srv (the signed request), cache (Section Cache of My Orders), stored (a balance from the server), say (a toast), link (opens a link), conf (prices in millionths of
    a USDT, limits), balance() in USDT */
-const make=({srv,waiting,cache,stored,say,link:openUrl,news,conf,balance})=>{
+const make=({srv,waiting,circle,cache,stored,say,link:openUrl,news,conf,balance})=>{
 const PRICE={per100:conf.per100/1e6,post:conf.post/1e6,broadcast:conf.broadcast/1e6},REWARD=conf.reward,MIN=conf.min,MAX=conf.max,NEWS='Loot Rush News',BOT='@Loot_RushBot',IMG_MAX=1048576;
 /* orders: null = not loaded yet */
 let type='task',tab='add',image=null,busy=false,orders=null,failed=false;
@@ -139,7 +139,7 @@ const card=o=>{const [s,k]=ST[o.state],body=`<b dir="auto">${esc(o.title)}</b>${
   (run?`<div class="pm-pr"><i style="width:${Math.min(100,o.done/o.executions*100).toFixed(1)}%"></i></div>`:'')+`<div class="pm-m"><span>${left}</span><span>${usd(o.price/1e6)}</span></div>`+
   (o.state==='rejected'?`<div class="pm-re">${o.reason?`Reason: ${esc(o.reason)}<br>`:''}${usd(o.price/1e6)} went back to your balance.</div>`:'')+'</div>'};
 const drawOrders=()=>{const none=t=>`<div class="em on" style="--c:#a98bff"><div class="em-i">${S('<path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.500 8.500h5M9.500 12.500h5"/>').replace('pm-s','em-s')}</div><b>${t}</b></div>`;
- $('#pmOrd').innerHTML=!orders?none(failed?'Could not load your orders. Try again':'Loading…'):orders.length?orders.map(card).join(''):none('No orders yet')};
+ $('#pmOrd').innerHTML=!orders?failed?none('Could not load your orders. Try again'):circle:orders.length?orders.map(card).join(''):none('No orders yet')};
 /* asked for when the tab is opened, then kept 10 min on the phone */
 let asking=false;const loadOrders=async()=>{failed=false;const kept=cache.get();orders=kept||orders;drawOrders();if(asking||kept)return;asking=true;
  try{orders=(await srv('promo/orders')).orders;cache.set(orders)}catch(e){failed=true}asking=false;drawOrders()};

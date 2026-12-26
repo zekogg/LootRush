@@ -22,7 +22,7 @@ const css=document.createElement('style');css.textContent=`
 .am-o{display:flex;align-items:center;gap:11px;padding:11px 0}.am-r+.am-r{border-top:1px solid rgba(255,255,255,.06)}.am-r:first-child .am-o{padding-top:0}.am-r:last-child>:last-child{padding-bottom:0}
 .am-o>i{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--k)}.am-o>i svg{width:18px;height:18px}.am-o button{flex:1;min-width:0;text-align:left}.am-o button b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font:700 13.5px var(--font)}.am-o button span{display:block;margin-top:2px;color:var(--hint);font:600 11.5px var(--font)}
 .am-st{flex:none;display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:10px;color:var(--k);background:color-mix(in srgb,var(--k) 14%,transparent);font:800 11.5px var(--font);font-variant-numeric:tabular-nums}.am-st .goldCoin{width:14px;height:14px}
-.am-e{color:var(--hint);text-align:center;font:500 12.5px var(--font)}.am-re{margin:-3px 0 0;padding-bottom:11px}.am-re p{margin:0;padding:8px 11px;border-radius:12px;background:rgba(255,90,106,.09);color:#ffb0b7;font:500 12px/1.45 var(--font);overflow-wrap:anywhere}
+.am-e .spin{margin:8px auto}.am-e{color:var(--hint);text-align:center;font:500 12.5px var(--font)}.am-re{margin:-3px 0 0;padding-bottom:11px}.am-re p{margin:0;padding:8px 11px;border-radius:12px;background:rgba(255,90,106,.09);color:#ffb0b7;font:500 12px/1.45 var(--font);overflow-wrap:anywhere}
 #wsAc .vb-h svg{width:60px;height:60px;margin-bottom:2px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}#wsAc .vb-h::before{content:none}#wsAc .vb-l{margin-top:12px}#wsAc .vb-l b{min-width:0;overflow-wrap:anywhere;text-align:right}#wsAc .vb-l b.lk{color:#7fc4ff}#wsAc .vb-l b.ok{color:#3ddc96}
 .am-g{display:grid;grid-template-columns:1fr 1.5fr;gap:10px;margin-top:14px}.am-g .ws-btn{margin-top:0}.am-g .no{color:#d5deea;background:#273242;box-shadow:0 4px 0 #111923,inset 0 1px 0 rgba(255,255,255,.08)}`;
 document.head.appendChild(css);
@@ -34,7 +34,7 @@ const P={telegram:{n:'Telegram',k:'#4cb6ff',ph:'https://t.me/YourChannel/123',ic
  youtube:{n:'YouTube',k:'#ff5a5f',ph:'https://youtu.be/abc123',ic:F('<path d="M22.5 7.2a2.8 2.8 0 0 0-2-2C18.8 4.7 12 4.7 12 4.7s-6.8 0-8.5.5a2.8 2.8 0 0 0-2 2C1 8.9 1 12 1 12s0 3.1.5 4.8a2.8 2.8 0 0 0 2 2c1.7.5 8.5.5 8.5.5s6.8 0 8.5-.5a2.8 2.8 0 0 0 2-2C23 15.1 23 12 23 12s0-3.1-.5-4.8zM9.8 15.3V8.7l5.7 3.3z"/>')}};
 const KIND={post:['Post',S('<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M9.5 11.5h6M9.5 15.5h6"/>')],video:['Video',S('<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5z"/>')]};
 /* app: srv (the signed request), cache (Section Cache of My Requests), say (a toast), link (opens a link), now() (the server's time), conf (the limits) */
-const make=({srv,waiting,cache,say,link:openUrl,conf,now})=>{
+const make=({srv,waiting,circle,cache,say,link:openUrl,conf,now})=>{
 /* list: null = not loaded yet; next: when the player can send again */
 let kind='post',plat='telegram',list=null,failed=false,next=0,found=null,busy=false;
 const q=(k,ic,b,t)=>`<div class="am-q"><i style="--k:${k}">${S(ic)}</i><div><b>${b}</b><span>${t}</span></div></div>`,range=`${num(conf.min)} – ${num(conf.max)}`;
@@ -61,10 +61,10 @@ const draw=()=>{const l=$('#amL').value.trim(),ok=RX[plat].test(l),left=Math.max
  const s=Math.ceil(left/1000);b.disabled=!ok||busy||left>0||hold>0;b.textContent=hold&&!left?hold:left?`Next request in ${pad(Math.floor(s/3600))}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`:'Submit Request'};
 const card=r=>{const [t,k]=r.status==='paid'?[`<span class="goldCoin"></span>Paid ${num(r.gold)}`,'#3ddc96']:r.status==='rejected'?['Rejected','#ff7b88']:['In Review','#ffb84d'];
  return `<div class="am-r"><div class="am-o"><i style="--k:${r.platform==='x'?'#0f141b':r.platform==='youtube'?'#e5383d':'#2a9df0'}">${P[r.platform].ic}</i><button type="button" data-a="view" data-k="${r.id}"><b>${esc(r.link.replace(/^https:\/\/(www\.)?/,''))}</b><span>${KIND[r.kind][0]} · ${new Date(r.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}</span></button><span class="am-st" style="--k:${k}">${t}</span></div>${r.status==='rejected'?`<div class="am-re"><p>${r.reason?'Reason: '+esc(r.reason):'No reason was given'}</p></div>`:''}</div>`};
-const drawList=()=>{$('#amR').innerHTML=list&&list.length?`<div class="am-c">${list.map(card).join('')}</div>`:`<div class="am-c am-e">${list?'No requests yet':failed?'Could not load your requests':'Loading…'}</div>`};
+const drawList=()=>{$('#amR').innerHTML=list&&list.length?`<div class="am-c">${list.map(card).join('')}</div>`:`<div class="am-c am-e">${list?'No requests yet':failed?'Could not load your requests':circle}</div>`};
 const take=d=>{list=d.requests;next=d.next_at;drawList();draw()};
 /* asked for when the page is opened, then kept 10 min on the phone */
-const load=async()=>{const kept=cache.get();if(kept)return take(kept);try{const d=await srv('ambassador');cache.set(d);take(d)}catch(_){failed=true;drawList()}};
+const load=async()=>{const kept=cache.get();if(kept)return take(kept);failed=false;drawList();try{const d=await srv('ambassador');cache.set(d);take(d)}catch(_){failed=true;drawList()}};
 const row=(a,b,x='')=>`<div><span>${a}</span><b class="${x}">${b}</b></div>`,span=ms=>{const m=Math.ceil(ms/6e4),h=Math.floor(m/60);return h>=24?Math.floor(h/24)+'d '+h%24+'h':h?h+'h '+m%60+'m':m+'m'};
 const ask=()=>{const f=found;c.querySelector('.vb-l').innerHTML=row('Type',KIND[f.kind][0])+row('Platform',P[f.platform].n)+(f.channel?row('Channel',esc(f.channel)):'')+(f.members?row('Members',num(f.members)):'')+row('Link',esc(f.link.replace('https://','')),'lk')+(f.posted?row('Posted',span(now()-f.posted)+' ago'):'')+(f.invite?row('Your invite link','✓ Found','ok'):row('Your invite link','Checked by the admin'))+row('Reward',range+' Gold');
  c.hidden=false;c.offsetHeight;c.classList.add('on')};
