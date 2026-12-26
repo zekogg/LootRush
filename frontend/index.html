@@ -69,7 +69,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .ld-b{position:absolute;left:0;right:0;top:calc(50% + min(37.5vw,150px,21vh) + 14px);display:flex;flex-direction:column;align-items:center}
 .ld-n{font:800 30px/1 var(--font);letter-spacing:.05em;text-transform:uppercase;color:#fff;text-shadow:0 2px 0 #0a3a9c,0 3px 0 #0a3a9c,0 5px 14px rgba(3,20,90,.55)}
 .ld-p{width:200px;height:12px;margin-top:18px;border-radius:6px;overflow:hidden;background:#07287a;box-shadow:0 0 0 2px #fff,0 5px 12px rgba(3,20,90,.35)}
-.ld-p i{display:block;height:100%;border-radius:6px;transform:translateX(-100%);background:linear-gradient(180deg,#ffe68a,#ffc21f 50%,#f29a00)}
+.ld-p i{display:block;height:100%;border-radius:6px;transform:translateX(-100%);transition:transform .1s linear;background:linear-gradient(180deg,#ffe68a,#ffc21f 50%,#f29a00)}
 .ld-t{margin-top:12px;font:700 12.5px/1 var(--font);color:#fff;text-shadow:0 1px 2px #06308a;font-variant-numeric:tabular-nums}
 @keyframes ldGl{from{opacity:.6;transform:scale(.94)}to{opacity:1;transform:scale(1.05)}}
 @keyframes ldFl{from{transform:translateY(4px)}to{transform:translateY(-4px)}}
@@ -156,7 +156,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .hw-sup:active{transform:translateY(3px);box-shadow:0 1px 0 #0d131b,inset 0 1px 0 rgba(255,255,255,.08)}
 .vf-cv{position:absolute;left:50%;top:50%;z-index:1;pointer-events:none}
 .pill{display:flex;align-items:center;gap:6px;height:31px;padding:0 12px 0 4px;border-radius:16px;background:#212b38;border:1px solid var(--line)}
-.usdtCoin{display:block;flex:none;width:23px;height:23px;border-radius:50%;background:url(usdt.png) center/contain no-repeat}
+.usdtCoin{display:block;flex:none;width:23px;height:23px;border-radius:50%;background:var(--usdt) center/contain no-repeat}
 .pills{display:flex;align-items:center;gap:8px}
 .pill[role=button]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}.pill[role=button]:active{background:#2c394a}.pill[role=button]:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 .goldCoin,.fly{background:var(--coin) center/100% 100% no-repeat}
@@ -1036,7 +1036,8 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 
 <div class="stagewrap"><div class="phone" id="phone">
 
-  <!-- Loading screen: 4 s, then it fades out and is removed. Its own small script, so it always closes even if the app fails to start -->
+  <!-- Loading screen: follows what really arrives (loadingStep), 2 to 8 s, then it fades out and is removed. Its own small script, so it
+       always closes even if the app fails to start -->
   <div class="ld" id="ld" role="status" aria-label="Loading Loot Rush">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="ldG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".45" stop-color="#ffc822"/><stop offset="1" stop-color="#ee9400"/></linearGradient><g id="ldC"><ellipse cx="22" cy="18.6" rx="21" ry="14" fill="#b96a00"/><ellipse cx="22" cy="14.6" rx="21" ry="14" fill="url(#ldG)"/><ellipse cx="22" cy="14.6" rx="14.6" ry="9.6" fill="none" stroke="#be6e00" stroke-opacity=".75" stroke-width="1.8"/></g></defs></svg>
     <div class="ld-ry"></div><div class="ld-dt a"></div><div class="ld-dt b"></div>
@@ -1045,13 +1046,17 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
     <div class="ld-b" aria-hidden="true"><div class="ld-n">Loot Rush</div><div class="ld-p"><i></i></div><div class="ld-t">Loading… 0%</div></div>
   </div>
   <script>
-  (function(){var LOAD_MS=4000,el=document.getElementById('ld'),bar=el.querySelector('.ld-p i'),tx=el.querySelector('.ld-t'),t0=performance.now(),iv;
-   var K=[[0,0],[.18,.27],[.32,.38],[.55,.71],[.72,.82],[.93,1],[1,1]]; /* [part of the time, part of the bar] */
-   var at=function(t){for(var i=1;i<K.length;i++)if(t<=K[i][0]){var a=K[i-1],b=K[i];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0])}return 1};
-   if(bar.animate)bar.animate(K.map(function(k){return{offset:k[0],transform:'translateX('+(k[1]*100-100)+'%)'}}),{duration:LOAD_MS,fill:'forwards'});
-   iv=setInterval(function(){tx.textContent='Loading… '+Math.round(at((performance.now()-t0)/LOAD_MS)*100)+'%'},60);
+  (function(){var MIN=2000,MAX=8000,PICS=2000, /* PICS: how long the pictures may still take after the player's data */
+    el=document.getElementById('ld'),bar=el.querySelector('.ld-p i'),tx=el.querySelector('.ld-t'),t0=performance.now(),last=t0,done=0,p=0,iv;
+   var part={page:.15,user:.4,pics:.15,anim:.3}; /* each step's part of the bar */
+   /* loadingStep('user') = that step is over; loadingStep() = nothing more to wait for */
+   window.loadingStep=function(s){if(!s)done=1;else if(part[s]){done+=part[s];part[s]=0;if(s==='user')setTimeout(function(){done=1},PICS)}};
    window.closeLoading=function(now){if(!el)return;var e=el;el=null;clearInterval(iv);e.classList.add('out');setTimeout(function(){e.remove()},now?0:400);window.dispatchEvent(new Event('loading-done'))};
-   setTimeout(function(){window.closeLoading()},LOAD_MS)})();
+   /* the bar goes to what is done; while it waits it creeps on a little, slower and slower, and only the last step fills it */
+   iv=setInterval(function(){var now=performance.now(),t=now-t0;if(t>MAX-400||done>.999)done=1;
+    p=Math.max(p,Math.min(1,t/MIN,done+(1-done)*.5*(1-Math.exp(-t/4000)),p+(now-last)/500));last=now;
+    bar.style.transform='translateX('+(p*100-100)+'%)';tx.textContent='Loading… '+Math.floor(p*100)+'%';
+    if(p===1){clearInterval(iv);setTimeout(function(){window.closeLoading()},120)}},50)})();
   </script>
 
   <div id="sky" aria-hidden="true"></div>
@@ -1502,8 +1507,18 @@ const Coin=(()=>{const TAU=Math.PI*2;
   document.documentElement.style.setProperty(name,`url(${c.toDataURL()})`)}
  return {draw}})();
 /* animated icons: where the Lottie player cannot run (iOS before 16.4, old WebViews), a canvas with data-still shows that image instead */
+/* First page: what could not be downloaded is asked for again after 3 and 10 s, behind the player's back. first() is called after the first
+   try, good or bad: the loading screen waits for no more than that */
+const keepTrying=window.keepTrying=async(go,first=()=>{})=>{for(const ms of[3e3,1e4,0])try{return await go()}catch(e){if(!ms)throw e;first();await new Promise(r=>setTimeout(r,ms))}finally{first()}};
+{const getPic=im=>{let n=0;return()=>new Promise((ok,no)=>{if(!n++&&im.complete&&im.src)return im.naturalWidth?ok():no(new Error(im.src));im.onload=ok;im.onerror=()=>no(new Error(im.src));if(n>1)im.src=im.src})};
+ const pics=[...document.querySelectorAll('.top img,.view[data-v="earn"] img')].map(im=>new Promise(r=>keepTrying(getPic(im),r).catch(()=>{})));
+ /* the USDT coin is a background, which the browser never asks for again: it is set once the picture is here */
+ pics.push(new Promise(r=>keepTrying(()=>new Promise((ok,no)=>{const im=new Image();im.onload=ok;im.onerror=no;im.src='usdt.png'}),r).then(()=>document.documentElement.style.setProperty('--usdt','url(usdt.png)'),()=>{})));
+ Promise.all(pics).then(()=>loadingStep('pics'))}
+
 const LOTTIE_OK='DecompressionStream' in window&&typeof WebAssembly==='object'&&'transferControlToOffscreen' in HTMLCanvasElement.prototype;
-if(!LOTTIE_OK)document.querySelectorAll('canvas[data-lottie][data-still]').forEach(c=>{c.removeAttribute('data-lottie');c.style.background=`url(${c.dataset.still}) center/contain no-repeat`});
+const lottieStills=window.lottieStills=never=>{document.querySelectorAll('canvas[data-lottie][data-still]').forEach(c=>{if(never)c.removeAttribute('data-lottie');c.style.background=`url(${c.dataset.still}) center/contain no-repeat`});loadingStep('anim')};
+if(!LOTTIE_OK)lottieStills(true);
 
 /* ---------- character slot: 'idle' when stopped, 'run' while mining ----------
    The .tgs (Lottie) players get registered in Mascot.players = {idle, run}; only the visible one plays. */
@@ -1518,8 +1533,9 @@ window.Mascot=Mascot;
    Earn is opened again while mining is stopped, it starts over from its first frame (while mining it just keeps going). */
 {const c=$('#orb .mx'),IDLE=.5;
  if(c.dataset.lottie){const lib=()=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise(r=>addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true}));
-  lib().then(L=>L.mount(c,c.dataset.lottie,{loop:true,autoplay:false})).then(async p=>{
-    const loaded=new Promise(r=>p.addEventListener('load',r,{once:true}));if(!(await p.isLoaded))await loaded;
+  const over=()=>loadingStep('anim');
+  lib().then(L=>keepTrying(()=>L.mount(c,c.dataset.lottie,{loop:true,autoplay:false}).catch(e=>{over();throw e}))).then(async p=>{
+    const loaded=new Promise(r=>p.addEventListener('load',r,{once:true}));if(!(await p.isLoaded))await loaded;over();
     /* pause() means either "mining stopped" (keep looping slowly) or Mascot.hold (tab hidden / left Earn: really pause) */
     Mascot.players.run={play:()=>{p.setSpeed(1);p.play()},
                         pause:()=>{if(Mascot.hold){p.pause();return}p.setSpeed(IDLE);p.play()}};
@@ -2188,19 +2204,21 @@ const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).to
   askSet=true;setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
 /* opening the app: the account, then a blocked screen, or the welcome gift (welcome.js) if it was not collected yet */
 const loadUser=async(n=0)=>{let d;
-  try{d=await srv('user',{device_id:getDeviceId(),platform:tg.platform,friends:frOld('at')})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else retryUser=true;return}
+  try{d=await srv('user',{device_id:getDeviceId(),platform:tg.platform,friends:frOld('at')})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else{retryUser=true;loadingStep()}return}
+  if(!d.user)loadingStep(); /* a blocked account: its screen covers everything */
   if(d.phone_only)return blockedScreen('phone');
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
   if(d.linked)return blockedScreen('link',{account:d.linked.account});
   setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);promo=d.user.promo;amb=d.user.ambassador;adminWaiting(amb.waiting);setVip(d.user.vip);prof=d.user.profile;drawProfile();setAds(d.user.ads);
   if(d.user.gift){window.LR_GIFT={gold:d.user.gift,collect:()=>{const take=n=>srv('gift').then(setBalance,e=>{if(e.message==='not_available')loadUser();else if(n)setTimeout(()=>take(n-1),3000)});take(2);askMessages()}};
-    const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}
-  else if($('#ld')&&!$('.ld.out'))addEventListener('loading-done',askMessages,{once:true});else askMessages()};
+    const s=document.createElement('script');s.src='welcome.js';s.onload=s.onerror=()=>loadingStep('user');document.head.appendChild(s);return}
+  loadingStep('user');
+  if($('#ld')&&!$('.ld.out'))addEventListener('loading-done',askMessages,{once:true});else askMessages()};
 /* still no answer after 3 tries: once more when the player comes back to the app */
 let retryUser=false;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&retryUser){retryUser=false;loadUser()}});
-render();
+render();loadingStep('page');
 /* not while maintenance hides the app */
-if(tg?.initData&&!(MAINTENANCE_MODE&&tg.initDataUnsafe?.user?.id!==MAINTENANCE_ADMIN_ID))loadUser();
+if(tg?.initData&&!(MAINTENANCE_MODE&&tg.initDataUnsafe?.user?.id!==MAINTENANCE_ADMIN_ID))loadUser();else loadingStep('user');
 
 /* ---------- Canvas 2D art (planet + moon), drawn at 3x+ for crisp edges ---------- */
 /* hi-res Canvas 2D art: drawSaturn(canvas), drawMoon(canvas). Canvas CSS size is read from width/height attrs. */
@@ -3382,7 +3400,7 @@ const GAMES=[
 /* Weekly Rewards label: shine once per trophy loop, at the moment the trophy sparkles (frame 50 of 180) */
 {const c=$('#lbOpen canvas'),t=$('#lbOpen .lb-otx'),AT=50;
  if(c.dataset.lottie){const lib=()=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise(r=>addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true}));
-  lib().then(L=>L.mount(c,c.dataset.lottie)).then(p=>{let prev=0;p.addEventListener('frame',e=>{const f=e.currentFrame;
+  lib().then(L=>keepTrying(()=>L.mount(c,c.dataset.lottie))).then(p=>{let prev=0;p.addEventListener('frame',e=>{const f=e.currentFrame;
    if(prev<AT&&f>=AT){t.classList.remove('sh');void t.offsetWidth;t.classList.add('sh')}prev=f})}).catch(()=>{})}}
 
 /* ---------- meteor: every ~3.5 s while Earn is visible ---------- */
@@ -3553,8 +3571,12 @@ function part(c,w){const r=R(5),X=50,Y=50,P=Math.PI;
               LRLottie.scan(root) mounts [data-lottie] canvases added later (e.g. rows rendered from data).
      The page fires 'lottie-ready' on window once LRLottie exists. -->
 <script type="module">
-import {DotLottieWorker} from './vendor/dotlottie/index.js';
-DotLottieWorker.setWasmUrl(new URL('vendor/dotlottie/dotlottie-player.wasm', location.href).href);
+/* The player's two files. One that failed is asked for again (still pictures until then); the script under another address, because the
+   browser does not ask twice for the same one. The .wasm is downloaded here and not by the player, which would not try again */
+const player=async n=>{const [m,w]=await Promise.all([import('./vendor/dotlottie/index.js'+(n?'?'+n:'')),
+    fetch('vendor/dotlottie/dotlottie-player.wasm').then(r=>{if(!r.ok)throw new Error('wasm '+r.status);return r.arrayBuffer()})]);
+  m.DotLottieWorker.setWasmUrl(URL.createObjectURL(new Blob([w],{type:'application/wasm'})));return m};
+let tries=0;const {DotLottieWorker}=await keepTrying(()=>player(tries++).catch(e=>{lottieStills();throw e}));
 /* The library lets its worker draw straight into the page's canvas (OffscreenCanvas). In Telegram on Android that breaks once another page has been
    opened over the app and closed (a Tx page): the phone's browser fails to make such a canvas's pictures, the graphics memory of the whole app is
    lost with every try, and all moving parts turn into white boxes. So the worker only computes the picture, in memory, and sends it here; a normal
@@ -3585,11 +3607,11 @@ const load=src=>{
     const r=await fetch(src);if(!r.ok)throw new Error(src+' → '+r.status);
     if(/\.tgs$/i.test(src))return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
     if(/\.json$/i.test(src))return r.text();
-    return r.arrayBuffer()})());
+    return r.arrayBuffer()})().catch(e=>{files.delete(src);throw e}));
   return files.get(src)};
 const mount=async(canvas,src,o={})=>{
   if(canvas._lottie)return canvas._lottie;
-  canvas._lottie=(async()=>{const data=await load(src);screen(canvas);return new DotLottieWorker({canvas,data,loop:o.loop!==false,autoplay:o.autoplay!==false,speed:o.speed||1,
+  canvas._lottie=(async()=>{const data=await load(src);if(canvas.dataset.still)canvas.style.background='';screen(canvas);return new DotLottieWorker({canvas,data,loop:o.loop!==false,autoplay:o.autoplay!==false,speed:o.speed||1,
     workerId:'lr',renderConfig:{autoResize:true,freezeOnOffscreen:true}})})();
   canvas._lottie.catch(e=>{canvas._lottie=null;console.warn('[lottie]',e);if(canvas.dataset.still)canvas.style.background=`url(${canvas.dataset.still}) center/contain no-repeat`});
   return canvas._lottie};
