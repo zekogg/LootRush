@@ -33,10 +33,10 @@ const P={telegram:{n:'Telegram',k:'#4cb6ff',ph:'https://t.me/YourChannel/123',ic
  x:{n:'X',k:'#e7ecf3',ph:'https://x.com/yourname/status/123',ic:F('<path d="M17.7 3.5h3.1l-6.8 7.8 8 10.2h-6.3l-4.9-6.2-5.6 6.2H2.1l7.3-8.3L1.8 3.5h6.4l4.4 5.7zm-1.1 16.2h1.7L7.3 5.2H5.5z"/>')},
  youtube:{n:'YouTube',k:'#ff5a5f',ph:'https://youtu.be/abc123',ic:F('<path d="M22.5 7.2a2.8 2.8 0 0 0-2-2C18.8 4.7 12 4.7 12 4.7s-6.8 0-8.5.5a2.8 2.8 0 0 0-2 2C1 8.9 1 12 1 12s0 3.1.5 4.8a2.8 2.8 0 0 0 2 2c1.7.5 8.5.5 8.5.5s6.8 0 8.5-.5a2.8 2.8 0 0 0 2-2C23 15.1 23 12 23 12s0-3.1-.5-4.8zM9.8 15.3V8.7l5.7 3.3z"/>')}};
 const KIND={post:['Post',S('<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M9.5 11.5h6M9.5 15.5h6"/>')],video:['Video',S('<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5z"/>')]};
-/* app: srv (the signed request), say (a toast), link (opens a link), now() (the server's time), conf (the limits) */
-const make=({srv,say,link:openUrl,conf,now})=>{
-/* list: null = not loaded yet; at: when it was; next: when the player can send again */
-let kind='post',plat='telegram',list=null,at=0,failed=false,next=0,found=null,busy=false;
+/* app: srv (the signed request), cache (Section Cache of My Requests), say (a toast), link (opens a link), now() (the server's time), conf (the limits) */
+const make=({srv,cache,say,link:openUrl,conf,now})=>{
+/* list: null = not loaded yet; next: when the player can send again */
+let kind='post',plat='telegram',list=null,failed=false,next=0,found=null,busy=false;
 const q=(k,ic,b,t)=>`<div class="am-q"><i style="--k:${k}">${S(ic)}</i><div><b>${b}</b><span>${t}</span></div></div>`,range=`${num(conf.min)} – ${num(conf.max)}`;
 w.querySelector('.am-in').innerHTML=`<div class="am-hero">${ART}<div><b>Share Loot Rush, earn Gold</b><span>Post about the bot on your channel and get paid for it</span></div></div>
 <div class="am-l">Requirements</div><div class="am-c">
@@ -60,9 +60,9 @@ const draw=()=>{const l=$('#amL').value.trim(),ok=RX[plat].test(l),left=Math.max
 const card=r=>{const [t,k]=r.status==='paid'?[`<span class="goldCoin"></span>Paid ${num(r.gold)}`,'#3ddc96']:r.status==='rejected'?['Rejected','#ff7b88']:['In Review','#ffb84d'];
  return `<div class="am-r"><div class="am-o"><i style="--k:${r.platform==='x'?'#0f141b':r.platform==='youtube'?'#e5383d':'#2a9df0'}">${P[r.platform].ic}</i><button type="button" data-a="view" data-k="${r.id}"><b>${esc(r.link.replace(/^https:\/\/(www\.)?/,''))}</b><span>${KIND[r.kind][0]} · ${new Date(r.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}</span></button><span class="am-st" style="--k:${k}">${t}</span></div>${r.status==='rejected'?`<div class="am-re"><p>${r.reason?'Reason: '+esc(r.reason):'No reason was given'}</p></div>`:''}</div>`};
 const drawList=()=>{$('#amR').innerHTML=list&&list.length?`<div class="am-c">${list.map(card).join('')}</div>`:`<div class="am-c am-e">${list?'No requests yet':failed?'Could not load your requests':'Loading…'}</div>`};
-const take=d=>{list=d.requests;next=d.next_at;at=now();drawList();draw()};
-/* asked for when the page is opened, at most once a minute */
-const load=async()=>{if(list&&now()-at<6e4)return;try{take(await srv('ambassador'))}catch(_){failed=true;drawList()}};
+const take=d=>{list=d.requests;next=d.next_at;drawList();draw()};
+/* asked for when the page is opened, then kept 10 min on the phone */
+const load=async()=>{const kept=cache.get();if(kept)return take(kept);try{const d=await srv('ambassador');cache.set(d);take(d)}catch(_){failed=true;drawList()}};
 const row=(a,b,x='')=>`<div><span>${a}</span><b class="${x}">${b}</b></div>`,span=ms=>{const m=Math.ceil(ms/6e4),h=Math.floor(m/60);return h>=24?Math.floor(h/24)+'d '+h%24+'h':h?h+'h '+m%60+'m':m+'m'};
 const ask=()=>{const f=found;c.querySelector('.vb-l').innerHTML=row('Type',KIND[f.kind][0])+row('Platform',P[f.platform].n)+(f.channel?row('Channel',esc(f.channel)):'')+(f.members?row('Members',num(f.members)):'')+row('Link',esc(f.link.replace('https://','')),'lk')+(f.posted?row('Posted',span(now()-f.posted)+' ago'):'')+(f.invite?row('Your invite link','✓ Found','ok'):row('Your invite link','Checked by the admin'))+row('Reward',range+' Gold');
  c.hidden=false;c.offsetHeight;c.classList.add('on')};
@@ -70,13 +70,13 @@ const ask=()=>{const f=found;c.querySelector('.vb-l').innerHTML=row('Type',KIND[
 const ERR=(e,d)=>({network:'No connection. Please try again',try_later:'Telegram did not answer. Please try again',invalid_link:`This is not a link of a ${P[plat].n} post`,not_a_channel:'Send a post of a public channel',post_not_found:'This post was not found',
  few_members:`Your channel needs more than ${num(conf.members)} members`,no_invite:'Your invite link is not in the post',too_new:`You can submit it in ${span(d.wait_ms)}`,too_old:`This post is older than ${conf.max_days} days`,
  already_sent:'This post was already sent',channel_wait:`This channel can send again in ${span(d.channel_at-now())}`,wait:'You have to wait for the timer'}[e]||'Something went wrong');
-const no=e=>{const d=e.data||{};if(d.next_at){next=d.next_at;at=0}if(e.message!=='blocked')say(ERR(e.message,d))};
+const no=e=>{const d=e.data||{};if(/^(network|server_error)$/.test(e.message))cache.clear();if(d.next_at){next=d.next_at;cache.clear();load()}if(e.message!=='blocked')say(ERR(e.message,d))};
 /* a link of another platform chooses that platform */
 w.addEventListener('input',()=>{const l=$('#amL').value.trim();plat=Object.keys(RX).find(k=>RX[k].test(l))||plat;draw()});
 w.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,k=b.dataset.k;if(a==='kind')kind=k;if(a==='plat')plat=k;if(a==='view')return openUrl(list.find(r=>r.id===+k).link);
  if(a==='send'){if(busy)return;busy=true;draw();try{found=(await srv('ambassador/check',{kind,platform:plat,link:$('#amL').value.trim()})).post;ask()}catch(x){no(x)}busy=false}draw()});
 const ok=c.querySelector('.am-ok');ok.addEventListener('click',async()=>{if(ok.disabled)return;ok.disabled=true;ok.textContent='Sending…';
- try{take(await srv('ambassador/send',{kind:found.kind,platform:found.platform,link:found.link}));$('#amL').value='';draw();say('Sent for review')}catch(e){no(e);draw()}
+ try{const d=await srv('ambassador/send',{kind:found.kind,platform:found.platform,link:found.link});cache.set(d);take(d);$('#amL').value='';draw();say('Sent for review')}catch(e){no(e);draw()}
  c.querySelector('.ws-x').click();ok.disabled=false;ok.textContent='Confirm & Submit'});
 setInterval(()=>{if(w.classList.contains('on')&&next>now()-1500)draw()},1000);
 return {open(){draw();drawList();w.querySelector('.ws-sheet').scrollTop=0;w.hidden=false;w.offsetHeight;w.classList.add('on');load()}}};

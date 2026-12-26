@@ -42,12 +42,12 @@ textarea.pm-i{height:132px;padding:11px 13px;line-height:1.45;resize:none}.pm-i+
 .pm-re{margin-top:10px;padding:9px 11px;border-radius:12px;background:rgba(255,90,106,.09);color:#ffb0b7;font:500 12px/1.45 var(--font);overflow-wrap:anywhere}`;
 document.head.appendChild(css);
 
-/* app: srv (the signed request), stored (a balance from the server), say (a toast), link (opens a link), conf (prices in millionths of
+/* app: srv (the signed request), cache (Section Cache of My Orders), stored (a balance from the server), say (a toast), link (opens a link), conf (prices in millionths of
    a USDT, limits), balance() in USDT */
-const make=({srv,stored,say,link:openUrl,conf,balance})=>{
+const make=({srv,cache,stored,say,link:openUrl,conf,balance})=>{
 const PRICE={per100:conf.per100/1e6,post:conf.post/1e6,broadcast:conf.broadcast/1e6},REWARD=conf.reward,MIN=conf.min,MAX=conf.max,NEWS='Loot Rush News',BOT='@Loot_RushBot',IMG_MAX=1048576;
-/* orders: null = not loaded yet; at: when they were */
-let type='task',tab='add',image=null,busy=false,orders=null,at=0,failed=false;
+/* orders: null = not loaded yet */
+let type='task',tab='add',image=null,busy=false,orders=null,failed=false;
 const S=d=>`<svg viewBox="0 0 24 24" class="pm-s" aria-hidden="true">${d}</svg>`,US='<span class="usdtCoin"></span>';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=n=>Number(n).toLocaleString('en-US');
 const usd=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:3})+' USDT';
@@ -137,9 +137,9 @@ const card=o=>{const [s,k]=ST[o.state],body=`<b dir="auto">${esc(o.title)}</b>${
   (o.state==='rejected'?`<div class="pm-re">${o.reason?`Reason: ${esc(o.reason)}<br>`:''}${usd(o.price/1e6)} went back to your balance.</div>`:'')+'</div>'};
 const drawOrders=()=>{const none=t=>`<div class="em on" style="--c:#a98bff"><div class="em-i">${S('<path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.500 8.500h5M9.500 12.500h5"/>').replace('pm-s','em-s')}</div><b>${t}</b></div>`;
  $('#pmOrd').innerHTML=!orders?none(failed?'Could not load your orders. Try again':'Loading…'):orders.length?orders.map(card).join(''):none('No orders yet')};
-/* asked for when the tab is opened, at most once a minute */
-let asking=false;const loadOrders=async()=>{failed=false;drawOrders();if(asking||orders&&Date.now()-at<6e4)return;asking=true;
- try{orders=(await srv('promo/orders')).orders;at=Date.now()}catch(e){failed=true}asking=false;drawOrders()};
+/* asked for when the tab is opened, then kept 10 min on the phone */
+let asking=false;const loadOrders=async()=>{failed=false;const kept=cache.get();orders=kept||orders;drawOrders();if(asking||kept)return;asking=true;
+ try{orders=(await srv('promo/orders')).orders;cache.set(orders)}catch(e){failed=true}asking=false;drawOrders()};
 
 const ERR={insufficient_funds:'Not enough USDT',too_many_pending:'You already have 3 orders under review',invalid_link:'Use a full link that starts with https://',invalid_button_link:'Telegram does not accept this button link',
  invalid_button_text:'Add both the button text and its link',invalid_image:'This image can’t be used, choose another one',send_failed:'Could not send your order, nothing was paid. Try again',
@@ -149,10 +149,10 @@ const submit=t=>{if(busy)return;const price=priceOf(t),p=t==='post'?'pmP':'pmM';
  const q=(t==='task'?`Pay ${usd(price)} for ${num(o.executions)} executions?`:t==='post'?`Pay ${usd(price)} to publish this post in ${NEWS}?`:`Pay ${usd(price)} to send this message to all players?`)+'\n\nThe admin reviews your order. If it is rejected, your USDT comes back to you.';
  const go=async()=>{if(busy)return;busy=true;draw();let data=o;
   if(t==='post'){data=new FormData();for(const k in o)data.append(k,o[k]);if(image)data.append('image',image.blob,'post.jpg')} /* the image goes as a file */
-  try{const d=await srv('promo/create',data);if(orders)orders.unshift(d.order);
+  try{const d=await srv('promo/create',data);orders=cache.get()||orders;if(orders){orders.unshift(d.order);cache.keep()}
    (t==='task'?['pmT','pmD','pmL']:['T','X','B','L'].map(k=>p+k)).forEach(i=>$('#'+i).value='');if(t==='task')$('#pmE').value=MIN;if(t==='post')setImage(null);
    try{if(v('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}busy=false;stored(d);draw();say('Order sent for review');setTab('orders')}
-  catch(e){busy=false;stored(e.data||{});draw();if(e.message==='network'||e.message==='server_error'){at=0;say('No answer. Look in My Orders before you try again')}else{const m=ERR[e.message];if(m!=='')say(m||'Something went wrong')}}};
+  catch(e){busy=false;stored(e.data||{});draw();if(e.message==='network'||e.message==='server_error'){cache.clear();say('No answer. Look in My Orders before you try again')}else{const m=ERR[e.message];if(m!=='')say(m||'Something went wrong')}}};
  if(v('6.2'))tg.showConfirm(q,y=>{if(y)go()});else if(confirm(q))go()};
 const A={tab:b=>setTab(b.dataset.k),type:b=>setType(b.dataset.k),exec:b=>{$('#pmE').value=b.dataset.k;draw()},noimg:()=>setImage(null),dep:()=>{document.activeElement?.blur?.();document.querySelector('#wlDep').click()},pay:b=>submit(b.dataset.t2),view:b=>openUrl(orders.find(o=>o.id===+b.dataset.k).post_url)};
 w.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b)});
