@@ -34,7 +34,7 @@ const P={telegram:{n:'Telegram',k:'#4cb6ff',ph:'https://t.me/YourChannel/123',ic
  youtube:{n:'YouTube',k:'#ff5a5f',ph:'https://youtu.be/abc123',ic:F('<path d="M22.5 7.2a2.8 2.8 0 0 0-2-2C18.8 4.7 12 4.7 12 4.7s-6.8 0-8.5.5a2.8 2.8 0 0 0-2 2C1 8.9 1 12 1 12s0 3.1.5 4.8a2.8 2.8 0 0 0 2 2c1.7.5 8.5.5 8.5.5s6.8 0 8.5-.5a2.8 2.8 0 0 0 2-2C23 15.1 23 12 23 12s0-3.1-.5-4.8zM9.8 15.3V8.7l5.7 3.3z"/>')}};
 const KIND={post:['Post',S('<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M9.5 11.5h6M9.5 15.5h6"/>')],video:['Video',S('<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5z"/>')]};
 /* app: srv (the signed request), cache (Section Cache of My Requests), say (a toast), link (opens a link), now() (the server's time), conf (the limits) */
-const make=({srv,cache,say,link:openUrl,conf,now})=>{
+const make=({srv,waiting,cache,say,link:openUrl,conf,now})=>{
 /* list: null = not loaded yet; next: when the player can send again */
 let kind='post',plat='telegram',list=null,failed=false,next=0,found=null,busy=false;
 const q=(k,ic,b,t)=>`<div class="am-q"><i style="--k:${k}">${S(ic)}</i><div><b>${b}</b><span>${t}</span></div></div>`,range=`${num(conf.min)} – ${num(conf.max)}`;
@@ -56,7 +56,7 @@ const pad=n=>String(n).padStart(2,'0');
 const draw=()=>{const l=$('#amL').value.trim(),ok=RX[plat].test(l),left=Math.max(0,next-now()),b=$('.am-go');
  w.querySelectorAll('.am-tg button').forEach(e=>{const on=e.dataset.k===(e.dataset.a==='kind'?kind:plat);e.classList.toggle('on',on);e.setAttribute('aria-pressed',on)});
  $('#amL').placeholder=P[plat].ph;$('#amN').textContent=l&&!ok?`This is not a link of a ${P[plat].n} post`:plat==='telegram'?'Public channels only':'The full link of your post';$('#amN').classList.toggle('er',!!l&&!ok);
- const s=Math.ceil(left/1000);b.disabled=!ok||busy||left>0;b.textContent=left?`Next request in ${pad(Math.floor(s/3600))}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`:busy?'Checking…':'Submit Request'};
+ const s=Math.ceil(left/1000);b.disabled=!ok||busy||left>0;b.textContent=left?`Next request in ${pad(Math.floor(s/3600))}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`:'Submit Request'};
 const card=r=>{const [t,k]=r.status==='paid'?[`<span class="goldCoin"></span>Paid ${num(r.gold)}`,'#3ddc96']:r.status==='rejected'?['Rejected','#ff7b88']:['In Review','#ffb84d'];
  return `<div class="am-r"><div class="am-o"><i style="--k:${r.platform==='x'?'#0f141b':r.platform==='youtube'?'#e5383d':'#2a9df0'}">${P[r.platform].ic}</i><button type="button" data-a="view" data-k="${r.id}"><b>${esc(r.link.replace(/^https:\/\/(www\.)?/,''))}</b><span>${KIND[r.kind][0]} · ${new Date(r.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}</span></button><span class="am-st" style="--k:${k}">${t}</span></div>${r.status==='rejected'?`<div class="am-re"><p>${r.reason?'Reason: '+esc(r.reason):'No reason was given'}</p></div>`:''}</div>`};
 const drawList=()=>{$('#amR').innerHTML=list&&list.length?`<div class="am-c">${list.map(card).join('')}</div>`:`<div class="am-c am-e">${list?'No requests yet':failed?'Could not load your requests':'Loading…'}</div>`};
@@ -74,10 +74,10 @@ const no=e=>{const d=e.data||{};if(/^(network|server_error)$/.test(e.message))ca
 /* a link of another platform chooses that platform */
 w.addEventListener('input',()=>{const l=$('#amL').value.trim();plat=Object.keys(RX).find(k=>RX[k].test(l))||plat;draw()});
 w.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,k=b.dataset.k;if(a==='kind')kind=k;if(a==='plat')plat=k;if(a==='view')return openUrl(list.find(r=>r.id===+k).link);
- if(a==='send'){if(busy)return;busy=true;draw();try{found=(await srv('ambassador/check',{kind,platform:plat,link:$('#amL').value.trim()})).post;ask()}catch(x){no(x)}busy=false}draw()});
-const ok=c.querySelector('.am-ok');ok.addEventListener('click',async()=>{if(ok.disabled)return;ok.disabled=true;ok.textContent='Sending…';
- try{const d=await srv('ambassador/send',{kind:found.kind,platform:found.platform,link:found.link});cache.set(d);take(d);$('#amL').value='';draw();say('Sent for review')}catch(e){no(e);draw()}
- c.querySelector('.ws-x').click();ok.disabled=false;ok.textContent='Confirm & Submit'});
+ if(a==='send'){if(busy)return;busy=true;draw();try{found=(await waiting(b,srv('ambassador/check',{kind,platform:plat,link:$('#amL').value.trim()}))).post;ask()}catch(x){no(x)}busy=false}draw()});
+const ok=c.querySelector('.am-ok');ok.addEventListener('click',async()=>{if(ok.disabled)return;ok.disabled=true;
+ try{const d=await waiting(ok,srv('ambassador/send',{kind:found.kind,platform:found.platform,link:found.link}));cache.set(d);take(d);$('#amL').value='';draw();say('Sent for review')}catch(e){no(e);draw()}
+ c.querySelector('.ws-x').click();ok.disabled=false});
 setInterval(()=>{if(w.classList.contains('on')&&next>now()-1500)draw()},1000);
 return {open(){draw();drawList();w.querySelector('.ws-sheet').scrollTop=0;w.hidden=false;w.offsetHeight;w.classList.add('on');load()}}};
 let page=null;window.LRAmb={open(app){page=page||make(app);page.open()}};

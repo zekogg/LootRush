@@ -21,7 +21,8 @@ const css=document.createElement('style');css.textContent=`
 .pm-ty .on{background:color-mix(in srgb,var(--k) 15%,#1f2935);box-shadow:inset 0 0 0 1.5px var(--k)}
 .pm-ic{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(180deg,var(--k),var(--k2));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 10px rgba(0,0,0,.25)}.pm-ic svg{width:21px;height:21px}
 .pm-ty b{margin-top:5px;font:700 min(12.5px,3.4vw)/1.2 var(--font);white-space:nowrap}.pm-ty span:last-child{color:#7fe3b4;font:700 min(11.5px,3.1vw) var(--font);white-space:nowrap}
-.pm-wh{display:flex;align-items:center;gap:12px}.pm-wh div{flex:1;min-width:0}.pm-wh b{display:block;font:800 14.5px var(--font)}.pm-wh p{margin:3px 0 0;color:var(--hint);font:500 12px/1.4 var(--font)}
+.pm-wh{position:relative;display:flex;align-items:center;gap:12px}.pm-wh div{flex:1;min-width:0}.pm-wh b{display:block;font:800 14.5px var(--font)}.pm-wh p{margin:3px 0 0;color:var(--hint);font:500 12px/1.4 var(--font)}
+.pm-up{position:absolute;top:8px;right:8px;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;color:#5ec4f3;background:rgba(94,196,243,.12);transition:transform .1s}.pm-up:active{transform:scale(.92)}.pm-up::before{content:"";position:absolute;inset:-8px}.pm-up svg{width:14px;height:14px;stroke-width:2.4}
 .pm-f+.pm-f{margin-top:14px}.pm-fh{display:flex;justify-content:space-between;margin:0 2px 6px;color:#cfd8e3;font:700 12.5px var(--font)}.pm-fh em,.pm-fh i{color:#7d8ea4;font-style:normal;font-weight:600}.pm-fh i{font-variant-numeric:tabular-nums}
 .pm-i{display:block;box-sizing:border-box;width:100%;height:46px;padding:0 13px;border:1px solid #2c3747;border-radius:14px;outline:0;background:#0f141b;color:#fff;font:600 14px var(--font);-webkit-appearance:none;appearance:none;transition:border-color .15s}.pm-i::placeholder{color:#5d6a7c}.pm-i:focus{border-color:#8d68f5}
 textarea.pm-i{height:132px;padding:11px 13px;line-height:1.45;resize:none}.pm-i+.pm-i{margin-top:8px}
@@ -44,7 +45,7 @@ document.head.appendChild(css);
 
 /* app: srv (the signed request), cache (Section Cache of My Orders), stored (a balance from the server), say (a toast), link (opens a link), conf (prices in millionths of
    a USDT, limits), balance() in USDT */
-const make=({srv,cache,stored,say,link:openUrl,conf,balance})=>{
+const make=({srv,waiting,cache,stored,say,link:openUrl,news,conf,balance})=>{
 const PRICE={per100:conf.per100/1e6,post:conf.post/1e6,broadcast:conf.broadcast/1e6},REWARD=conf.reward,MIN=conf.min,MAX=conf.max,NEWS='Loot Rush News',BOT='@Loot_RushBot',IMG_MAX=1048576;
 /* orders: null = not loaded yet */
 let type='task',tab='add',image=null,busy=false,orders=null,failed=false;
@@ -57,7 +58,7 @@ const T={
  post:{k:'#4cb6ff',k2:'#1c74e8',n:'Channel post',ic:S('<path d="M21.5 3 11 13.500"/><path d="M21.500 3 15 21.500l-4-8-8-4z"/>'),pr:usd(PRICE.post)},
  broadcast:{k:'#ffa24a',k2:'#ea6f12',n:'Bot broadcast',ic:S('<path d="M4 10v4a1 1 0 0 0 1 1h3l8 4.500v-15L8 9H5a1 1 0 0 0-1 1z"/><path d="M19.500 9.500a4 4 0 0 1 0 5"/>'),pr:usd(PRICE.broadcast)}};
 const icon=t=>`<span class="pm-ic" style="--k:${T[t].k};--k2:${T[t].k2}">${T[t].ic}</span>`;
-const where=(t,b,p)=>`<div class="pm-c pm-wh">${icon(t)}<div><b>${b}</b><p>${p}</p></div></div>`;
+const where=(t,b,p,x='')=>`<div class="pm-c pm-wh">${icon(t)}<div><b>${b}</b><p>${p}</p></div>${x}</div>`;
 const head=(id,n,o,max)=>`<div class="pm-fh"><label for="${id}">${n}${o?' <em>(optional)</em>':''}</label>${max?`<i data-n="${id}">0/${max}</i>`:''}</div>`;
 const inp=(id,ph,max,x='')=>`<input class="pm-i" id="${id}" maxlength="${max}" placeholder="${ph}" autocomplete="off" dir="auto" ${x}>`;
 const url='inputmode="url" autocapitalize="off" spellcheck="false"';
@@ -86,7 +87,7 @@ w.querySelector('.pm-in').innerHTML=`
    <div class="pm-f">${head('pmL','Link')}${inp('pmL','https://t.me/YourLink',256,url)}<p class="pm-h" id="pmLH"></p></div>
    <div class="pm-f">${head('pmE','Executions')}${inp('pmE','e.g. 100',6,'inputmode="numeric" value="100"')}<div class="pm-ch">${[100,500,1000,2000,3000,5000].map(n=>`<button type="button" data-a="exec" data-k="${n}">${num(n)}</button>`).join('')}</div><p class="pm-h" id="pmEH"></p></div>
    ${pay('task',`<div><span>Each player gets</span><b><span class="goldCoin"></span>${REWARD} Gold</b></div><div><span>Price per 100 executions</span><b>${usd(PRICE.per100)}</b></div>`,'The admin reviews every order. A rejected order is refunded in full.')}</div></div>
- <div data-f="post"><div class="pm-l">Where it is published</div>${where('post',NEWS,'Your post is published in our official Telegram channel.')}${message('pmP','post',800,'Post',TIP.pmP)}
+ <div data-f="post"><div class="pm-l">Where it is published</div>${where('post',NEWS,'Your post is published in our official Telegram channel.',`<button class="pm-up" type="button" data-a="news" aria-label="Open ${NEWS}">${S('<path d="M7 17 17 7M8.500 7H17v8.500"/>')}</button>`)}${message('pmP','post',800,'Post',TIP.pmP)}
   <div class="pm-c" style="margin-top:12px;padding-top:4px">${pay('post',`<div><span>Published in</span><b>${NEWS}</b></div>`,'The admin reviews every post. A rejected post is refunded in full.')}</div></div>
  <div data-f="broadcast"><div class="pm-l">Where it is sent</div>${where('broadcast',BOT,'Our bot sends your message to every player in a private chat.')}${message('pmM','broadcast',3500,'Message',TIP.pmM)}
   <div class="pm-c" style="margin-top:12px;padding-top:4px">${pay('broadcast','<div><span>Sent to</span><b>All players</b></div>','The admin reviews every message. A rejected message is refunded in full.')}</div></div>
@@ -109,7 +110,7 @@ const checkMsg=p=>{const t=val(p+'T'),x=val(p+'X'),b=val(p+'B'),l=val(p+'L'),lok
  const pb=$('#'+p+'PB');pb.hidden=!(b&&lok);pb.firstChild.textContent=b;return !!t&&!!x&&ok};
 const draw=()=>{const bal=balance(),ok={task:checkTask(),post:checkMsg('pmP'),broadcast:checkMsg('pmM')};
  all('[data-n]').forEach(i=>{const e=$('#'+i.dataset.n);i.textContent=e.value.length+'/'+e.maxLength});$('#pmBal').textContent=(Math.floor(bal*1e3+1e-6)/1e3).toFixed(3);
- all('.pm-go').forEach(b=>{const t=b.dataset.t2,low=ok[t]&&priceOf(t)>bal+1e-7;b.disabled=!ok[t]||busy;b.classList.toggle('dep',low);b.dataset.a=low?'dep':'pay';b.textContent=busy?'Sending…':low?'Not enough USDT · Deposit':'Pay & Submit'})};
+ all('.pm-go').forEach(b=>{const t=b.dataset.t2,low=ok[t]&&priceOf(t)>bal+1e-7;b.disabled=!ok[t]||busy;b.classList.toggle('dep',low);b.dataset.a=low?'dep':'pay';b.textContent=low?'Not enough USDT · Deposit':'Pay & Submit'})};
 const setType=t=>{type=t;all('.pm-ty button').forEach(b=>{const on=b.dataset.k===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});all('[data-f]').forEach(f=>f.hidden=f.dataset.f!==t)};
 const setTab=t=>{tab=t;all('.pm-tabs button').forEach(b=>{const on=b.dataset.k===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});$('#pmAdd').hidden=t!=='add';$('#pmOrd').hidden=t==='add';$('.ws-sheet').scrollTop=0;if(t==='orders')loadOrders()};
 /* image = {blob, url} */
@@ -149,12 +150,12 @@ const submit=t=>{if(busy)return;const price=priceOf(t),p=t==='post'?'pmP':'pmM';
  const q=(t==='task'?`Pay ${usd(price)} for ${num(o.executions)} executions?`:t==='post'?`Pay ${usd(price)} to publish this post in ${NEWS}?`:`Pay ${usd(price)} to send this message to all players?`)+'\n\nThe admin reviews your order. If it is rejected, your USDT comes back to you.';
  const go=async()=>{if(busy)return;busy=true;draw();let data=o;
   if(t==='post'){data=new FormData();for(const k in o)data.append(k,o[k]);if(image)data.append('image',image.blob,'post.jpg')} /* the image goes as a file */
-  try{const d=await srv('promo/create',data);orders=cache.get()||orders;if(orders){orders.unshift(d.order);orders.splice(10);cache.keep()}
+  try{const d=await waiting($('.pm-go[data-t2="'+t+'"]'),srv('promo/create',data));orders=cache.get()||orders;if(orders){orders.unshift(d.order);orders.splice(10);cache.keep()}
    (t==='task'?['pmT','pmD','pmL']:['T','X','B','L'].map(k=>p+k)).forEach(i=>$('#'+i).value='');if(t==='task')$('#pmE').value=MIN;if(t==='post')setImage(null);
    try{if(v('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}busy=false;stored(d);draw();say('Order sent for review');setTab('orders')}
   catch(e){busy=false;stored(e.data||{});draw();if(e.message==='network'||e.message==='server_error'){cache.clear();say('No answer. Look in My Orders before you try again')}else{const m=ERR[e.message];if(m!=='')say(m||'Something went wrong')}}};
  if(v('6.2'))tg.showConfirm(q,y=>{if(y)go()});else if(confirm(q))go()};
-const A={tab:b=>setTab(b.dataset.k),type:b=>setType(b.dataset.k),exec:b=>{$('#pmE').value=b.dataset.k;draw()},noimg:()=>setImage(null),dep:()=>{document.activeElement?.blur?.();document.querySelector('#wlDep').click()},pay:b=>submit(b.dataset.t2),view:b=>openUrl(orders.find(o=>o.id===+b.dataset.k).post_url)};
+const A={news:()=>openUrl(news),tab:b=>setTab(b.dataset.k),type:b=>setType(b.dataset.k),exec:b=>{$('#pmE').value=b.dataset.k;draw()},noimg:()=>setImage(null),dep:()=>{document.activeElement?.blur?.();document.querySelector('#wlDep').click()},pay:b=>submit(b.dataset.t2),view:b=>openUrl(orders.find(o=>o.id===+b.dataset.k).post_url)};
 w.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b)});
 w.addEventListener('input',e=>{if(e.target.matches('.pm-i'))draw()});
 $('#pmImF').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';pickImage(f)});
