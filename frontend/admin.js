@@ -208,10 +208,11 @@ async function link(a,b,from){const p=await api('linked/check',{a,b}),n=u=>name(
 /* ---------- lists ---------- */
 const drawAmb=()=>{$('#adAmb').innerHTML=ambs.length?ambs.map(ambCard).join(''):none('No requests')},
  drawOrders=()=>{$('#adOrders').innerHTML=orders.length?orders.map(orderCard).join(''):none('No orders')};
-/* ---------- Statistics: kept 10 minutes, whatever is done meanwhile, because each read goes over all the players ---------- */
-let st=null;setInterval(()=>stAge(),2e4);
-const stAge=()=>{const e=$('#adSt');if(e){const m=Math.max(0,Math.floor((Date.now()-st.at)/6e4));e.textContent='Updated '+(m?m+' min ago':'just now')}};
-async function stats(){const age=st?Date.now()-st.at:-1;if(!(age>=0&&age<6e5)){const d=await srv('admin/stats',{});st={at:Date.now(),d}}drawStats()}
+/* ---------- Statistics: Section Cache (index.html), 10 minutes, also after the bot is closed and whatever is done meanwhile: each read
+   goes over all the players ---------- */
+let st,stCache;setInterval(()=>stAge(),2e4);
+const stAge=()=>{const e=$('#adSt');if(e&&st){const m=Math.max(0,Math.floor((Date.now()-st.at)/6e4));e.textContent='Updated '+(m?m+' min ago':'just now')}};
+async function stats(){st=stCache.get();if(!st){const d=await srv('admin/stats',{});stCache.set(st={at:Date.now(),d})}drawStats()}
 function drawStats(){const d=st.d,n=d.joined,last=n.length-1,sum=l=>l.reduce((a,b)=>a+b,0);
  const usd=v=>(v/1e6).toLocaleString('en-US',{maximumFractionDigits:2})+' USDT',box=(c,t,h)=>`<div class="ad-s" style="--c:${c}"><h3>${t}</h3><div>${h}</div></div>`;
  const money=m=>row('USDT','<span class="usdtCoin"></span>'+usd(m.usdt))+row('Gold',`<span class="goldCoin"></span>${num(m.gold)} = ${usd(m.gold*10)}`)+row('<b>Total</b>',`<b>${usd(m.usdt+m.gold*10)}</b>`);
@@ -368,5 +369,5 @@ $('#adUsdt').addEventListener('input',total);$('#adLock').addEventListener('inpu
 $('#abSil').addEventListener('change',e=>{bc.silent=e.target.checked;drawBc()});$('#abBtns').addEventListener('input',e=>{const i=e.target.dataset;if(i.bf){bc.buttons[+i.bi][i.bf]=e.target.value;drawBc()}});
 $('#wsAd').insertAdjacentHTML('beforeend',`<button class="ad-top" type="button" data-a="top" aria-label="Back to top">${ic('up')}</button>`);
 {const s=$('#wsAd .ws-sheet'),t=$('.ad-top');s.addEventListener('scroll',()=>t.classList.toggle('on',s.scrollTop>s.clientHeight),{passive:true})}
-window.LRAdmin={open:(s,c,n)=>{srv=s;copyText=c;waiting=n;openWs($('#wsAd'))}};
+window.LRAdmin={open:(s,c,n,k)=>{srv=s;copyText=c;waiting=n;stCache=stCache||k;openWs($('#wsAd'))}};
 })();
