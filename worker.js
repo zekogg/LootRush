@@ -2480,6 +2480,7 @@ const PROMO_TASK_MIN_EXECUTIONS = 100;
 const PROMO_TASK_MAX_EXECUTIONS = 100000;
 const PROMO_VIP_EXECUTIONS = 100; // the free task of a paid VIP
 const PROMO_MAX_PENDING = 3;
+const PROMO_ORDERS_ROWS = 10; // the latest ones, shown in My Orders
 const PROMO_TASK_TITLE_MAX = 20;
 const PROMO_TASK_DESCRIPTION_MAX = 30;
 const PROMO_LINK_MAX = 256;
@@ -3093,7 +3094,7 @@ async function handlePromoOrders(request, env) {
   const auth = await authenticateRequest(request, env);
   if (!auth.ok) return auth.response;
   const result = await env.DB.prepare(
-    `${PROMO_ORDER_VIEW_SELECT} WHERE o.telegram_id = ? AND o.vip_free_task_date IS NULL ORDER BY o.id DESC LIMIT 30`
+    `${PROMO_ORDER_VIEW_SELECT} WHERE o.telegram_id = ? AND o.vip_free_task_date IS NULL ORDER BY o.id DESC LIMIT ${PROMO_ORDERS_ROWS}`
   ).bind(auth.telegramId).all();
   return jsonResponse({ orders: await promoOrderViews(env, result.results || []) });
 }
