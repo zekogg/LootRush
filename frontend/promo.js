@@ -44,7 +44,7 @@ document.head.appendChild(css);
 
 /* app: srv (the signed request), cache (Section Cache of My Orders), stored (a balance from the server), say (a toast), link (opens a link), conf (prices in millionths of
    a USDT, limits), balance() in USDT */
-const make=({srv,cache,stored,say,link:openUrl,conf,balance})=>{
+const make=({srv,waiting,cache,stored,say,link:openUrl,conf,balance})=>{
 const PRICE={per100:conf.per100/1e6,post:conf.post/1e6,broadcast:conf.broadcast/1e6},REWARD=conf.reward,MIN=conf.min,MAX=conf.max,NEWS='Loot Rush News',BOT='@Loot_RushBot',IMG_MAX=1048576;
 /* orders: null = not loaded yet */
 let type='task',tab='add',image=null,busy=false,orders=null,failed=false;
@@ -109,7 +109,7 @@ const checkMsg=p=>{const t=val(p+'T'),x=val(p+'X'),b=val(p+'B'),l=val(p+'L'),lok
  const pb=$('#'+p+'PB');pb.hidden=!(b&&lok);pb.firstChild.textContent=b;return !!t&&!!x&&ok};
 const draw=()=>{const bal=balance(),ok={task:checkTask(),post:checkMsg('pmP'),broadcast:checkMsg('pmM')};
  all('[data-n]').forEach(i=>{const e=$('#'+i.dataset.n);i.textContent=e.value.length+'/'+e.maxLength});$('#pmBal').textContent=(Math.floor(bal*1e3+1e-6)/1e3).toFixed(3);
- all('.pm-go').forEach(b=>{const t=b.dataset.t2,low=ok[t]&&priceOf(t)>bal+1e-7;b.disabled=!ok[t]||busy;b.classList.toggle('dep',low);b.dataset.a=low?'dep':'pay';b.textContent=busy?'Sending…':low?'Not enough USDT · Deposit':'Pay & Submit'})};
+ all('.pm-go').forEach(b=>{const t=b.dataset.t2,low=ok[t]&&priceOf(t)>bal+1e-7;b.disabled=!ok[t]||busy;b.classList.toggle('dep',low);b.dataset.a=low?'dep':'pay';b.textContent=low?'Not enough USDT · Deposit':'Pay & Submit'})};
 const setType=t=>{type=t;all('.pm-ty button').forEach(b=>{const on=b.dataset.k===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});all('[data-f]').forEach(f=>f.hidden=f.dataset.f!==t)};
 const setTab=t=>{tab=t;all('.pm-tabs button').forEach(b=>{const on=b.dataset.k===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});$('#pmAdd').hidden=t!=='add';$('#pmOrd').hidden=t==='add';$('.ws-sheet').scrollTop=0;if(t==='orders')loadOrders()};
 /* image = {blob, url} */
@@ -149,7 +149,7 @@ const submit=t=>{if(busy)return;const price=priceOf(t),p=t==='post'?'pmP':'pmM';
  const q=(t==='task'?`Pay ${usd(price)} for ${num(o.executions)} executions?`:t==='post'?`Pay ${usd(price)} to publish this post in ${NEWS}?`:`Pay ${usd(price)} to send this message to all players?`)+'\n\nThe admin reviews your order. If it is rejected, your USDT comes back to you.';
  const go=async()=>{if(busy)return;busy=true;draw();let data=o;
   if(t==='post'){data=new FormData();for(const k in o)data.append(k,o[k]);if(image)data.append('image',image.blob,'post.jpg')} /* the image goes as a file */
-  try{const d=await srv('promo/create',data);orders=cache.get()||orders;if(orders){orders.unshift(d.order);orders.splice(10);cache.keep()}
+  try{const d=await waiting($('.pm-go[data-t2="'+t+'"]'),srv('promo/create',data));orders=cache.get()||orders;if(orders){orders.unshift(d.order);orders.splice(10);cache.keep()}
    (t==='task'?['pmT','pmD','pmL']:['T','X','B','L'].map(k=>p+k)).forEach(i=>$('#'+i).value='');if(t==='task')$('#pmE').value=MIN;if(t==='post')setImage(null);
    try{if(v('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}busy=false;stored(d);draw();say('Order sent for review');setTab('orders')}
   catch(e){busy=false;stored(e.data||{});draw();if(e.message==='network'||e.message==='server_error'){cache.clear();say('No answer. Look in My Orders before you try again')}else{const m=ERR[e.message];if(m!=='')say(m||'Something went wrong')}}};

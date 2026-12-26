@@ -322,7 +322,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
   background:repeating-linear-gradient(115deg,rgba(255,255,255,.06) 0 1px,transparent 1px 13px),linear-gradient(90deg,rgba(61,157,242,.26),rgba(157,123,255,.22) 50%,rgba(255,79,139,.26));
   background-origin:border-box;border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
 .wl-proof svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.wl-proof .chev{position:absolute;right:12px;width:14px;height:14px;opacity:.6}
+.wl-proof .cv{position:absolute;right:12px;width:14px;height:14px;opacity:.6}.wl-proof .cv svg{display:block;width:14px;height:14px}
 
 /* ---------- tasks ---------- */
 .ste{display:flex;flex-direction:column;align-items:center;margin:0 0 16px}
@@ -420,10 +420,24 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1.5 1.1v5.8a.6.6 0 0 0 .9.5l4.7-2.9a.6.6 0 0 0 0-1L2.4.6a.6.6 0 0 0-.9.5z' fill='%23ffcf4a'/%3E%3C/svg%3E") 6px 50%/7px no-repeat,linear-gradient(180deg,#2c394b,#18212c);
   box-shadow:0 0 0 1px rgba(255,255,255,.26),0 2px 6px rgba(0,0,0,.45);color:#fff;font:800 9px/15px var(--font);letter-spacing:.05em;text-shadow:none;pointer-events:none}
 .pc-go:not(:disabled)::after{top:auto;bottom:0;transform:translate(-50%,54%)}
+/* the circle of everything that waits for the server. .bz: on a button, in the middle in place of its text (see waiting()); the button keeps its size and
+   colour, and the circle shows only when the answer takes longer than 0.2 s. .spin: the circle alone. --z: its size; --w1, --w2: its two colours */
+.bz{position:relative;--z:22px;opacity:1!important;filter:none!important;pointer-events:none;color:transparent!important;text-shadow:none!important;transition:transform .12s,box-shadow .12s,color 0s .2s,text-shadow 0s .2s!important}
+.bz>*{opacity:0!important;transition:opacity 0s .2s!important}
+/* its letters are cut out of a background */
+.lb-otx.bz{background-size:0 0!important;transition:background-size 0s .2s!important}
+.tbtn,.vp-act,.lb-otx,.fx-ti,.wl-proof .cv{--z:18px}.pc-go{--z:20px}.vb-pay,.vp-open{--w1:#3a2400;--w2:#fff}
+.spin{position:relative;flex:none;display:block;width:var(--z,20px);height:var(--z,20px)}
+:is(.bz,.spin)::before,:is(.bz,.spin)::after{content:"";position:absolute;left:50%;top:50%;width:var(--z,20px);height:var(--z,20px);margin:calc(var(--z,20px)/-2) 0 0 calc(var(--z,20px)/-2);border-radius:50%;animation:spin 1s linear infinite;
+  background:conic-gradient(transparent 20deg,var(--w1,#fff) 178deg,transparent 180deg 200deg,var(--w1,#fff) 358deg,transparent 360deg);-webkit-mask:radial-gradient(closest-side,transparent 76%,#000 79% 97%,transparent);mask:radial-gradient(closest-side,transparent 76%,#000 79% 97%,transparent)}
+:is(.bz,.spin)::after{width:calc(var(--z,20px)*.56);height:calc(var(--z,20px)*.56);margin:calc(var(--z,20px)*-.28) 0 0 calc(var(--z,20px)*-.28);animation-direction:reverse;
+  background:conic-gradient(transparent 0deg,var(--w2,#ffd54a) 3deg,transparent 300deg);-webkit-mask:radial-gradient(closest-side,transparent 58%,#000 61% 97%,transparent);mask:radial-gradient(closest-side,transparent 58%,#000 61% 97%,transparent)}
+.bz::before,.bz::after{animation:spin 1s linear infinite,bz 0s .2s both}.bz::after{animation-direction:reverse,normal}
+@keyframes spin{to{transform:rotate(1turn)}}@keyframes bz{from{opacity:0}to{opacity:1}}
 /* over the app from the tap until the ad has ended (the ad itself shows above it) and its reward has arrived */
 .al{position:fixed;inset:0;z-index:950;display:grid;place-items:center;background:rgba(8,12,18,.66);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}.al.on{opacity:1;visibility:visible}
 .al>div{display:flex;flex-direction:column;align-items:center;min-width:170px;padding:22px 26px 19px;border-radius:24px;background:linear-gradient(180deg,#253142,#1a2330);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 44px rgba(0,0,0,.45)}
-.al i{width:38px;height:38px;border-radius:50%;border:3.5px solid rgba(255,255,255,.12);border-top-color:#58aef8}.al.on i{animation:rk-sp .8s linear infinite}
+.al .spin{--z:38px}.al:not(.on) .spin{display:none}
 .al b{margin-top:13px;color:#fff;font:800 15px var(--font)}.al span{height:15px;margin-top:3px;color:var(--hint);font:600 12px/15px var(--font)}
 
 /* ---------- tab bar ---------- */
@@ -537,10 +551,10 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 /* My Friends (collapsible list) */
 .f3 .fx-mf{border-radius:18px;background:#1f2935;overflow:hidden}
 .f3 .fx-mf-h{width:100%;display:flex;align-items:center;gap:10px;padding:13px 14px;border:0;background:none;color:#fff;font:800 16px var(--font);text-align:left;cursor:pointer;transition:background .15s}
-.f3 .fx-mf-h.wait{opacity:.6}
+.f3 .fx-ti{display:block;flex:none;width:14px;height:14px}
 .f3 .fx-mf-h:active{background:rgba(255,255,255,.04)}
 .f3 .fx-upd{margin-left:auto;color:var(--hint);font:600 11px var(--font);white-space:nowrap}
-.f3 .fx-tri{width:14px;height:14px;fill:#fff;transition:transform .25s ease}
+.f3 .fx-tri{display:block;width:14px;height:14px;fill:#fff;transition:transform .25s ease}
 .f3 .fx-mf.open .fx-tri{transform:rotate(90deg)}
 .f3 .fx-mf-b{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
 .f3 .fx-mf.open .fx-mf-b{grid-template-rows:1fr}
@@ -740,7 +754,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .ws-line{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 4px;margin-bottom:14px;color:var(--hint);font:600 11.5px var(--font);white-space:nowrap}.ws-line b{color:#fff}.ws-line i{width:3px;height:3px;border-radius:50%;background:#3a4658}.ws-line .ws-rcv{color:#3ddc96}
 .ws-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:15px;color:#fff;font:800 16px var(--font);transition:transform .1s,box-shadow .1s}.ws-btn svg{width:19px;height:19px;stroke-width:2.6}
 .ws-bb{background:linear-gradient(90deg,#2fa8ff,#1463ff);box-shadow:0 4px 0 #0b45b5,inset 0 1px 0 rgba(255,255,255,.4)}.ws-bb:active{transform:translateY(3px);box-shadow:0 1px 0 #0b45b5,inset 0 1px 0 rgba(255,255,255,.4)}
-.ws-btn:disabled{filter:saturate(.55);opacity:.55;pointer-events:none}
+.ws-btn:disabled{filter:saturate(.55);opacity:.55;pointer-events:none}#depCheck:disabled{filter:none;opacity:1}
 .ws-tip{margin:11px 0 0;text-align:center;color:#d9b26a;font:500 12px var(--font)}.ws-tip2{color:var(--hint)}
 .ws-wt{display:flex;align-items:center;justify-content:center;gap:6px;color:#ffb84d}.ws-wt svg{width:15px;height:15px;flex:none}.ws-wt b{color:#fff}
 .ws-send{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:linear-gradient(90deg,rgba(61,220,150,.14),rgba(61,220,150,.04)),#1f2935;border:1px solid rgba(61,220,150,.3);margin-bottom:8px}
@@ -1171,7 +1185,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       <div class="sx-icon" id="friendsIcon" style="--g:#5ec4f3">
         <canvas data-lottie="anim/icons/masks.tgs" data-still="anim/icons/masks.webp" role="img" aria-label="Theater masks"></canvas>
       </div>
-      <div class="fr f3"><div class="fx-hero"><i class="fx-dots"></i><i class="fx-glow"></i><div class="fx-top"><span class="fx-lab"><svg viewBox="0 0 24 24" class="s"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M18 14.3c1.8.7 3 2.6 3.3 5.2"/></svg>INVITE A FRIEND</span></div><div class="fx-row"><span class="fx-up">Earn<br>up to</span><span class="goldCoin"></span><span class="fx-big" id="frMax">0</span><span class="fx-pct">+<span class="frPct">0</span>%</span><span class="fx-usd"><span class="usdtCoin"></span><b>≈ <span id="frUsd">0</span></b>USDT</span></div></div><div class="fx-path"><i class="fx-ln"></i><div class="fx-s" style="--i:#5ec4f3"><span class="fx-dot"><svg viewBox="0 0 24 24" class="f"><circle cx="12" cy="7.6" r="4.2"/><path d="M3.8 20.5c.7-4.6 4-7 8.2-7s7.5 2.4 8.2 7z"/></svg></span><b>+<span id="frJoin">0</span></b><span>Friend joins</span></div><div class="fx-s" style="--i:#a98bff"><span class="fx-dot"><svg viewBox="0 0 24 24" class="f"><path d="M13.4 2 4.6 13.6h6.2L9.8 22l8.9-11.8h-6.3z"/></svg></span><b>+<span id="frAct">0</span></b><span>Friend is active</span></div><div class="fx-s" style="--i:#ff7ab8"><span class="fx-dot"><svg viewBox="0 0 24 24" class="s"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></span><b><span class="frPct">0</span>%</b><span>From Tasks</span></div></div><div class="fx-info"><svg viewBox="0 0 24 24" class="s"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg><p>Friend is <b>active</b> after watching <b><span id="frAds">0</span> ads</b> + completing <b>“Join Our News Channel”</b> in Check-in tasks.</p></div><div class="cta"><button class="inv" id="frInvite" type="button" data-share><svg viewBox="0 0 24 24" class="s"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5c.6-3.6 3.2-5.6 6.5-5.6 1.5 0 2.8.4 3.9 1.1"/><path d="M18 13.5v6M15 16.5h6"/></svg>Invite a friend</button><button class="cpy" id="frCopy" type="button" aria-label="Copy invite link"><svg viewBox="0 0 24 24" class="s"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.6"/><path d="M15.5 8.5V6.6A2.6 2.6 0 0 0 12.9 4H6.6A2.6 2.6 0 0 0 4 6.6v6.3a2.6 2.6 0 0 0 2.6 2.6h1.9"/></svg></button></div><div class="fx-sum"><div class="fx-r1"><div class="fx-ef"><span class="fx-k">Earned from friends</span><div class="fx-v"><span class="goldCoin"></span><b id="frEarned">0</b></div></div><div class="fx-n"><b id="frCount">0</b><span>Friends</span></div><div class="fx-n"><b id="frActive">0</b><span>Active</span></div></div><div class="fx-r2"><span class="fx-k">Ready to collect</span><span class="fx-v2"><span class="goldCoin"></span><b id="frReady">0</b></span><button class="tbtn claim" id="frClaim" type="button" disabled>Claim</button></div></div><div class="fx-mf" id="frList"><button class="fx-mf-h" id="frListBtn" type="button" aria-expanded="false" aria-controls="frListBody"><svg class="fx-tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>My Friends<span class="fx-upd">Updates every 10 min</span></button><div class="fx-mf-b" id="frListBody"><div class="fx-mf-in"><div class="fx-mf-pad"><div id="frRows"></div><div class="em" style="--c:#5ec4f3"><div class="em-i"><svg viewBox="0 0 24 24" class="em-s" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5M18.5 8v6M15.5 11h6"/></svg></div><b>No friends yet</b></div><button class="fx-more" id="frMore" type="button" hidden>Show More<svg viewBox="0 0 24 24" class="s" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></button></div></div></div></div></div>
+      <div class="fr f3"><div class="fx-hero"><i class="fx-dots"></i><i class="fx-glow"></i><div class="fx-top"><span class="fx-lab"><svg viewBox="0 0 24 24" class="s"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M18 14.3c1.8.7 3 2.6 3.3 5.2"/></svg>INVITE A FRIEND</span></div><div class="fx-row"><span class="fx-up">Earn<br>up to</span><span class="goldCoin"></span><span class="fx-big" id="frMax">0</span><span class="fx-pct">+<span class="frPct">0</span>%</span><span class="fx-usd"><span class="usdtCoin"></span><b>≈ <span id="frUsd">0</span></b>USDT</span></div></div><div class="fx-path"><i class="fx-ln"></i><div class="fx-s" style="--i:#5ec4f3"><span class="fx-dot"><svg viewBox="0 0 24 24" class="f"><circle cx="12" cy="7.6" r="4.2"/><path d="M3.8 20.5c.7-4.6 4-7 8.2-7s7.5 2.4 8.2 7z"/></svg></span><b>+<span id="frJoin">0</span></b><span>Friend joins</span></div><div class="fx-s" style="--i:#a98bff"><span class="fx-dot"><svg viewBox="0 0 24 24" class="f"><path d="M13.4 2 4.6 13.6h6.2L9.8 22l8.9-11.8h-6.3z"/></svg></span><b>+<span id="frAct">0</span></b><span>Friend is active</span></div><div class="fx-s" style="--i:#ff7ab8"><span class="fx-dot"><svg viewBox="0 0 24 24" class="s"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></span><b><span class="frPct">0</span>%</b><span>From Tasks</span></div></div><div class="fx-info"><svg viewBox="0 0 24 24" class="s"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg><p>Friend is <b>active</b> after watching <b><span id="frAds">0</span> ads</b> + completing <b>“Join Our News Channel”</b> in Check-in tasks.</p></div><div class="cta"><button class="inv" id="frInvite" type="button" data-share><svg viewBox="0 0 24 24" class="s"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5c.6-3.6 3.2-5.6 6.5-5.6 1.5 0 2.8.4 3.9 1.1"/><path d="M18 13.5v6M15 16.5h6"/></svg>Invite a friend</button><button class="cpy" id="frCopy" type="button" aria-label="Copy invite link"><svg viewBox="0 0 24 24" class="s"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.6"/><path d="M15.5 8.5V6.6A2.6 2.6 0 0 0 12.9 4H6.6A2.6 2.6 0 0 0 4 6.6v6.3a2.6 2.6 0 0 0 2.6 2.6h1.9"/></svg></button></div><div class="fx-sum"><div class="fx-r1"><div class="fx-ef"><span class="fx-k">Earned from friends</span><div class="fx-v"><span class="goldCoin"></span><b id="frEarned">0</b></div></div><div class="fx-n"><b id="frCount">0</b><span>Friends</span></div><div class="fx-n"><b id="frActive">0</b><span>Active</span></div></div><div class="fx-r2"><span class="fx-k">Ready to collect</span><span class="fx-v2"><span class="goldCoin"></span><b id="frReady">0</b></span><button class="tbtn claim" id="frClaim" type="button" disabled>Claim</button></div></div><div class="fx-mf" id="frList"><button class="fx-mf-h" id="frListBtn" type="button" aria-expanded="false" aria-controls="frListBody"><i class="fx-ti"><svg class="fx-tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></i>My Friends<span class="fx-upd">Updates every 10 min</span></button><div class="fx-mf-b" id="frListBody"><div class="fx-mf-in"><div class="fx-mf-pad"><div id="frRows"></div><div class="em" style="--c:#5ec4f3"><div class="em-i"><svg viewBox="0 0 24 24" class="em-s" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5M18.5 8v6M15.5 11h6"/></svg></div><b>No friends yet</b></div><button class="fx-more" id="frMore" type="button" hidden>Show More<svg viewBox="0 0 24 24" class="s" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></button></div></div></div></div></div>
     </section>
     <section class="view" data-v="vip"><div class="ne-h" style="--c:#f5b400"><h1>VIP</h1></div>
       <div class="sx-icon" id="vipIcon" style="--g:#f5b400">
@@ -1211,7 +1225,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
         <div class="wl-t"><b>Convert Gold → USDT</b><span class="cv-rt"></span></div>
         <button class="tbtn" id="wlCv" type="button">Convert</button>
       </div>
-      <button class="wl-proof" id="wlPp" type="button"><svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.3-4.4"/></svg>Payout proof<svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button class="wl-proof" id="wlPp" type="button"><svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.3-4.4"/></svg>Payout proof<i class="cv"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></i></button>
     </section>
   </div>
 
@@ -1290,7 +1304,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       <div class="ws-line"><span>Minimum <b><span class="cv-min"></span> Gold</b></span></div>
       <button class="ws-btn ws-bb" id="cvGo" type="button" disabled>Enter an amount</button>
     </div></div>
-  <div class="al" id="adBox" role="status"><div><i></i><b></b><span></span></div></div>
+  <div class="al" id="adBox" role="status"><div><i class="spin"></i><b></b><span></span></div></div>
   <!-- Unlock VIP sheet, and the warning before VIP is started late in a UTC day -->
   <div class="ws ws-vb" id="wsVb" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="vbT"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -1575,11 +1589,13 @@ const setMining=d=>{mine={...mine,...d};if(d.gold)$('#goldRate b').textContent='
 setInterval(()=>{render();renderStreak();renderGames();renderLock();tickTasks();if(cur==='tasks')drawAds();Vip.draw()},1000);
 /* a request of a button: when the server refuses, it sends what is really stored and the page shows that */
 const stored=d=>{if(d.gold!=null||d.usdt!=null)setBalance(d);if(d.mining)setMining(d.mining);if(d.streak)setStreak(d.streak);if(d.games)setGames(d.games);if(d.lock)setLock(d.lock);if(d.checkin)setCheckin(d.checkin);if(d.vip)setVip(d.vip)};
+/* the circle on a button until the server has answered; not behind the ad box, which has its own */
+const waiting=(b,answer)=>{if(!$('#adBox').classList.contains('on'))b.classList.add('bz');return answer.finally(()=>b.classList.remove('bz'))};
 const ask=async(path,data)=>{try{return await srv(path,data)}catch(e){stored(e.data||{});return null}};
 act.addEventListener('click',async()=>{
   if(mineBusy||mode!=='start'&&mode!=='collect')return;const collect=mode==='collect';mineBusy=true;render();
   if(collect&&!await adGate()){mineBusy=false;return render()} /* only collecting shows an ad first */
-  const d=await ask(collect?'mine/claim':'mine/start');adBox();mineBusy=false;if(!d)return render();
+  const d=await waiting(act,ask(collect?'mine/claim':'mine/start'));adBox();mineBusy=false;if(!d)return render();
   if(!collect){setMining(d.mining);
     orb.animate([{filter:'brightness(1)'},{filter:'brightness(1.25)',offset:.35},{filter:'brightness(1)'}],{duration:520,easing:'ease-out'});return}
   const from=st.goldBal,t0=performance.now();st.goldBal=d.gold;setMining(d.mining);if(cur!=='earn'){setBalance(d);return}
@@ -1603,7 +1619,7 @@ function renderStreak(){if(!streak)return;
 const setStreak=d=>{streak={...streak,...d};streakKey='';renderStreak()};
 $('#dsClaim').addEventListener('click',async()=>{if(!streak||streakBusy)return;streakBusy=true;renderStreak();
   if(!await adGate()){streakBusy=false;return renderStreak()}
-  const d=await ask('streak/claim');adBox();streakBusy=false;if(!d)return renderStreak();setBalance(d);setStreak(d.streak);Toast.show('+'+d.reward)});
+  const d=await waiting($('#dsClaim'),ask('streak/claim'));adBox();streakBusy=false;if(!d)return renderStreak();setBalance(d);setStreak(d.streak);Toast.show('+'+d.reward)});
 
 /* ---------- games: each once a UTC day; the server picks the prize and pays it, the card then plays the result that belongs to it.
    games = {date, played: [ids]} as stored + prizes, the one list of all games (6, lowest to highest).
@@ -1620,7 +1636,7 @@ const setGames=d=>{const first=!games;games={...games,...d};if(first)for(const i
    result (gameWon), or after 9 s if the player left before that */
 const playGame=async id=>{const c=gameCards[id];if(!games||c.busy||playedToday(id))return null;c.busy=true;renderGames();
   if(!await adGate()){c.busy=false;renderGames();return null}
-  const d=await ask('game/play',{game:id});adBox();if(!d){c.busy=false;renderGames();return null}
+  const d=await waiting(c.go,ask('game/play',{game:id}));adBox();if(!d){c.busy=false;renderGames();return null}
   st.goldBal=d.gold;setGames(d.games);prof.games++;c.late=setTimeout(()=>setBalance({gold:st.goldBal}),9000);return d};
 const gameWon=(id,d)=>{clearTimeout(gameCards[id].late);gameCards[id].busy=false;renderGames();setBalance({gold:st.goldBal});Toast.show('+'+d.reward)};
 
@@ -1637,10 +1653,10 @@ const setLock=d=>{lock={...lock,...d};if(d.reward)$('#dlRew').textContent='+'+d.
 {const inp=$('#pcIn'),b=$('#pcGo');let busy=false;
  const E={invalid_code:'This code does not exist',code_exhausted:'This code reached its usage limit',already_redeemed:'You already used this code',network:'No connection. Please try again'};
  const go=async()=>{if(busy)return;const code=inp.value.trim();if(!code){Toast.say('Enter a code first');inp.focus();return}
-   busy=true;b.disabled=true;b.style.minWidth=b.offsetWidth+'px';
-   try{if(adGated)await srv('promo/redeem',{code,check:true}); /* no ad for a code that cannot be redeemed */
+   busy=true;b.disabled=true;b.style.minWidth=b.getBoundingClientRect().width+'px';
+   try{if(adGated)await waiting(b,srv('promo/redeem',{code,check:true})); /* no ad for a code that cannot be redeemed */
      if(!await adGate()){busy=b.disabled=false;return}
-     const d=await srv('promo/redeem',{code});adBox();setBalance(d);inp.value='';inp.blur();Toast.show('+'+(d.currency==='usdt'?d.reward/1e6:fmtGold(d.reward)),d.currency)}
+     const d=await waiting(b,srv('promo/redeem',{code}));adBox();setBalance(d);inp.value='';inp.blur();Toast.show('+'+(d.currency==='usdt'?d.reward/1e6:fmtGold(d.reward)),d.currency)}
    catch(e){adBox();if(e.message!=='blocked')Toast.say(E[e.message]||'Something went wrong');for(let n=5;n;n--){b.textContent=n;await new Promise(r=>setTimeout(r,1000))}b.textContent='Redeem'}
    busy=false;b.disabled=false};
  b.addEventListener('click',go);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){inp.blur();go()}})}
@@ -1730,10 +1746,10 @@ tkCats.forEach(c=>{c.addEventListener('click',()=>tkShow(c.dataset.p));
 /* Advertise (icon, Exclusive card, VIP free task): the Advertise page, its code (promo.js) is loaded on the first tap. promo = the prices and
    limits, from /api/user */
 /* The Ambassador: its page (#wsAm) is loaded on the first tap; amb = its limits from the server, waiting (the admin only) = posts to answer */
-let amb=null;const openAmb=()=>LRAmb.open({srv,cache:section('ambassador'),say:t=>Toast.say(t),link:openTask,now:serverNow,conf:amb});
+let amb=null;const openAmb=()=>LRAmb.open({srv,waiting,cache:section('ambassador'),say:t=>Toast.say(t),link:openTask,now:serverNow,conf:amb});
 const adminWaiting=n=>{const b=$('.adm-n');if(b){b.hidden=!n;b.textContent=n>99?'99+':n}};
 $('#amOpen').addEventListener('click',()=>{if(!amb)return;if(window.LRAmb)return openAmb();if($('#amJs'))return;const s=document.createElement('script');s.id='amJs';s.src='ambassador.js';s.onload=openAmb;s.onerror=()=>s.remove();document.head.appendChild(s)});
-let promo=null;const openPromo=()=>LRPromo.open({srv,cache:section('orders'),stored,say:t=>Toast.say(t),link:openTask,conf:promo,balance:()=>st.usdtBal});
+let promo=null;const openPromo=()=>LRPromo.open({srv,waiting,cache:section('orders'),stored,say:t=>Toast.say(t),link:openTask,conf:promo,balance:()=>st.usdtBal});
 document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',()=>{if(!promo)return;if(window.LRPromo)return openPromo();if($('#pmJs'))return;const s=document.createElement('script');s.id='pmJs';s.src='promo.js';s.onload=openPromo;s.onerror=()=>s.remove();document.head.appendChild(s)}));
 /* Friends: copy the invite link; the tick shows only once it is really copied */
 $('#frCopy').addEventListener('click',async e=>{const b=e.currentTarget,s=b.querySelector('svg');b._i=b._i||s.innerHTML;if(!await copyText(inviteLink()))return;
@@ -1754,7 +1770,7 @@ function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;
   b.addEventListener('click',async()=>{const t=view()[1];if(busy||!o.ready())return;
     if(t===o.first){if(await o.act()===false)return;if(t==='Copy')buzzOk();wait=o.free?5:3;save({...s,day:day()});return draw()}
     if(t!=='Check'&&t!=='Claim')return;busy=true;draw();
-    try{const d=await srv(o.path,o.data);save({});o.paid(d);setBalance(d);Toast.show('+'+d.reward)}
+    try{const d=await waiting(b,srv(o.path,o.data));save({});o.paid(d);setBalance(d);Toast.show('+'+d.reward)}
     catch(e){const d=e.data||{},m=e.message;stored(d);
       if(m==='already_claimed'){save({});o.paid(d)}
       else if(m==='task_full'){save({});o.gone();Toast.say('This task is no longer available')}
@@ -1936,16 +1952,16 @@ const drawProfile=()=>{const n=v=>v<1e6?fmtGold(v):(Math.floor(v/1e4)/100)+'M',p
 /* My Friends opens once the names are there; a player without friends needs no request */
 let frWait=false;$('#frListBtn').addEventListener('click',async e=>{const btn=e.currentTarget,box=$('#frList');if(frWait||!frRates)return;
   if(!box.classList.contains('open')){const none=fr.totals&&!fr.totals.count&&!frOld('at');
-    if(!none&&frOld('listAt')){frWait=true;btn.classList.add('wait');
-      try{const d=await srv('friends',{totals:frOld('at')});fr.list=d.friends;fr.more=d.more;fr.listAt=Date.now();frKeep();frTotals(d.totals)}catch(x){frFail(x);if(!fr.list){return}}
-      finally{frWait=false;btn.classList.remove('wait')}}
+    if(!none&&frOld('listAt')){frWait=true;
+      try{const d=await waiting(btn.firstElementChild,srv('friends',{totals:frOld('at')}));fr.list=d.friends;fr.more=d.more;fr.listAt=Date.now();frKeep();frTotals(d.totals)}catch(x){frFail(x);if(!fr.list){return}}
+      finally{frWait=false}}
     frList=none?[]:[...fr.list];frMore=!none&&fr.more;frShown=0;$('#frRows').replaceChildren();frNext()}
   const o=box.classList.toggle('open');btn.setAttribute('aria-expanded',o);if(o)setTimeout(()=>{const sc=$('#scroll');sc.scrollTo({top:sc.scrollHeight,behavior:'smooth'})},320)});
 $('#frMore').addEventListener('click',async e=>{const b=e.currentTarget;if(b.disabled)return;if(frShown<frList.length)return frNext();b.disabled=true;
-  try{const l=frList,d=await srv('friends',{before:l[l.length-1].joined_at});if(l===frList){l.push(...d.friends);frMore=d.more;frNext()}}catch(x){frFail(x)}
+  try{const l=frList,d=await waiting(b,srv('friends',{before:l[l.length-1].joined_at}));if(l===frList){l.push(...d.friends);frMore=d.more;frNext()}}catch(x){frFail(x)}
   b.disabled=false});
 $('#frClaim').addEventListener('click',async()=>{const t=fr.totals;if(frBusy||!t)return;if(t.ready<frRates.min)return Toast.say(`Minimum ${fmtGold(frRates.min)} Gold to claim`);frBusy=true;frStats();
-  try{const d=await srv('friends/claim');setBalance(d);t.earned=d.earned;t.ready=0;Toast.show('+'+fmtGold(d.reward))}
+  try{const d=await waiting($('#frClaim'),srv('friends/claim'));setBalance(d);t.earned=d.earned;t.ready=0;Toast.show('+'+fmtGold(d.reward))}
   catch(e){const d=e.data||{};stored(d);if(d.ready!=null){t.earned=d.earned;t.ready=d.ready}else frFail(e)}
   frKeep();frBusy=false;frStats()});
 
@@ -1979,7 +1995,7 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
    const tick=()=>{if(!wQ.classList.contains('on')){clearInterval(vTick);return}if(dayUTC(serverNow())!==day){clearInterval(vTick);close(wQ);return Toast.say('A new day has started')}$('#vwIn').textContent=fmtT(Math.ceil(left()/1e3))};
    show(wQ);clearInterval(vTick);tick();vTick=setInterval(tick,1e3);return true};
  const vBuy=async()=>{if(vBusy)return;vHold(true);
-   try{const d=await srv('vip/buy');setBalance(d);setVip(d.vip);close(wV);close(wQ);buzzOk();$('#scroll').scrollTo({top:0,behavior:'smooth'});Toast.say('VIP is active')}
+   try{const d=await waiting(wQ.classList.contains('on')?$('#vwGo'):$('#vbPay'),srv('vip/buy'));setBalance(d);setVip(d.vip);close(wV);close(wQ);buzzOk();$('#scroll').scrollTo({top:0,behavior:'smooth'});Toast.say('VIP is active')}
    catch(e){stored(e.data||{});if(e.message==='cannot_buy'){close(wV);close(wQ);Toast.say(st.usdtBal*1e6+.5<vip.price?'Not enough USDT':'VIP is already active')}else mSay(e)}
    vHold(false)};
  $('#vbPay').addEventListener('click',()=>{if(!wV.classList.contains('on')||vBusy)return;if(vWarn('Buy anyway',vBuy))close(wV);else vBuy()});
@@ -1989,7 +2005,7 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
    q('.fv-t b').textContent=t.ads?`Watch ${fmtGold(n)} ads`:`Invite ${n} active friends`;q('.fv-d span').textContent=`VIP for ${t.days} days`;q('.fv-p u').style.width=(done?1:have/n)*100+'%';q('.fv-p>span').textContent=fmtGold(done?n:have)+' / '+fmtGold(n);
    b.textContent=done?'Done':'Claim';b.disabled=done||have<n||vBusy})};
  fvR.forEach((r,i)=>r.querySelector('.tbtn').addEventListener('click',()=>{const take=async()=>{if(vBusy)return;vHold(true);
-   try{const d=await srv('vip/free',{task:i});setVip(d.vip);close(wQ);buzzOk();Toast.say(`+${d.days} VIP days`)}
+   try{const d=await waiting(wQ.classList.contains('on')?$('#vwGo'):r.querySelector('.tbtn'),srv('vip/free',{task:i}));setVip(d.vip);close(wQ);buzzOk();Toast.say(`+${d.days} VIP days`)}
    catch(e){stored(e.data||{});if(e.message==='cannot_claim'){close(wQ);Toast.say(vip.free_done.includes(i)?'Already claimed':'Not completed yet')}else mSay(e)}
    vHold(false)};if(!vWarn('Claim anyway',take))take()}));
  /* too little USDT: Deposit opens with the missing amount filled in (at least its minimum) */
@@ -2049,7 +2065,7 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
    else if(!on)Toast.say('Deposit not received yet');
    else if(d.status==='already_processed')result('#ffb84d','find','No new deposit yet','Your last deposit is already in your balance. If you just sent another one, check again shortly.',`<div class="rs-a">${US}${a} <small>USDT</small></div>`,['hist','View history'],again);
    else result('#ffb84d','find','Not received yet','A transfer can take a few minutes. If you just sent it, check again shortly.',`<div class="rs-l rs-k"><div><i>1</i><span>You sent <b>USDT on TON</b></span></div><div><i>2</i><span>You added the <b>memo</b></span></div><div><i>3</i><span>The amount is <b>${min} or more</b></span></div></div>`,['sup','Support'],again)};
- const dCheck=async()=>{if(dBusy)return;dBusy=true;dB.disabled=true;dB.textContent='Checking…';keep.hs.clear();const from=Date.now();let d,lost=0,err=null;
+ const dCheck=async()=>{if(dBusy)return;dBusy=true;dB.disabled=true;dB.innerHTML='<i class="spin"></i>Checking…';keep.hs.clear();const from=Date.now();let d,lost=0,err=null;
    try{d=await srv('deposit/check');
      while(d.status==='pending'||d.status==='idle'){if(Date.now()-from>18e4){d={status:'timeout'};break}
        const left=d.next_check_at?d.next_check_at-serverNow():-1;await new Promise(r=>setTimeout(r,Math.min(left>=0?left+2e3:4e3,17e3)));
@@ -2060,13 +2076,13 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
  dB.addEventListener('click',dCheck);
  const mSay=e=>{const m={network:'No connection. Please try again',blocked:''}[e.message];if(m!=='')Toast.say(m||'Something went wrong')};
  wS2.addEventListener('click',async()=>{if(wBusy)return;wBusy=true;wS2.disabled=true;keep.hs.clear();const c=cents(wA.value),a=wR.value.trim();
-   try{const d=await srv('withdraw',{amount:c/100,address:a});setBalance(d);Object.assign(wd,d.withdraw);wBusy=false;close(wW);wA.value='';pc.forEach(b=>b.classList.remove('on'));
+   try{const d=await waiting(wS2,srv('withdraw',{amount:c/100,address:a}));setBalance(d);Object.assign(wd,d.withdraw);wBusy=false;close(wW);wA.value='';pc.forEach(b=>b.classList.remove('on'));
      const t=a.match(/[A-Za-z0-9+/_-]{48}/)?.[0]||a;
      result('#5ec4f3','wait','Request sent','Withdrawals are reviewed and sent within 24 hours.',`<div class="rs-a">${US}${f2(c/100)} <small>USDT</small></div>`+rLst(rRow(`You get (${d.fee===wd.fee?'fee':'VIP fee'} ${d.fee}%)`,f2(d.net/1e6)+' USDT'),rRow('To',esc(t.slice(0,4)+'…'+t.slice(-4))),rRow('Network','TON'),rRow('Status','Pending','#8fb4e0')),['hist','View history'],['done','Done'])}
    catch(e){wBusy=false;const d=e.data||{};stored(d);if(d.withdraw)Object.assign(wd,d.withdraw);if(d.friends!=null&&fr.totals)fr.totals.active=d.friends?Math.max(fr.totals.active,d.friends):0;wUpd();wNeeds();$('#wdBal').textContent=fmtUsdt(wFree()/1e6)+' USDT';
      if(e.message==='requirements_not_met')Toast.say('Complete both tasks first');else if(['too_soon','not_enough_usdt','below_minimum','invalid_address'].includes(e.message)){step(wW,1);Toast.say({too_soon:'One withdrawal every 24 hours',not_enough_usdt:'Not enough USDT',below_minimum:`Minimum ${wd.min/1e6} USDT`,invalid_address:'Check the address'}[e.message])}else mSay(e)}});
  cB.addEventListener('click',async()=>{if(cBusy)return;const g=cGold();cBusy=true;cB.disabled=true;
-   try{const d=await srv('convert',{gold:g});setBalance(d);cBusy=false;close(wC);
+   try{const d=await waiting(cB,srv('convert',{gold:g}));setBalance(d);cBusy=false;close(wC);
      result('#3ddc96','ok','Converted','Your USDT is ready in the wallet.',`<div class="rs-a rs-cv"><span><span class="goldCoin"></span>${fmtGold(g)}</span><span>${sv('<path d="M5 12h14M13 6l6 6-6 6"/>')}${US}${cUsd(g)} <small>USDT</small></span></div>`+rLst(rRow('Rate',`${fmtGold(1e5/cvRate.usdt)} Gold = 0.1 USDT`),rRow('Gold left',fmtGold(d.gold)),rRow('USDT balance',fmtUsdt(st.usdtBal))),['wd','Withdraw'],['done','Done'])}
    catch(e){cBusy=false;stored(e.data||{});$('#cvGoldBal').textContent=fmtGold(st.goldBal);$('#cvUsdtBal').textContent=fmtUsdt(st.usdtBal);cUpd();e.message==='not_enough_gold'?Toast.say('Insufficient Gold'):mSay(e)}});
  /* empty lists: the "No … yet" block shows by itself whenever a list has no rows */
@@ -2082,14 +2098,14 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
  const hsDraw=l=>{let h='',day='';for(const i of l){const d=hsDay(i.at);if(d!==day){h+=(day?'</div>':'')+`<div class="hs-day">${d}</div><div class="hs-list">`;day=d}h+=hsRow(i)}$('#hsRows').innerHTML=h+(day?'</div>':'')};
  const PA=['#7ee0a1,#2fb36b','#b392ff,#7a4ff0','#ffd27a,#f0952a','#7fd3ff,#2f88e6','#ff9ab8,#e0457b','#9fe7e0,#24a39a'],ago=t=>{const m=Math.max(0,Math.floor((serverNow()-t)/6e4));return m<1?'now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
  const ppDraw=l=>{$('#ppRows').innerHTML=l.map((i,n)=>`<div class="pp-it"><span class="pp-av" style="--a:linear-gradient(135deg,${PA[n%PA.length]})">${esc([...i.name.replace(/\*+$/,'')].join('').toUpperCase())}</span><span class="pp-t"><span class="pp-n"><b>${esc(i.name)}</b><i>${ago(i.at)}</i></span><span class="pp-m"><span class="pp-net">USDT · TON</span><span class="pp-ad">${esc(i.address)}</span></span></span><span class="pp-r"><b>$${f2(i.usdt/1e6)}</b><a class="pp-tx" href="https://tonviewer.com/transaction/${esc(i.tx)}">${sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}Tx${sv('<path d="M8 16 16 8M9 8h7v7"/>')}</a></span></div>`).join('')};
- const list=async(k,path,id,draw)=>{const h=$(id),c=keep[k],sh=h.querySelector('.ws-sheet');if(c.busy)return;
-   const kept=c.get();if(kept)c.list=kept;else{c.busy=true;try{c.list=(await srv(path)).items;c.set(c.list)}catch(e){if(!c.list){c.busy=false;mSay(e);return h.querySelector('[data-ws-close]').click()}}c.busy=false}
+ const list=async(k,path,id,draw,at)=>{const h=$(id),c=keep[k],sh=h.querySelector('.ws-sheet');if(c.busy)return;
+   const kept=c.get();if(kept)c.list=kept;else{c.busy=true;try{c.list=(await waiting($(at),srv(path))).items;c.set(c.list)}catch(e){if(!c.list){c.busy=false;mSay(e);return h.querySelector('[data-ws-close]').click()}}c.busy=false}
    draw(c.list);sh.scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on')};
  $('#ppRows').addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();openTask(a.href)}});
- $('#wlPp').addEventListener('click',()=>list('pp','payouts','#wsPp',ppDraw));
+ $('#wlPp').addEventListener('click',()=>list('pp','payouts','#wsPp',ppDraw,'#wlPp .cv'));
  /* sticky one-line headers: shadow once the content scrolls under them */
  document.querySelectorAll('.ws-hd').forEach(h=>{const sh=h.parentElement;sh.addEventListener('scroll',()=>h.classList.toggle('sc',sh.scrollTop>0),{passive:true})});
- $('#wlHs').addEventListener('click',()=>list('hs','history','#wsHs',hsDraw))}
+ $('#wlHs').addEventListener('click',()=>list('hs','history','#wsHs',hsDraw,'#wlHs i'))}
 tkRefresh();
 /* ---------- Weekly Leaders ----------
    Two boards: Ads (ads watched this week) and Friends (friends who became active this week), 20 people each; the first places are paid when the week
@@ -2143,7 +2159,7 @@ tkRefresh();
  $('#lbLw').addEventListener('click',()=>lbGo(2));
  $('#lbBack').addEventListener('click',()=>lbGo(1));
  $('#lbOpen').addEventListener('click',async()=>{if(busy)return;
-   if(!fresh()){busy=true;try{lb=await srv('weekly');try{localStorage.setItem(KEY,JSON.stringify(lb))}catch(_){}}catch(e){if(!lb||lb.ends_at<=serverNow()){frFail(e);return}}finally{busy=false}}
+   if(!fresh()){busy=true;try{lb=await waiting($('#lbOpen .lb-otx'),srv('weekly'));try{localStorage.setItem(KEY,JSON.stringify(lb))}catch(_){}}catch(e){if(!lb||lb.ends_at<=serverNow()){frFail(e);return}}finally{busy=false}}
    board='ads';lbGo(1);w.hidden=false;w.offsetHeight;w.classList.add('on');lbTick();if(!timer)timer=setInterval(lbTick,1000)})}
 /* ---------- All sheets: swipe down to close + Telegram Back button ----------
    Swipe: while a sheet is scrolled to its top, a downward drag moves it with the finger; past 90px or a quick flick it closes,
@@ -2470,22 +2486,22 @@ const Vip=(()=>{const page=$('#vip'),rows=[...document.querySelectorAll('#vipTas
   else{$('#vipBig').textContent=price;$('#vipUnit').textContent='/ month'}
   let got=0;rows.forEach((r,i)=>{const x=vip.tasks[i],dn=done.includes(x.id);r.querySelectorAll('.vp-pg,.vp-act').forEach(e=>e.remove());r.classList.toggle('dn',dn);if(dn)got+=x.reward;if(!on)return;
     if(!dn&&x.goal>1)r.querySelector('.vp-nm').insertAdjacentHTML('beforeend',`<span class="vp-pg">${have[i]}/${x.goal}</span>`);
-    r.insertAdjacentHTML('beforeend',dn?'<span class="vp-act ok" role="img" aria-label="Claimed"><svg viewBox="0 0 24 24" class="vp-s"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>':have[i]>=x.goal?`<button class="vp-act cl" type="button"${busy?' disabled':''}>Claim</button>`:'<button class="vp-act go" type="button">Go</button>')});
+    r.insertAdjacentHTML('beforeend',dn?'<span class="vp-act ok" role="img" aria-label="Claimed"><svg viewBox="0 0 24 24" class="vp-s"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>':have[i]>=x.goal?`<button class="vp-act cl${busy===x.id?' bz':''}" type="button"${busy?' disabled':''}>Claim</button>`:'<button class="vp-act go" type="button">Go</button>')});
   $('#vipGot').textContent=n(got);
   /* chest: tasks left → Ready + Open → opened, with the time to the next one */
-  const all=done.length===rows.length;opened=all?vip.chest_gold:0;$('#vipCh').dataset.st=opened?'won':all?'ready':'';$('#vipChBar').style.width=done.length/rows.length*100+'%';$('#vipOpen').disabled=!!busy;$('#vipWon').textContent='+'+n(opened);
+  const all=done.length===rows.length;opened=all?vip.chest_gold:0;$('#vipCh').dataset.st=opened?'won':all?'ready':'';$('#vipChBar').style.width=done.length/rows.length*100+'%';$('#vipOpen').disabled=!!busy;$('#vipOpen').classList.toggle('bz',busy==='chest');$('#vipWon').textContent='+'+n(opened);
   $('#vipChTx').textContent=!on?'Finish all tasks to open':all?'Ready · up to '+n(Math.max(...vip.chest)):`${done.length} / ${rows.length} tasks done`;
   /* streak: it belongs to one VIP (day 1 of it, or of the paid days once they have come); the line runs day 7 → 14 → 30 with equal halves */
   const since=vip.paid<=t&&vip.paid>vip.start?vip.paid:vip.start,own=on&&vip.streak_day>=since,k=own&&vip.streak_day>=before(t,1)?vip.streak:0,won=own?vip.won:[],G=vip.prizes,nx=G.findIndex(p=>k<p.day&&!won.includes(p.day));
   prize=own&&vip.streak_day===t&&G.find(p=>p.day===k&&!won.includes(k))||null;
   const r7=$('#vipR7');r7.querySelectorAll('circle').forEach((c,i)=>c.setAttribute('class',i<Math.min(k,7)?i===k-1?'cur':'on':''));r7.querySelector('b').textContent=won.includes(7)?'✓':Math.min(k,7)+'/7';
   $('#vipStk').textContent=k+(k===1?' day':' days');$('#vipFl').style.width=66.8*(k<=7?0:k<=14?(k-7)/14:Math.min(1,.5+(k-14)/32))+'%';
-  marks.forEach((m,i)=>{const p=G[i],ok=won.includes(p.day),pz=prize===p;m.classList.toggle('dn',ok);m.classList.toggle('pz',pz);m.classList.toggle('ms',!ok&&!pz&&k>=p.day);m.classList.toggle('nx',pz||!prize&&on&&i===nx);m.querySelector('button').disabled=!!busy;
+  marks.forEach((m,i)=>{const p=G[i],ok=won.includes(p.day),pz=prize===p;m.classList.toggle('dn',ok);m.classList.toggle('pz',pz);m.classList.toggle('ms',!ok&&!pz&&k>=p.day);m.classList.toggle('nx',pz||!prize&&on&&i===nx);const b=m.querySelector('button');b.disabled=!!busy;b.classList.toggle('bz',pz&&busy==='streak_prize');
     m.querySelector('.vp-dt').textContent=ok?'Claimed':pz?`Day ${p.day} · ${n(p.reward)}`:k>=p.day?'Missed':'Day '+p.day+(on&&i===nx?` · in ${p.day-k}d`:'')});
   times();drawFee()}
  const claim=async(item,then)=>{if(busy)return;busy=item;draw();let d=null;
   try{d=await srv('vip/claim',{item})}catch(e){stored(e.data||{});if(e.message!=='cannot_claim')frFail(e);else if(isOn()&&!vip.done.includes(item))Toast.say(/^ads/.test(item)?'Your ads are being checked. Try again in a minute':'Not ready yet')}
-  busy='';if(!d)return draw();if(then)return then(d);setVip(d.vip);setBalance(d);Toast.show('+'+fmtGold(d.reward))};
+  busy='';if(!d)return draw();if(then){$('#vipOpen').classList.remove('bz');return then(d)}setVip(d.vip);setBalance(d);Toast.show('+'+fmtGold(d.reward))};
  $('#vipTasks').addEventListener('click',e=>{const b=e.target.closest('button.vp-act');if(!b)return;const id=vip.tasks[rows.indexOf(b.closest('.vp-it'))].id;b.classList.contains('cl')?claim(id):GO[id]()});
  $('#vipTrk').addEventListener('click',e=>{if(e.target.closest('.vp-mc'))claim('streak_prize')});
  /* the server has drawn and paid the prize; the chest only shows it */
@@ -2509,14 +2525,14 @@ const VipTask=(()=>{const box=$('#vipFt'),w=$('#wsVk'),F=['vkT','vkD','vkL'].map
    (s==='review'?'<p class="vf-n">The admin is reviewing it. The bot tells you the answer.</p>':s==='ended'?'<p class="vf-n">This task was removed by the admin.</p>':s==='rejected'?'<p class="vf-n er"></p><button class="vf-c" type="button">Edit &amp; resend</button>':s==='completed'?'<button class="vf-c" type="button" data-more>Promote again</button>':'')+'</div>';
   const p=box.querySelector('.vf-t p');box.querySelector('.vf-t b').textContent=t.title;t.description?p.textContent=t.description:p.remove();box.querySelector('.lk').textContent=t.link;if(s==='rejected')box.querySelector('.er').textContent=t.reason?'Reason: '+t.reason:'No reason was given'};
  const check=()=>{const l=F[2].value.trim(),ok=link(l);F.forEach(f=>{const i=f.closest('.vk-f').querySelector('i');if(i)i.textContent=f.value.length+'/'+f.maxLength});
-  $('#vkN').textContent=l&&!ok?'Use a full link that starts with https://':'Any link that starts with https://';$('#vkN').classList.toggle('er',!!l&&!ok);go.disabled=busy||!F[0].value.trim()||!ok;go.textContent=busy?'Sending…':'Send for review'};
+  $('#vkN').textContent=l&&!ok?'Use a full link that starts with https://':'Any link that starts with https://';$('#vkN').classList.toggle('er',!!l&&!ok);go.disabled=busy||!F[0].value.trim()||!ok};
  F.forEach(f=>f.addEventListener('input',check));
  box.addEventListener('click',e=>{const b=e.target.closest('.vf-c');if(!b)return;if('more' in b.dataset)return $('[data-promo]').click();
   if(state()==='rejected'){const t=vip.task;[t.title,t.description,t.link].forEach((x,i)=>{F[i].value=x})}
   $('#vkE').textContent=promo.vip;check();w.querySelector('.ws-sheet').scrollTop=0;w.hidden=false;w.offsetHeight;w.classList.add('on')});
  const shut=()=>w.querySelector('.ws-x').click();
  go.addEventListener('click',async()=>{if(busy)return;busy=true;check();
-  try{const d=await srv('vip/task',{title:F[0].value.trim(),description:F[1].value.trim(),link:F[2].value.trim()});setVip({task:d.task});F.forEach(f=>{f.value=''});buzzOk();shut();Toast.say('Sent for review')}
+  try{const d=await waiting(go,srv('vip/task',{title:F[0].value.trim(),description:F[1].value.trim(),link:F[2].value.trim()}));setVip({task:d.task});F.forEach(f=>{f.value=''});buzzOk();shut();Toast.say('Sent for review')}
   catch(e){const d=e.data||{};stored(d);if(e.message==='not_available'){setVip({task:d.task});shut();Toast.say(state()==='locked'?'Included with paid VIP':'Your task was already sent')}
    else if(e.message!=='blocked')Toast.say({network:'No connection. Please try again',invalid_title:'Check the title',invalid_description:'Check the description',invalid_link:'Use a full link that starts with https://'}[e.message]||'Something went wrong')}
   busy=false;check()});
@@ -2995,7 +3011,7 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  $('#dlGo').addEventListener('click',async()=>{haptic('medium');if(!lock||lockBusy||lock.date===dayUTC(serverNow()))return;
     const code=[0,1,2].map(i=>wrap(Math.round(tgt[i]??val[i]))).join('');if(code==='000'){Toast.say('Roll the dials first');return} /* 000 is never the code */
     lockBusy=true;renderLock();let d=null;if(!await adGate()){lockBusy=false;return renderLock()}
-    try{d=await srv('lock/open',{code})}catch(e){if(e.data?.gold!=null)stored(e.data);
+    try{d=await waiting($('#dlGo'),srv('lock/open',{code}))}catch(e){if(e.data?.gold!=null)stored(e.data);
       else if(e.message!=='blocked')Toast.say({not_ready:'Today\'s code is not ready yet',network:'No connection. Please try again'}[e.message]||'Something went wrong')}
     adBox();lockBusy=false;if(d)setLock(d.lock);renderLock();if(!d)return;const pad=$('#dlPad');
     if(!d.reward){try{tg.HapticFeedback.notificationOccurred('error')}catch(_){}pad.animate([0,-6,6,-4,4,0].map(x=>({transform:`translateX(${x}px)`})),{duration:380});return}
