@@ -70,7 +70,9 @@ CREATE TABLE users (
   vip_streak_prizes INTEGER NOT NULL DEFAULT 0,       -- streak prizes collected in this VIP, one bit per prize (VIP_STREAK)
   vip_free_mask INTEGER NOT NULL DEFAULT 0,           -- Earn Free VIP tasks claimed, one bit per task (VIP_FREE)
   -- Linked accounts
-  unlinked_at INTEGER                                 -- when the admin unlinked it: never linked automatically again
+  unlinked_at INTEGER,                                -- when the admin unlinked it: never linked automatically again
+  -- Stage 13: Admin panel
+  unlinked_from INTEGER                               -- the account it was linked to before that
 );
 -- Stage 6: the friends of a player, by the day they joined
 CREATE INDEX users_referred_by ON users (referred_by, created_at) WHERE referred_by IS NOT NULL;
@@ -78,6 +80,10 @@ CREATE INDEX users_referred_by ON users (referred_by, created_at) WHERE referred
 CREATE INDEX users_became_active_at ON users (became_active_at) WHERE became_active_at IS NOT NULL;
 -- Stage 7: the accounts linked to a player
 CREATE INDEX users_linked_to ON users (linked_to) WHERE linked_to IS NOT NULL;
+-- Stage 13: the lists of the admin panel
+CREATE INDEX users_unlinked_from ON users (unlinked_from) WHERE unlinked_from IS NOT NULL;
+CREATE INDEX users_tracking_code ON users (tracking_code) WHERE tracking_code IS NOT NULL;
+CREATE INDEX users_banned_at ON users (banned_at) WHERE banned_at IS NOT NULL;
 
 -- Each phone (random id kept by the app) and the oldest account opened on it
 CREATE TABLE devices (
@@ -171,4 +177,11 @@ CREATE TABLE vip_purchases (
   price_usdt INTEGER NOT NULL,                        -- in millionths
   created_at INTEGER NOT NULL,
   PRIMARY KEY (telegram_id, first_date)
+) WITHOUT ROWID;
+
+-- Stage 13: ad links made in the admin panel, …?startapp=trk_<code>
+CREATE TABLE tracking_links (
+  code TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL
 ) WITHOUT ROWID;

@@ -131,6 +131,7 @@ export default {
         if (url.pathname === "/api/vip/buy") return await handleVipBuy(request, env);
         if (url.pathname === "/api/vip/claim") return await handleVipClaim(request, env);
         if (url.pathname === "/api/vip/free") return await handleVipFree(request, env);
+        if (url.pathname.startsWith("/api/admin/")) return await handleAdmin(request, env, url.pathname.slice(11));
       } catch (e) {
         console.error(e);
         return jsonResponse({ error: "server_error" }, 500);
@@ -212,12 +213,14 @@ async function handleGetUser(request, env, url, ctx) {
   if (!user) {
     // One batch, so it is all saved or nothing is. A device that already has an account makes the new one a linked
     // account (linked_to = the first account); only an account that is not linked becomes the owner of its device.
-    // OR IGNORE lets two first opens at the same moment both go through. An inviter with no account is dropped
+    // OR IGNORE lets two first opens at the same moment both go through. An inviter with no account is dropped, and so is an
+    // ad link that is not in the admin panel
     const now = Date.now();
     const stmts = [
       env.DB.prepare(
         `INSERT OR IGNORE INTO users (telegram_id, username, first_name, photo_url, referred_by, tracking_code, linked_to, device_date, created_at)
-         VALUES (?1, ?2, ?3, ?4, (SELECT telegram_id FROM users WHERE telegram_id = ?5), ?6,
+         VALUES (?1, ?2, ?3, ?4, (SELECT telegram_id FROM users WHERE telegram_id = ?5),
+                 (SELECT code FROM tracking_links WHERE code = ?6),
                  (SELECT COALESCE(o.linked_to, o.telegram_id) FROM devices d JOIN users o ON o.telegram_id = d.telegram_id WHERE d.device_id = ?7),
                  ?8, ?9)`
       ).bind(telegramId, username, firstName, photoUrl, referredBy, trackingCode, deviceId, todayUTC(), now)
@@ -756,7 +759,8 @@ async function countAd(env, userId, kind) {
 // Nothing runs at midnight: whether VIP is on, the day's tasks and the streak all follow from the UTC days on the user's row
 
 // /api/vip/buy: takes the price and starts VIP in one write, the deposited part of the balance first (it cannot be withdrawn).
-// While VIP from Earn Free VIP runs, the 30 days follow its last day; while 30 paid days run or wait, no more can be bought
+// While free VIP runs, the 30 days follow its last day; while 30 paid days run or wait, no more can be bought. Bought again on the
+// day the admin took it away: both prices are kept on that day's row
 async function handleVipBuy(request, env) {
   const auth = await authenticateRequest(request, env);
   if (!auth.ok) return auth.response;
@@ -772,7 +776,8 @@ async function handleVipBuy(request, env) {
     ).bind(telegramId, today, VIP_PRICE_USDT, shiftUTCDate(today, -VIP_DAYS)),
     env.DB.prepare(
       `INSERT INTO vip_purchases (telegram_id, first_date, price_usdt, created_at)
-       SELECT telegram_id, vip_paid_date, ?2, ?3 FROM users WHERE telegram_id = ?1 AND changes() = 1`
+       SELECT telegram_id, vip_paid_date, ?2, ?3 FROM users WHERE telegram_id = ?1 AND changes() = 1
+       ON CONFLICT DO UPDATE SET price_usdt = price_usdt + excluded.price_usdt`
     ).bind(telegramId, VIP_PRICE_USDT, Date.now())
   ]);
   const row = bought.results[0];
@@ -1272,7 +1277,7 @@ async function saveWithdrawRequest(request, env) {
 
 // The request goes to the admin, and the player gets a message. Telegram answering that the admin's copy failed (a rate limit,
 // an outage) means it was not sent, so it is sent once more; no answer in time may mean it was sent, so it is not sent again.
-// A request that did not arrive keeps admin_message_id NULL: Resend in the admin panel sends those (stage 13)
+// A request that did not arrive keeps admin_message_id NULL: Resend in the admin panel sends those (adminWithdrawResend)
 async function sendWithdrawRequest(env, row) {
   const copy = {
     chat_id: ADMIN_TELEGRAM_ID,
@@ -2436,6 +2441,317 @@ function randomIndex(n) {
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
   return buf[0] % n;
+}
+
+// --- Admin panel ---
+// /api/admin/…: this is the only door. It checks Telegram's signature and that it is the admin's account on every request, before
+// anything is read; hiding the panel's button in the app protects nothing. Amounts are whole Gold and millionths of a USDT
+const ADMIN_PAGE = 30; // linked accounts sent at once
+const ADMIN_VIP_MAX_DAYS = 365;
+const ADMIN_MAX_AMOUNT = 1e12;
+const ADMIN_ICON_PATTERN = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
+const ADMIN_ICON_MAX = 60000; // characters; every player who opens Tasks loads it
+const ADMIN_ACTIONS = {
+  "user/find": adminUserFind, "user/balance": adminUserBalance, "user/vip": adminUserVip, "user/ban": adminUserBan, "banned": adminBannedList,
+  "linked": adminLinkedList, "linked/find": adminLinkedFind, "linked/check": adminLinkCheck, "linked/link": adminLink, "linked/unlink": adminUnlink,
+  "tasks": adminTasksList, "tasks/save": adminTaskSave, "tasks/pin": adminTaskPin, "tasks/delete": adminTaskDelete,
+  "promo": adminPromoList, "promo/create": adminPromoCreate, "promo/delete": adminPromoDelete,
+  "links": adminLinksList, "links/create": adminLinkCreate, "links/delete": adminLinkDelete,
+  "withdraw/resend": adminWithdrawResend
+};
+async function handleAdmin(request, env, path) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  if (auth.telegramId !== ADMIN_TELEGRAM_ID) return jsonResponse({ error: "forbidden" }, 403);
+  if (!Object.hasOwn(ADMIN_ACTIONS, path)) return jsonResponse({ error: "not_found" }, 404);
+  return ADMIN_ACTIONS[path](env, body);
+}
+const isId = (n) => Number.isSafeInteger(n) && n > 0;
+const isAmount = (n) => Number.isSafeInteger(n) && n >= 0 && n <= ADMIN_MAX_AMOUNT;
+const cleanText = (text, max) => (typeof text === "string" ? Array.from(text.trim()).slice(0, max).join("") : "");
+
+// user/find {id}: everything the database holds about a player, and the accounts linked with it
+async function adminUserFind(env, body) {
+  if (!isId(body.id)) return jsonResponse({ error: "invalid_id" }, 400);
+  const [userRes, moneyRes, friendsRes] = await env.DB.batch([
+    env.DB.prepare("SELECT * FROM users WHERE telegram_id = ?1").bind(body.id),
+    env.DB.prepare(
+      `SELECT (SELECT COALESCE(SUM(amount_usdt), 0) FROM deposits WHERE telegram_id = ?1) AS deposited,
+              (SELECT COALESCE(SUM(net_usdt), 0) FROM withdrawals WHERE telegram_id = ?1 AND status = 'approved') AS withdrawn`
+    ).bind(body.id),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS invited, COALESCE(SUM(${FRIEND_ACTIVE}), 0) AS active, COALESCE(SUM(ads_watched), 0) AS ads,
+              COALESCE(SUM(ads_watched * ${FRIEND_ACTIVE}), 0) AS active_ads, COALESCE(SUM(gold_from_tasks * ${FRIEND_TASKS_PERCENT} / 100), 0) AS commission
+       FROM users WHERE ${FRIENDS_OF}`
+    ).bind(body.id)
+  ]);
+  const u = userRes.results[0];
+  if (!u) return jsonResponse({ error: "user_not_found" }, 404);
+  const days = [u.ads_today_date, u.games_date, u.lock_date, u.checkin_date, u.streak_last_claim_date, u.mining_cycle_date, u.vip_tasks_date, u.device_date];
+  const today = todayUTC();
+  const paid = u.vip_paid_date && shiftUTCDate(u.vip_paid_date, VIP_DAYS) > today;
+  return jsonResponse({
+    telegram_id: u.telegram_id, username: u.username, first_name: u.first_name,
+    gold: u.gold, usdt: u.usdt, locked_usdt: u.locked_usdt,
+    created_at: u.created_at, banned_at: u.banned_at, linked_to: u.linked_to,
+    last_day: days.filter(Boolean).sort().pop() || null,
+    gold_earned: u.gold_earned, ...moneyRes.results[0],
+    // end: the first day without VIP; paid: day 1 of the 30 days that were bought, which may still be to come
+    vip: { on: u.vip_end_date > today, end: u.vip_end_date, paid: paid ? u.vip_paid_date : null, days_left: u.vip_end_date > today ? daysBetween(today, u.vip_end_date) : 0, today },
+    ads: u.ads_watched, games: u.games_played, tasks: u.tasks_done,
+    invited_by: u.referred_by, tracking_code: u.tracking_code, friends: friendsRes.results[0],
+    linked: await linkedGroup(env, u)
+  });
+}
+function daysBetween(from, to) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+}
+
+// user/balance {id, gold, usdt, locked_usdt, was}: was = the balance the admin saw. If the player's balance has changed since,
+// nothing is written and the new one goes back, so what the player just earned or paid is never overwritten
+async function adminUserBalance(env, body) {
+  const { id, gold, usdt, locked_usdt: locked, was } = body;
+  if (!isId(id)) return jsonResponse({ error: "invalid_id" }, 400);
+  if (![gold, usdt, locked].every(isAmount) || locked > usdt || !was) return jsonResponse({ error: "invalid_amount" }, 400);
+  if (![was.gold, was.usdt, was.locked_usdt].every(Number.isSafeInteger)) return jsonResponse({ error: "invalid_amount" }, 400);
+  const saved = await env.DB.prepare(
+    `UPDATE users SET gold = ?2, usdt = ?3, locked_usdt = ?4 WHERE telegram_id = ?1 AND gold = ?5 AND usdt = ?6 AND locked_usdt = ?7
+     RETURNING gold, usdt, locked_usdt`
+  ).bind(id, gold, usdt, locked, was.gold, was.usdt, was.locked_usdt).first();
+  if (saved) return jsonResponse(saved);
+  const now = await env.DB.prepare("SELECT gold, usdt, locked_usdt FROM users WHERE telegram_id = ?").bind(id).first();
+  return now ? jsonResponse({ error: "balance_changed", ...now }, 409) : jsonResponse({ error: "user_not_found" }, 404);
+}
+
+// user/vip {id, days}: gives days of VIP, as Earn Free VIP does (from today, or after the last day of the VIP that runs); 0 takes
+// VIP away, the paid days too, so the player can buy it again
+async function adminUserVip(env, body) {
+  const { id, days } = body;
+  if (!isId(id)) return jsonResponse({ error: "invalid_id" }, 400);
+  if (!Number.isInteger(days) || days < 0 || days > ADMIN_VIP_MAX_DAYS) return jsonResponse({ error: "invalid_days" }, 400);
+  const row = await (days
+    ? env.DB.prepare(
+        `UPDATE users SET vip_start_date = CASE WHEN vip_end_date > ?2 THEN vip_start_date ELSE ?2 END,
+                vip_end_date = date(CASE WHEN vip_end_date > ?2 THEN vip_end_date ELSE ?2 END, '+${days} days')
+         WHERE telegram_id = ?1 RETURNING vip_end_date`
+      ).bind(id, todayUTC())
+    : env.DB.prepare("UPDATE users SET vip_start_date = NULL, vip_end_date = NULL, vip_paid_date = NULL WHERE telegram_id = ? RETURNING vip_end_date").bind(id)
+  ).first();
+  return row ? jsonResponse({ end: row.vip_end_date }) : jsonResponse({ error: "user_not_found" }, 404);
+}
+
+// user/ban {id, on}: an account that is banned already keeps its first date
+async function adminUserBan(env, body) {
+  if (!isId(body.id)) return jsonResponse({ error: "invalid_id" }, 400);
+  if (body.id === ADMIN_TELEGRAM_ID) return jsonResponse({ error: "own_account" }, 400);
+  const row = await (body.on === true
+    ? env.DB.prepare("UPDATE users SET banned_at = COALESCE(banned_at, ?) WHERE telegram_id = ? RETURNING banned_at").bind(Date.now(), body.id)
+    : env.DB.prepare("UPDATE users SET banned_at = NULL WHERE telegram_id = ? RETURNING banned_at").bind(body.id)
+  ).first();
+  return row ? jsonResponse({ banned_at: row.banned_at }) : jsonResponse({ error: "user_not_found" }, 404);
+}
+
+async function adminBannedList(env) {
+  const { results } = await env.DB.prepare(
+    "SELECT telegram_id, username, first_name, banned_at FROM users WHERE banned_at IS NOT NULL ORDER BY banned_at DESC LIMIT 200"
+  ).all();
+  return jsonResponse({ items: results });
+}
+
+// Linked accounts. linked_to = the older account that plays instead of this one; unlinked_from = the account it was linked to
+// before the admin let it play. LINKED_COLUMNS: what the panel shows of each
+const LINKED_COLUMNS = "telegram_id, username, first_name, ads_watched, created_at, linked_to, unlinked_from, banned_at";
+// All the accounts linked with u, now or before Unlink, and u itself. The account they are linked to comes first
+async function linkedGroup(env, u) {
+  const main = u.linked_to || u.unlinked_from || null;
+  const { results } = await env.DB.prepare(
+    `SELECT ${LINKED_COLUMNS} FROM users WHERE telegram_id IN (?1, ?2) OR linked_to IN (?1, ?2) OR unlinked_from IN (?1, ?2)
+     ORDER BY created_at, telegram_id LIMIT 100`
+  ).bind(u.telegram_id, main).all();
+  return results.length > 1 ? results : [];
+}
+
+// linked/find {id}: either of the two accounts finds both
+async function adminLinkedFind(env, body) {
+  if (!isId(body.id)) return jsonResponse({ error: "invalid_id" }, 400);
+  const u = await env.DB.prepare("SELECT telegram_id, linked_to, unlinked_from FROM users WHERE telegram_id = ?").bind(body.id).first();
+  return u ? jsonResponse({ items: await linkedGroup(env, u) }) : jsonResponse({ error: "user_not_found" }, 404);
+}
+
+// linked {tab, after}: the accounts that are linked (tab "linked") or were unlinked by the admin ("unlinked"), those of one main account
+// together. after = [main account, id] of the last one on the screen. Read from the index, so only a page of rows is read
+async function adminLinkedList(env, body) {
+  const column = body.tab === "unlinked" ? "unlinked_from" : "linked_to";
+  const after = Array.isArray(body.after) && body.after.length === 2 && body.after.every(isId) ? body.after : [Number.MAX_SAFE_INTEGER, 0];
+  const { results } = await env.DB.prepare(
+    `SELECT ${LINKED_COLUMNS.split(", ").map((c) => "u." + c).join(", ")}, m.username AS main_username, m.first_name AS main_first_name
+     FROM users u LEFT JOIN users m ON m.telegram_id = u.${column}
+     WHERE u.${column} IS NOT NULL AND (u.${column}, u.telegram_id) < (?1, ?2)
+     ORDER BY u.${column} DESC, u.telegram_id DESC LIMIT ${ADMIN_PAGE + 1}`
+  ).bind(...after).all();
+  return jsonResponse({ items: results.slice(0, ADMIN_PAGE), more: results.length > ADMIN_PAGE });
+}
+
+// The two accounts of a link: the older one plays, the newer one is blocked. An account that is linked already stands for the one
+// it is linked to, so linked_to always names an account that can play. { error } when they cannot be linked
+async function adminLinkPair(env, body) {
+  if (!isId(body.a) || !isId(body.b)) return { error: "invalid_id" };
+  if (body.a === body.b) return { error: "same_account" };
+  const read = (id) => env.DB.prepare(
+    `SELECT ${LINKED_COLUMNS} FROM users WHERE telegram_id = (SELECT COALESCE(linked_to, telegram_id) FROM users WHERE telegram_id = ?)`
+  ).bind(id);
+  const [a, b] = (await env.DB.batch([read(body.a), read(body.b)])).map((r) => r.results[0]);
+  if (!a || !b) return { error: "user_not_found", id: a ? body.b : body.a };
+  if (a.telegram_id === b.telegram_id) return { error: "already_linked" };
+  const [older, newer] = (a.created_at - b.created_at || a.telegram_id - b.telegram_id) < 0 ? [a, b] : [b, a];
+  return newer.telegram_id === ADMIN_TELEGRAM_ID ? { error: "own_account" } : { older, newer };
+}
+// linked/check {a, b}: which of the two would be blocked, for the question before Link
+async function adminLinkCheck(env, body) {
+  const pair = await adminLinkPair(env, body);
+  return jsonResponse(pair, pair.error ? 400 : 200);
+}
+// linked/link {a, b}: also an account that was unlinked before. The accounts linked to the newer one move to the older one
+async function adminLink(env, body) {
+  const pair = await adminLinkPair(env, body);
+  if (pair.error) return jsonResponse(pair, 400);
+  const { meta } = await env.DB.prepare(
+    `UPDATE users SET linked_to = ?1, unlinked_from = NULL, unlinked_at = NULL WHERE (telegram_id = ?2 OR linked_to = ?2) AND telegram_id <> ?1
+       AND (SELECT linked_to FROM users WHERE telegram_id = ?1) IS NULL`
+  ).bind(pair.older.telegram_id, pair.newer.telegram_id).run();
+  return meta.changes ? jsonResponse(pair) : jsonResponse({ error: "try_again" }, 409);
+}
+// linked/unlink {id}: it can play again, and is never linked by itself any more (see settleDevice)
+async function adminUnlink(env, body) {
+  if (!isId(body.id)) return jsonResponse({ error: "invalid_id" }, 400);
+  const row = await env.DB.prepare(
+    "UPDATE users SET unlinked_from = linked_to, unlinked_at = ?, linked_to = NULL WHERE telegram_id = ? AND linked_to IS NOT NULL RETURNING unlinked_from"
+  ).bind(Date.now(), body.id).first();
+  return row ? jsonResponse(row) : jsonResponse({ error: "not_linked" }, 409);
+}
+
+// tasks {section}: pinned ones first, as the players see them; the finished ones last
+async function adminTasksList(env, body) {
+  const section = body.section === "partner" ? "partner" : "exclusive";
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM tasks WHERE section = ?
+     ORDER BY (max_claims IS NOT NULL AND claims_count >= max_claims), pinned_at IS NULL, pinned_at, ${section === "partner" ? "-id" : "id"}`
+  ).bind(section).all();
+  return jsonResponse({ items: results });
+}
+// tasks/save {id?, section, title, description, link, reward, max_claims, icon}: a new task, or the changes of one (its claims and pin stay)
+async function adminTaskSave(env, body) {
+  const title = cleanText(body.title, 60);
+  const link = typeof body.link === "string" ? body.link.trim() : "";
+  const icon = body.icon || null;
+  const max = body.max_claims ?? null;
+  if (!title || !["exclusive", "partner"].includes(body.section)) return jsonResponse({ error: "invalid_task" }, 400);
+  if (link.length > 500 || !/^https:\/\/[^\s/?#]+\.[^\s]+$/i.test(link)) return jsonResponse({ error: "invalid_link" }, 400);
+  if (!Number.isInteger(body.reward) || body.reward < 1 || body.reward > 100000) return jsonResponse({ error: "invalid_reward" }, 400);
+  if (max !== null && (!Number.isInteger(max) || max < 1 || max > 1e9)) return jsonResponse({ error: "invalid_limit" }, 400);
+  if (icon !== null && (typeof icon !== "string" || icon.length > ADMIN_ICON_MAX || !ADMIN_ICON_PATTERN.test(icon))) return jsonResponse({ error: "invalid_image" }, 400);
+  if (body.id != null && !isId(body.id)) return jsonResponse({ error: "invalid_id" }, 400);
+  const values = [body.section, title, cleanText(body.description, 120), icon, link, body.reward, max];
+  const row = await (body.id != null
+    ? env.DB.prepare(
+        "UPDATE tasks SET section = ?, title = ?, description = ?, icon = ?, link = ?, reward = ?, max_claims = ? WHERE id = ? RETURNING id"
+      ).bind(...values, body.id)
+    : env.DB.prepare("INSERT INTO tasks (section, title, description, icon, link, reward, max_claims) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id").bind(...values)
+  ).first();
+  return row ? jsonResponse(row) : jsonResponse({ error: "task_not_found" }, 404);
+}
+async function adminTaskPin(env, body) {
+  if (!isId(body.id)) return jsonResponse({ error: "invalid_id" }, 400);
+  const { meta } = await env.DB.prepare("UPDATE tasks SET pinned_at = ? WHERE id = ?").bind(body.on === true ? Date.now() : null, body.id).run();
+  return meta.changes ? jsonResponse({ ok: true }) : jsonResponse({ error: "task_not_found" }, 404);
+}
+// The rows of task_claims stay: finding them would read the whole table, and an id is never used again (AUTOINCREMENT)
+async function adminTaskDelete(env, body) {
+  if (!isId(body.id)) return jsonResponse({ error: "invalid_id" }, 400);
+  const { meta } = await env.DB.prepare("DELETE FROM tasks WHERE id = ?").bind(body.id).run();
+  return meta.changes ? jsonResponse({ ok: true }) : jsonResponse({ error: "task_not_found" }, 404);
+}
+
+// promo: the codes that can still be used first
+async function adminPromoList(env) {
+  const { results } = await env.DB.prepare("SELECT * FROM promo_codes ORDER BY (max_uses IS NOT NULL AND uses_count >= max_uses), code").all();
+  return jsonResponse({ items: results });
+}
+async function adminPromoCreate(env, body) {
+  const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+  const max = body.max_uses ?? null;
+  if (!/^[A-Z0-9_-]{1,40}$/.test(code)) return jsonResponse({ error: "invalid_code" }, 400);
+  if (!["gold", "usdt"].includes(body.currency) || !isAmount(body.reward) || body.reward < 1) return jsonResponse({ error: "invalid_reward" }, 400);
+  if (max !== null && (!Number.isInteger(max) || max < 1 || max > 1e9)) return jsonResponse({ error: "invalid_limit" }, 400);
+  const { meta } = await env.DB.prepare("INSERT OR IGNORE INTO promo_codes (code, reward, currency, max_uses) VALUES (?, ?, ?, ?)")
+    .bind(code, body.reward, body.currency, max).run();
+  return meta.changes ? jsonResponse({ code }) : jsonResponse({ error: "code_exists" }, 409);
+}
+// The rows of promo_redemptions stay (finding them would read the whole table): a code made again with the same name gives nothing
+// to the players who used the old one
+async function adminPromoDelete(env, body) {
+  const { meta } = await env.DB.prepare("DELETE FROM promo_codes WHERE code = ?").bind(String(body.code || "")).run();
+  return meta.changes ? jsonResponse({ ok: true }) : jsonResponse({ error: "code_not_found" }, 404);
+}
+
+// Tracking links: …?startapp=trk_<code>. A new account opened from one keeps the code (users.tracking_code, written with the account
+// itself). The numbers are counted when the admin opens the list, from the accounts of those links; a linked (second) account is
+// not counted
+async function adminLinksList(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT l.code, l.name, l.created_at, COUNT(u.telegram_id) AS users, COALESCE(SUM(${FRIEND_ACTIVE}), 0) AS active,
+            COALESCE(SUM(u.ads_watched * ${FRIEND_ACTIVE}), 0) AS active_ads, COALESCE(SUM(u.ads_watched), 0) AS ads
+     FROM tracking_links l LEFT JOIN users u ON u.tracking_code = l.code AND u.linked_to IS NULL
+     GROUP BY l.code ORDER BY l.created_at DESC`
+  ).all();
+  return jsonResponse({ items: results });
+}
+// the code comes from the name (Latin letters and digits); a name without any gets a random code
+async function adminLinkCreate(env, body) {
+  const name = cleanText(body.name, 60);
+  if (!name) return jsonResponse({ error: "missing_name" }, 400);
+  const code = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24).replace(/_+$/, "") ||
+    Array.from({ length: 6 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[randomIndex(36)]).join("");
+  const { meta } = await env.DB.prepare("INSERT OR IGNORE INTO tracking_links (code, name, created_at) VALUES (?, ?, ?)").bind(code, name, Date.now()).run();
+  return meta.changes ? jsonResponse({ code }) : jsonResponse({ error: "link_exists" }, 409);
+}
+// The accounts keep the code (taking it away would be two writes for each of them), so the same name made again counts them again
+async function adminLinkDelete(env, body) {
+  const { meta } = await env.DB.prepare("DELETE FROM tracking_links WHERE code = ?").bind(String(body.code || "")).run();
+  return meta.changes ? jsonResponse({ ok: true }) : jsonResponse({ error: "link_not_found" }, 404);
+}
+
+// withdraw/resend: the pending requests whose copy never reached the admin, and older than WITHDRAW_STUCK_AFTER_MS, so one that is
+// being sent now is not taken. Each gets its copy with its buttons, WITHDRAW_RESEND_LIMIT a press
+const WITHDRAW_STUCK_AFTER_MS = 2 * 60 * 1000;
+const WITHDRAW_RESEND_LIMIT = 10;
+async function adminWithdrawResend(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM withdrawals WHERE status = 'pending' AND admin_message_id IS NULL AND created_at < ? ORDER BY id LIMIT ${WITHDRAW_RESEND_LIMIT}`
+  ).bind(Date.now() - WITHDRAW_STUCK_AFTER_MS).all();
+  let sent = 0;
+  for (const row of results) {
+    const copy = await sendMessage(env, ADMIN_TELEGRAM_ID, {
+      text: buildAdminWithdrawText("pending", row, { info: await withdrawAdminInfo(env, row.telegram_id) }),
+      parse_mode: "HTML",
+      reply_markup: withdrawAdminKeyboard(row)
+    });
+    if (copy.state !== "ok") {
+      console.error("stuck withdraw not resent:", row.id, copy.state, JSON.stringify(copy.data || copy.error || null));
+      continue;
+    }
+    sent++;
+    // only while it has no copy yet, so a second press does not take it again
+    await env.DB.prepare("UPDATE withdrawals SET admin_message_id = ? WHERE id = ? AND admin_message_id IS NULL").bind(copy.result.message_id, row.id).run()
+      .catch((e) => console.error("resent withdraw copy number not saved:", row.id, e?.message || e));
+  }
+  return jsonResponse({ found: results.length, sent });
 }
 
 // Request authentication
