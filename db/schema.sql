@@ -14,7 +14,7 @@ CREATE TABLE users (
   referred_by INTEGER,                                -- the inviter's telegram_id
   tracking_code TEXT,                                 -- the ad link (trk_) that brought the player
   gift_at INTEGER,                                    -- when the welcome gift was collected
-  linked_to INTEGER,                                  -- first account on the same phone; not NULL = this account cannot enter
+  linked_to INTEGER,                                  -- older account on the same phone; not NULL = this account cannot enter
   banned_at INTEGER,                                  -- manual ban
   device_date TEXT,                                   -- last UTC day a phone was added to this account
   created_at INTEGER NOT NULL,
@@ -68,7 +68,9 @@ CREATE TABLE users (
   vip_streak INTEGER NOT NULL DEFAULT 0,              -- days in a row with all VIP tasks done
   vip_streak_date TEXT,                               -- the last of those days
   vip_streak_prizes INTEGER NOT NULL DEFAULT 0,       -- streak prizes collected in this VIP, one bit per prize (VIP_STREAK)
-  vip_free_mask INTEGER NOT NULL DEFAULT 0            -- Earn Free VIP tasks claimed, one bit per task (VIP_FREE)
+  vip_free_mask INTEGER NOT NULL DEFAULT 0,           -- Earn Free VIP tasks claimed, one bit per task (VIP_FREE)
+  -- Linked accounts
+  unlinked_at INTEGER                                 -- when the admin unlinked it: never linked automatically again
 );
 -- Stage 6: the friends of a player, by the day they joined
 CREATE INDEX users_referred_by ON users (referred_by, created_at) WHERE referred_by IS NOT NULL;
@@ -77,7 +79,7 @@ CREATE INDEX users_became_active_at ON users (became_active_at) WHERE became_act
 -- Stage 7: the accounts linked to a player
 CREATE INDEX users_linked_to ON users (linked_to) WHERE linked_to IS NOT NULL;
 
--- Each phone (random id kept by the app) and the first account opened on it
+-- Each phone (random id kept by the app) and the oldest account opened on it
 CREATE TABLE devices (
   device_id TEXT PRIMARY KEY,
   telegram_id INTEGER NOT NULL,

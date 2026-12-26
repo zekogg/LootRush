@@ -2103,7 +2103,7 @@ tkRefresh();
  const mo=new MutationObserver(sync);sheets.forEach(w=>mo.observe(w,{attributes:true,attributeFilter:['class']}));
  if(v('6.1'))tg.BackButton.onClick(()=>{const w=sheets.filter(x=>x.classList.contains('on')).pop();if(w)closeOrBack(w)})}
 
-/* ---------- Blocked account: 'ban' or 'link' full screen (see blocked.js); loaded when first needed ---------- */
+/* ---------- 'ban' or 'link' for a blocked account, 'phone' on a computer: a full screen (see blocked.js); loaded when first needed ---------- */
 window.blockedScreen=(kind,data)=>{if(window.LRBlocked)return LRBlocked.show(kind,data);const s=document.createElement('script');s.src='blocked.js';s.onload=()=>LRBlocked.show(kind,data);s.onerror=()=>s.remove();document.head.appendChild(s)};
 
 /* ---------- Server ----------
@@ -2139,7 +2139,8 @@ const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).to
   askSet=true;setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
 /* opening the app: the account, then a blocked screen, or the welcome gift (welcome.js) if it was not collected yet */
 const loadUser=async(n=0)=>{let d;
-  try{d=await srv('user',{device_id:getDeviceId(),friends:frOld('at')})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else retryUser=true;return}
+  try{d=await srv('user',{device_id:getDeviceId(),platform:tg.platform,friends:frOld('at')})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else retryUser=true;return}
+  if(d.phone_only)return blockedScreen('phone');
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
   if(d.linked)return blockedScreen('link',{account:d.linked.account});
   setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);setVip(d.user.vip);prof=d.user.profile;drawProfile();setAds(d.user.ads);
