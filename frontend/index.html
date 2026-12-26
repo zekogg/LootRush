@@ -1764,7 +1764,7 @@ $('#frCopy').addEventListener('click',async e=>{const b=e.currentTarget,s=b.quer
    Share and the story cannot be checked: 5 s, then Claim. The seconds count only while the app is on the screen, so they wait for the
    player to come back. The step is kept on the phone (lr_step_…), since Telegram may reload the app meanwhile; Check-in starts over every UTC day.
    A task whose channel was not joined goes back to Start, from the second time on after 60 s; when Telegram cannot say
-   it, the button waits 5 s (longer if Telegram asks for it), then it is the first step again ---------- */
+   it (the bot is no admin there, no answer) it is the first step again at once, or after the wait that Telegram asks for ---------- */
 const taskRows=[];
 function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;let s={},wait=0,busy=false;
   try{s=JSON.parse(localStorage.getItem(K))||{}}catch(_){}
@@ -1781,7 +1781,7 @@ function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;
       if(m==='already_claimed'){save({});o.paid(d)}
       else if(m==='task_full'){save({});o.gone();Toast.say('This task is no longer available')}
       else if(m==='not_verified'){const n=(s.rejects||0)+1;save(o.daily?{}:{rejects:n,until:n>1?Date.now()+6e4:0});Toast.say(o.why)}
-      else if(m==='verify_failed'){const n=Math.max(5,d.retry_after||0);save({...s,day:'',until:Date.now()+n*1e3});Toast.say(`We couldn’t check. Try again in ${n} seconds`)}
+      else if(m==='verify_failed'){const n=d.retry_after||0;save({...s,day:'',until:n?Date.now()+n*1e3:0});Toast.say('We couldn’t check. '+(n?`Try again in ${n} seconds`:'Please try again'))}
       else if(m!=='blocked')Toast.say(m==='network'?'No connection. Please try again':'Something went wrong')}
     busy=false;draw()});
   const row={draw,tick(){if(wait>0&&!document.hidden)wait--;draw()}};taskRows.push(row);draw();return row}
