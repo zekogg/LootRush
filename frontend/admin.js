@@ -53,7 +53,7 @@ const css=document.createElement('style');css.textContent=`
 .ad-p{padding:11px 12px 12px;border-radius:14px;background:#18212c;border:1px solid rgba(255,255,255,.05)}.ad-ph{display:flex;justify-content:space-between;gap:8px;color:var(--hint);font:600 11px var(--font)}.ad-ph span:last-child{text-align:right}
 .ad-p b.t{display:block;margin-top:7px;font:800 14px/1.3 var(--font);overflow-wrap:anywhere}.ad-p p{margin:3px 0 0;color:#aab5c4;font:500 12.5px/1.4 var(--font);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .ad-ln{display:block;margin-top:6px;color:#7fc4ff;font:600 12px/1.4 var(--font);overflow-wrap:anywhere;text-align:left}.ad-m{margin-top:7px;color:var(--hint);font:600 11.5px var(--font)}.ad-m b{color:#fff}.ad-im{display:block;max-width:100%;max-height:150px;margin-top:8px;border-radius:10px}
-.ad-p .ad-g{margin-top:11px}.ad-p .ad-i{margin-top:11px}.ad-p .ad-b{min-height:38px;font-size:13px}
+.ad-am{margin-top:8px;padding:1px 10px;border-radius:11px;background:#141c26}.ad-am .ad-r{padding:7px 0}.ad-p .ad-g{margin-top:11px}.ad-p .ad-i{margin-top:11px}.ad-p .ad-b{min-height:38px;font-size:13px}
 .ad-up{display:flex;align-items:center;gap:10px}.ad-pv{flex:none;width:56px;height:56px;border-radius:16px;border:1.5px dashed #3a4658;box-sizing:border-box;background:center/cover no-repeat;display:grid;place-items:center;color:#5d6a7c}.ad-pv svg{width:22px;height:22px}.ad-pv.has{border-style:solid}.ad-pv.has svg{display:none}.ad-up .ad-b{margin-top:0;cursor:pointer}
 .ad-bb{padding:10px;border-radius:14px;background:#18212c;margin-bottom:9px}.ad-bb>.ad-i{margin-top:8px}
 .ad-add{height:36px;padding:0 15px;border-radius:18px;background:#273242;color:#d5deea;font:700 13px var(--font)}.ad-add:active{transform:scale(.97)}
@@ -72,7 +72,7 @@ const css=document.createElement('style');css.textContent=`
 /* ---------- small helpers ---------- */
 const P={find:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',ban:'<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',tasks:'<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/>',
  promo:'<path d="M3.5 11.5V5A1.5 1.5 0 0 1 5 3.5h6.5L20.5 12a1.8 1.8 0 0 1 0 2.5l-6 6a1.8 1.8 0 0 1-2.5 0z"/><circle cx="8" cy="8" r="1.2"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
- wd:'<path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M5 4h14"/>',orders:'<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12.5h5"/>',cast:'<path d="M4 10v4a1 1 0 0 0 1 1h3l8 4.5v-15L8 9H5a1 1 0 0 0-1 1z"/><path d="M19.5 9.5a4 4 0 0 1 0 5"/>',
+ amb:'<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.8 5 2.8-1.5-7.5"/>',wd:'<path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M5 4h14"/>',orders:'<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12.5h5"/>',cast:'<path d="M4 10v4a1 1 0 0 0 1 1h3l8 4.5v-15L8 9H5a1 1 0 0 0-1 1z"/><path d="M19.5 9.5a4 4 0 0 1 0 5"/>',
  phone:'<rect x="3.5" y="5.5" width="9" height="15" rx="2.2"/><path d="M8 17.5h.01M14.5 3.5h3.800a2.200 2.200 0 0 1 2.200 2.200v10.600a2.200 2.200 0 0 1-2.200 2.200h-2.300"/>',
  pin:'<path d="M12 16v5M8 3.5h8l-1 6 3 3.5v3H6v-3l3-3.5z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',del:'<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',copy:'<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.6"/><path d="M15.5 8.5V6.6A2.6 2.6 0 0 0 12.9 4H6.6A2.6 2.6 0 0 0 4 6.6v6.3a2.6 2.6 0 0 0 2.6 2.6h1.9"/>',
  img:'<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 3-2.5 4 3.5"/>',up:'<path d="M12 20V4M5 11l7-7 7 7"/>',ads:'<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.6-.9-1.6-1.2-2.8-1.2-1.6 0-2.7.8-2.7 2s1.1 1.7 2.7 2 2.8.8 2.8 2-1.2 2-2.8 2c-1.3 0-2.3-.4-2.9-1.3M12 6.3v11.4"/>'};
@@ -103,12 +103,13 @@ const ERR={network:'No connection. Try again',user_not_found:'User not found',in
  no_message:'Reply /broadcast to your message in the bot first',running:'Pause the broadcast first',active:'A broadcast is already running',preview_needed:'Send a preview first',start_expired:'Took too long: tap Start again',no_users:'No users to send to',
  not_running:'The broadcast is not running',not_active:'No broadcast to control',already_running:'It is already running',invalid_buttons:'At most 3 buttons',invalid_button_text:'Button text: 1 to 40 characters',invalid_button_url:'Links must start with https://',changed:'The message changed meanwhile: tap Refresh',
  promo_run:'A paid ad is being sent',ad_unavailable:'This order is no longer approved',already_sent:'This ad was already sent',not_approved:'This order is no longer approved',order_not_found:'Order not found',db_error:'The database did not answer. Try again',
+ post_gone:'The post is gone',player_blocked:'This player is banned or linked: reject it',already_answered:'This request was already answered',request_not_found:'Request not found',
  publish_unknown:'Telegram did not answer: check the channel before approving again'};
 const fail=e=>toast(e&&(e.message==='telegram'?'Telegram refused: '+(e.data.description||'unknown error'):ERR[e.message])||'Failed. Try again');
 
 /* ---------- the panel ---------- */
 const CUR={gold:'<span class="goldCoin"></span>Gold',usdt:'<span class="usdtCoin"></span>USDT'};
-const lists={ban:['Banned Users','Hide Banned Users'],tasks:['Show Tasks','Hide Tasks'],promo:['Show History','Hide History'],links:['Show Links','Hide Links'],orders:['Show Orders','Hide Orders'],bch:['Show History','Hide History'],linked:['Show Linked Accounts','Hide Linked Accounts']};
+const lists={ban:['Banned Users','Hide Banned Users'],tasks:['Show Tasks','Hide Tasks'],promo:['Show History','Hide History'],links:['Show Links','Hide Links'],orders:['Show Orders','Hide Orders'],amb:['Show Requests','Hide Requests'],bch:['Show History','Hide History'],linked:['Show Linked Accounts','Hide Linked Accounts']};
 const listBtn=k=>btn('list',lists[k][0],'o',`data-k="${k}" id="adL-${k}" aria-expanded="false"`);
 $('#wsAd .ad-in').innerHTML=`
 <section class="ad-c">${head('find','#5ec4f3','Find User')}
@@ -136,7 +137,9 @@ $('#wsAd .ad-in').innerHTML=`
 <section class="ad-c">${head('wd','#2fc79a','Stuck Withdrawals')}<p class="ad-n">Pending requests that never reached you are sent to you again with their buttons.</p>${btn('resend','Resend Stuck Withdrawals')}</section>
 <section class="ad-c">${head('orders','#ff7ab8','Users Promo Orders')}<p class="ad-n">Orders from the Advertise page. Approve puts a task live in Exclusive, publishes a post in Loot Rush News, or puts a bot broadcast in Broadcast → Paid ads; Reject refunds the user in full.</p>${listBtn('orders')}
  <div class="ad-list" id="adS-orders" hidden><div class="ad-tabs" id="adOT"><button type="button" data-a="otab" data-k="pending" class="on">Pending</button><button type="button" data-a="otab" data-k="approved">Approved</button><button type="button" data-a="otab" data-k="rejected">Rejected</button></div><div class="ad-list" id="adOrders"></div></div></section>
-<section class="ad-c">${head('cast','#ffa24a','Broadcast')}<p class="ad-n">Send a message from the bot to every player.</p>${btn('openbc','Open Broadcast')}</section>`;
+<section class="ad-c">${head('cast','#ffa24a','Broadcast')}<p class="ad-n">Send a message from the bot to every player.</p>${btn('openbc','Open Broadcast')}</section>
+<section class="ad-c">${head('amb','#ff8fc4','The Ambassador')}<p class="ad-n">Posts about the bot. Approve pays the Gold you type; Reject tells the player why, and they can send again.</p>${listBtn('amb')}
+ <div class="ad-list" id="adS-amb" hidden><div class="ad-tabs" id="adAT"><button type="button" data-a="atab" data-k="review" class="on">Pending</button><button type="button" data-a="atab" data-k="paid">Approved</button><button type="button" data-a="atab" data-k="rejected">Rejected</button></div><div class="ad-list" id="adAmb"></div></div></section>`;
 $('#wsAt .ad-in').innerHTML=`
 ${lab('Task Name','atT')}${inp('atT','e.g. Follow our X account','maxlength="60"')}${lab('Description','atD')}${inp('atD','Short text shown under the title','maxlength="120"')}${lab('Link','atL')}${inp('atL','https://...','inputmode="url" autocapitalize="off"')}
 <span class="ad-l">Show In</span><div class="ad-tabs" id="atS"><button type="button" data-a="tsec" data-k="exclusive">Exclusive</button><button type="button" data-a="tsec" data-k="partner">Partner</button></div>
@@ -199,10 +202,28 @@ const fill={
  async tasks(){const l=tasks=(await api('tasks',{section:tTab})).items;tabs('adTT',tTab);$('#adTasks').innerHTML=l.length?l.map(t=>`<div class="ad-t">${t.icon?`<img src="${esc(t.icon)}" alt="">`:`<i>${ic('tasks')}</i>`}<div><b>${esc(t.title)}</b><span>+${num(t.reward)} Gold · ${num(t.claims_count)}${t.max_claims?'/'+num(t.max_claims):''} claims</span></div><div class="ad-a"><button type="button" data-a="tpin" data-id="${t.id}" data-on="${t.pinned_at?'':1}" class="${t.pinned_at?'on':''}" aria-label="${t.pinned_at?'Unpin':'Pin to top'}">${ic('pin')}</button><button type="button" data-a="tedit" data-id="${t.id}" aria-label="Edit">${ic('edit')}</button><button type="button" class="x" data-a="tdel" data-id="${t.id}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No tasks yet')},
  async promo(){const l=(await api('promo')).items;$('#adS-promo').innerHTML=l.length?l.map(c=>`<div class="ad-t"><div><b>${esc(c.code)}</b><span>+${c.currency==='usdt'?usdt(c.reward):num(c.reward)+' Gold'} · ${num(c.uses_count)}${c.max_uses?'/'+num(c.max_uses):''} uses</span></div><div class="ad-a"><button type="button" class="x" data-a="pdel" data-id="${esc(c.code)}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No promo codes yet')},
  async links(){const l=(await api('links')).items;$('#adS-links').innerHTML=l.length?l.map(k=>`<div class="ad-t"><div><b>${esc(k.name)}</b><span class="ad-u" data-a="lcopy" data-id="${esc(k.code)}">${esc((TRK+k.code).slice(8))}</span><span>New Users: ${num(k.users)} · Active: ${num(k.active)}</span><span>Ads by Active: ${num(k.active_ads)} · Ads by Inactive: ${num(k.ads-k.active_ads)}</span><span>Total Ads: ${num(k.ads)} · ${day(k.created_at)}</span></div><div class="ad-a"><button type="button" data-a="lcopy" data-id="${esc(k.code)}" aria-label="Copy">${ic('copy')}</button><button type="button" class="x" data-a="ldel" data-id="${esc(k.code)}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No tracking links yet')},
+ async amb(){const d=await api('ambassador',{tab:aTab});ambs=d.items;ambNow=d.now;if(aTab==='review')waiting(ambs.length);tabs('adAT',aTab);$('#adAmb').innerHTML=ambs.length?ambs.map(ambCard).join(''):none('No requests')},
  async orders(){orders=(await api('orders',{tab:oTab})).items;tabs('adOT',oTab);$('#adOrders').innerHTML=orders.length?orders.map(orderCard).join(''):none('No orders')},
  async bch(){const l=(await api('broadcast/history')).history;$('#adS-bch').innerHTML=l.length?l.map(h=>`<div class="ad-p"><div class="ad-ph"><span>#${h.seq} Broadcast · ${new Date(h.started_at).toISOString().slice(0,16).replace('T',' ')} UTC · ${mins(h.active_ms)}</span><span class="${h.result==='done'?'ad-ok':'ad-no'}">${h.result==='done'?'Done':'Cancelled'}</span></div><b class="t">${h.promo_id?'Paid ad #'+h.promo_id:KIND[h.kind]||'Message'}${h.excerpt?' · '+esc(h.excerpt):''}</b><div class="ad-m">Delivered ${num(h.sent)} · Blocked ${num(h.blocked)} · Failed ${num(h.failed)} · Uncertain ${num(h.uncertain)}${h.skipped?' · Skipped '+num(h.skipped):''}</div></div>`).join(''):none('No broadcasts yet')}};
 const tabs=(box,k)=>document.querySelectorAll('#'+box+' button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
 const reShow=k=>{if(!$('#adS-'+k).hidden)return fill[k]()};
+
+/* ---------- The Ambassador ---------- */
+/* ambs: the list as loaded, ambNow: the server's time then; aAsk = {id, a:'ok'|'no', force}: the card whose amount or reason is being typed; force = pay although the post is gone */
+let ambs=[],ambNow=0,aTab='review',aAsk=null,waiting=()=>{};
+const PLAT={telegram:'Telegram',x:'X',youtube:'YouTube'},GMIN=500,GMAX=2e5;
+const agoH=t=>{const h=Math.max(0,Math.floor((ambNow-t)/36e5));return h<24?h+'h ago':Math.floor(h/24)+'d '+h%24+'h ago'};
+function ambCard(r){const ask=aAsk&&aAsk.id===r.id?aAsk.a:'',row=(a,b,x='')=>`<div class="ad-r"><span>${a}</span><span class="${x}">${b}</span></div>`,know=n=>n==null?['Check it yourself','ad-wt']:[num(n)];
+ return `<div class="ad-p"><div class="ad-ph"><span>#${r.id} · ${PLAT[r.platform]} · ${r.kind==='video'?'Video':'Post'} · ${day(r.created_at)}</span><button type="button" class="ad-u" data-a="finduser" data-id="${r.telegram_id}">${r.username?esc(r.username)+' · ':''}${r.telegram_id}</button></div><b class="t">${esc(r.channel||'Channel not known')}</b><button class="ad-ln" type="button" data-a="alink" data-id="${r.id}">${esc(r.link)}</button>`+
+  (r.status==='paid'?`<div class="ad-m">Paid <b>${num(r.reward_gold)}</b> Gold · ${usd(r.reward_gold*10)}</div>`:r.status==='rejected'?`<p class="ad-n ad-no">${r.reason?'Reason: '+esc(r.reason):'No reason given'}</p>`:
+  '<div class="ad-am">'+(r.platform==='telegram'?row('Members',...know(r.members))+(r.views==null?row('Views',...know(null)):row('Views',num(r.views)+(r.members?` · ${(r.views/r.members*100).toFixed(r.views/r.members<.1?1:0)}%`:''))):'')+
+   (r.posted_at?row('Posted',agoH(r.posted_at)):row('Posted',...know(null)))+row('Invite link',...(r.invite_found?['✓ In the post','ad-ok']:know(null)))+row('New friends since the post',`${num(r.friends)} · <b class="ad-ok">${num(r.active)} active</b>`)+
+   row('Paid before',r.paid_count?`${num(r.paid_count)} ${r.paid_count===1?'request':'requests'} · ${num(r.paid_gold)} Gold`:'Never')+'</div>'+
+  (ask==='ok'?`${inp('adPay','Gold: 500 to 200,000',NUM+' aria-label="Gold" maxlength="7"')}<p class="ad-n" id="adPayV">Type the amount</p><div class="ad-g">${btn('aoff','Cancel','o')}${btn('apay','Pay','g',`data-id="${r.id}" id="adPayB" disabled`)}</div>`:
+   ask==='no'?`${inp('adANo','Reason (the player sees it)','maxlength="200" aria-label="Reason"')}<div class="ad-g">${btn('aoff','Cancel','o')}${btn('ano','Reject','r',`data-id="${r.id}"`)}</div>`:`<div class="ad-g">${btn('aokon','Approve','g',`data-id="${r.id}"`)}${btn('anoon','Reject','r',`data-id="${r.id}"`)}</div>`))+'</div>'}
+/* the amount as it is typed: digits only, its value in USDT under it */
+const payGold=()=>+val('adPay').replace(/\D/g,'')||0;
+$('#wsAd').addEventListener('input',e=>{if(e.target.id!=='adPay')return;const n=payGold(),ok=n>=GMIN&&n<=GMAX;aAsk.force=false;set('adPayV',!n?'Type the amount':ok?`${num(n)} Gold = ${usd(n*10)}`:`From ${num(GMIN)} to ${num(GMAX)} Gold`);$('#adPayB').disabled=!ok;set('adPayB',ok?'Pay '+num(n):'Pay')});
 
 /* ---------- promo orders ---------- */
 const STATE={active:'Active',completed:'Completed',rejected:'Rejected',ended:'Ended (task deleted)',published:'Published',approved:'Approved · waiting to be sent',sending:'Sending',sent:'Sent'},TYPE={task:'Task',post:'Channel post',broadcast:'Bot broadcast'};
@@ -290,6 +311,12 @@ const A={
  ldel:b=>ask(`Delete the link trk_${b.dataset.id}?\nIt stops counting new users. Made again with the same name, its numbers come back.`,async()=>{await api('links/delete',{code:b.dataset.id});toast('Link deleted');return fill.links()}),
  resend:async()=>{const r=await api('withdraw/resend');toast(r.found?`Sent ${r.sent} of ${r.found}`:'No stuck withdrawals')},
  otab:b=>{oTab=b.dataset.k;rejecting=null;return fill.orders()},olink:b=>{const o=orders.find(x=>x.id===+b.dataset.id);openLink(o.type==='task'?o.link:o.button_url)},
+ aokon:async b=>{aAsk={id:+b.dataset.id,a:'ok'};await fill.amb();$('#adPay').focus()},anoon:async b=>{aAsk={id:+b.dataset.id,a:'no'};await fill.amb();$('#adANo').focus()},aoff:()=>{aAsk=null;return fill.amb()},
+ atab:b=>{aTab=b.dataset.k;aAsk=null;return fill.amb()},alink:b=>openLink(ambs.find(x=>x.id===+b.dataset.id).link),
+ apay:async b=>{const gold=payGold();try{await api('ambassador/resolve',{id:+b.dataset.id,action:'pay',gold,force:!!aAsk.force})}
+  catch(e){if(e.message==='post_gone'){aAsk.force=true;set('adPayV','The post was deleted or the invite link was removed. Tap Pay again to pay anyway, or Cancel and Reject.')}throw e}
+  aAsk=null;toast(num(gold)+' Gold paid');return fill.amb()},
+ ano:async b=>{await api('ambassador/resolve',{id:+b.dataset.id,action:'reject',reason:val('adANo')});aAsk=null;toast('Rejected');return fill.amb()},
  orejon:async b=>{rejecting=+b.dataset.id;await fill.orders();$('#adWhy').focus()},orejoff:()=>{rejecting=null;return fill.orders()},
  opost:b=>openLink(orders.find(x=>x.id===+b.dataset.id).post_url),
  orej:b=>{const i=+b.dataset.id,vip=orders.find(x=>x.id===i).vip_free_task_date;return resolve(i,{action:'reject',reason:val('adWhy')},vip?' rejected':' rejected and refunded')},
@@ -305,5 +332,5 @@ $('#adUsdt').addEventListener('input',total);$('#adLock').addEventListener('inpu
 $('#abSil').addEventListener('change',e=>{bc.silent=e.target.checked;drawBc()});$('#abBtns').addEventListener('input',e=>{const i=e.target.dataset;if(i.bf){bc.buttons[+i.bi][i.bf]=e.target.value;drawBc()}});
 $('#wsAd').insertAdjacentHTML('beforeend',`<button class="ad-top" type="button" data-a="top" aria-label="Back to top">${ic('up')}</button>`);
 {const s=$('#wsAd .ws-sheet'),t=$('.ad-top');s.addEventListener('scroll',()=>t.classList.toggle('on',s.scrollTop>s.clientHeight),{passive:true})}
-window.LRAdmin={open:(s,c)=>{srv=s;copyText=c;openWs($('#wsAd'))}};
+window.LRAdmin={open:(s,c,n)=>{srv=s;copyText=c;waiting=n;openWs($('#wsAd'))}};
 })();
