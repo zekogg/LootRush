@@ -81,23 +81,23 @@ const TRACKING_CODE_PATTERN = /^[a-z0-9_]{1,24}$/;
 const CAN_PLAY = "banned_at IS NULL AND linked_to IS NULL";
 // VIP: 30 UTC days for USDT, the day of the purchase is day 1. A task's place in VIP_TASKS is its bit in users.vip_tasks_mask: add new
 // ones at the end, never move one. goal: how many of it; done: the count, from what the other sections already keep on the user's row
-const VIP_PRICE_USDT = 3000000;
+const VIP_PRICE_USDT = 2000000;
 const VIP_DAYS = 30;
 const VIP_WARN_MS = 2 * 60 * 60 * 1000; // the app warns before VIP is started this close to 00:00 UTC
 const bitCount = (column, bits) => Array.from({ length: bits }, (_, i) => `(${column} >> ${i} & 1)`).join(" + ");
 const VIP_TASKS = [
-  { id: "checkin", reward: 450, goal: 1, done: "1" },
-  { id: "games", reward: 800, goal: 3, done: `CASE WHEN games_date = ?2 THEN ${bitCount("games_mask", GAMES.length)} ELSE 0 END` },
-  { id: "mining", reward: 600, goal: 3, done: "CASE WHEN mining_cycle_date = ?2 THEN mining_cycles_today ELSE 0 END" },
-  { id: "streak", reward: 450, goal: 1, done: "streak_last_claim_date IS ?2" },
-  { id: "ads5", reward: 1800, goal: 5, done: "CASE WHEN ads_today_date = ?2 THEN ads_today ELSE 0 END" },
-  { id: "ads10", reward: 2700, goal: 10, done: "CASE WHEN ads_today_date = ?2 THEN ads_today ELSE 0 END" },
+  { id: "checkin", reward: 300, goal: 1, done: "1" },
+  { id: "games", reward: 500, goal: 3, done: `CASE WHEN games_date = ?2 THEN ${bitCount("games_mask", GAMES.length)} ELSE 0 END` },
+  { id: "mining", reward: 400, goal: 3, done: "CASE WHEN mining_cycle_date = ?2 THEN mining_cycles_today ELSE 0 END" },
+  { id: "streak", reward: 300, goal: 1, done: "streak_last_claim_date IS ?2" },
+  { id: "ads5", reward: 1150, goal: 5, done: "CASE WHEN ads_today_date = ?2 THEN ads_today ELSE 0 END" },
+  { id: "ads10", reward: 1750, goal: 10, done: "CASE WHEN ads_today_date = ?2 THEN ads_today ELSE 0 END" },
   // the story counts on the day it was posted
-  { id: "tasks", reward: 900, goal: 5, done: `CASE WHEN checkin_date = ?2 THEN ${bitCount("checkin_mask", CHECKIN_DAILY.length)} ELSE 0 END + (COALESCE(story_at, 0) >= unixepoch(?2) * 1000)` }
+  { id: "tasks", reward: 600, goal: 5, done: `CASE WHEN checkin_date = ?2 THEN ${bitCount("checkin_mask", CHECKIN_DAILY.length)} ELSE 0 END + (COALESCE(story_at, 0) >= unixepoch(?2) * 1000)` }
 ];
 const VIP_ALL_TASKS = (1 << VIP_TASKS.length) - 1;
 const VIP_CHEST = [600, 700, 800, 900, 1000, 1200]; // equal chances
-const VIP_STREAK = [{ day: 7, reward: 10000 }, { day: 14, reward: 15000 }, { day: 30, reward: 28000 }];
+const VIP_STREAK = [{ day: 7, reward: 6000 }, { day: 14, reward: 10000 }, { day: 30, reward: 18000 }];
 // Earn Free VIP, each once for ever; the place is the bit in users.vip_free_mask
 const VIP_FREE = [{ ads: 1000, days: 3 }, { ads: 2000, days: 5 }, { friends: 15, days: 3 }, { friends: 50, days: 7 }];
 
