@@ -4584,6 +4584,18 @@ export class BroadcastSender {
 }
 
 // Request authentication
+// More than the requests a minute set in wrangler.toml ([[ratelimits]]): refused before the database, Telegram or TON is asked.
+// Counted by Cloudflare for each player, about and not to the exact request. A counter that fails stops nobody
+async function tooFast(env, telegramId) {
+  if (!env.PLAYER_LIMIT) return false;
+  try {
+    return !(await env.PLAYER_LIMIT.limit({ key: String(telegramId) })).success;
+  } catch (e) {
+    console.error("rate limit:", e?.message || e);
+    return false;
+  }
+}
+
 async function authenticateRequest(request, env, preParsedBody) {
   let body = preParsedBody;
   if (!body) {
@@ -4611,6 +4623,9 @@ async function authenticateRequest(request, env, preParsedBody) {
   }
   const tgUser = JSON.parse(userJson);
   const telegramId = tgUser.id;
+  if (telegramId !== ADMIN_TELEGRAM_ID && await tooFast(env, telegramId)) {
+    return { ok: false, response: jsonResponse({ error: "too_fast" }, 429) };
+  }
   // the direct link: ?startapp=<inviter's Telegram ID>, or ?startapp=trk_<code> for an ad link
   const startParam = params.get("start_param") || "";
   let referredBy = null;

@@ -754,7 +754,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .ws-line{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 4px;margin-bottom:14px;color:var(--hint);font:600 11.5px var(--font);white-space:nowrap}.ws-line b{color:#fff}.ws-line i{width:3px;height:3px;border-radius:50%;background:#3a4658}.ws-line .ws-rcv{color:#3ddc96}
 .ws-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:15px;color:#fff;font:800 16px var(--font);transition:transform .1s,box-shadow .1s}.ws-btn svg{width:19px;height:19px;stroke-width:2.6}
 .ws-bb{background:linear-gradient(90deg,#2fa8ff,#1463ff);box-shadow:0 4px 0 #0b45b5,inset 0 1px 0 rgba(255,255,255,.4)}.ws-bb:active{transform:translateY(3px);box-shadow:0 1px 0 #0b45b5,inset 0 1px 0 rgba(255,255,255,.4)}
-.ws-btn:disabled{filter:saturate(.55);opacity:.55;pointer-events:none}#depCheck:disabled{filter:none;opacity:1}
+.ws-btn:disabled{filter:saturate(.55);opacity:.55;pointer-events:none}#depCheck.ck{filter:none;opacity:1}
 .ws-tip{margin:11px 0 0;text-align:center;color:#d9b26a;font:500 12px var(--font)}.ws-tip2{color:var(--hint)}
 .ws-wt{display:flex;align-items:center;justify-content:center;gap:6px;color:#ffb84d}.ws-wt svg{width:15px;height:15px;flex:none}.ws-wt b{color:#fff}
 .ws-send{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:linear-gradient(90deg,rgba(61,220,150,.14),rgba(61,220,150,.04)),#1f2935;border:1px solid rgba(61,220,150,.3);margin-bottom:8px}
@@ -2071,14 +2071,18 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
    else if(!on)Toast.say('Deposit not received yet');
    else if(d.status==='already_processed')result('#ffb84d','find','No new deposit yet','Your last deposit is already in your balance. If you just sent another one, check again shortly.',`<div class="rs-a">${US}${a} <small>USDT</small></div>`,['hist','View history'],again);
    else result('#ffb84d','find','Not received yet','A transfer can take a few minutes. If you just sent it, check again shortly.',`<div class="rs-l rs-k"><div><i>1</i><span>You sent <b>USDT on TON</b></span></div><div><i>2</i><span>You added the <b>memo</b></span></div><div><i>3</i><span>The amount is <b>${min} or more</b></span></div></div>`,['sup','Support'],again)};
- const dCheck=async()=>{if(dBusy)return;dBusy=true;dB.disabled=true;dB.innerHTML='<i class="spin"></i>Checking…';keep.hs.clear();const from=Date.now();let d,lost=0,err=null;
+ const dCheck=async()=>{if(dBusy)return;dBusy=true;dB.disabled=true;dB.classList.add('ck');dB.innerHTML='<i class="spin"></i>Checking…';keep.hs.clear();const from=Date.now();let d,lost=0,err=null;
    try{d=await srv('deposit/check');
      while(d.status==='pending'||d.status==='idle'){if(Date.now()-from>18e4){d={status:'timeout'};break}
        const left=d.next_check_at?d.next_check_at-serverNow():-1;await new Promise(r=>setTimeout(r,Math.min(left>=0?left+2e3:4e3,17e3)));
-       try{d=await srv('deposit/status');lost=0}catch(e){if(e.message!=='network'||++lost>2)throw e;d={status:'pending'}}}}
+       try{d=await srv('deposit/status');lost=0}catch(e){if(e.data?.error!=='too_fast'&&(e.message!=='network'||++lost>2))throw e;d={status:'pending'}}}}
    catch(e){err=e}
-   dBusy=false;dB.disabled=false;dB.textContent="I've Sent - Check";
-   if(!err)dRes(d);else if(err.message==='deposit_not_configured')Toast.say('Deposit unavailable right now');else mSay(err)};
+   dB.classList.remove('ck');if(!err)dRes(d);else if(err.message==='deposit_not_configured')Toast.say('Deposit unavailable right now');else mSay(err);
+   /* nothing found: both buttons count 5 s down before the next check */
+   if(d?.status!=='found'||err){const a=rB.querySelector('[data-rs="again"]'),was=a?.innerHTML;if(a)a.disabled=true;
+     for(let n=5;n;n--){dB.textContent=n;if(a)a.textContent=n;await new Promise(r=>setTimeout(r,1000))}
+     if(a){a.disabled=false;a.innerHTML=was}}
+   dBusy=false;dB.disabled=false;dB.textContent="I've Sent - Check"};
  dB.addEventListener('click',dCheck);
  const mSay=e=>{const m={network:'No connection. Please try again',blocked:''}[e.message];if(m!=='')Toast.say(m||'Something went wrong')};
  wS2.addEventListener('click',async()=>{if(wBusy)return;wBusy=true;wS2.disabled=true;keep.hs.clear();const c=cents(wA.value),a=wR.value.trim();
@@ -2210,6 +2214,8 @@ const srv=async(path,data)=>{const t=Date.now(),form=data instanceof FormData;le
   /* the app stayed open for more than a day: Telegram signs new data only when it is opened again */
   if(d.error==='expired'&&!oldTold){oldTold=true;const m='Loot Rush has been open for a long time. Please close it and open it again.';try{tg.showAlert(m)}catch(_){alert(m)}}
   if(d.error==='blocked')loadUser();
+  /* more requests than the server allows in a minute: told here, and 'blocked' = already told for whoever asked. The deposit check just goes on */
+  if(d.error==='too_fast'){if(path!=='deposit/status')Toast.say('Too fast. Please wait a minute');throw Object.assign(new Error('blocked'),{data:d})}
   throw Object.assign(new Error(d.error||'server_error'),{data:d})};
 /* Random id kept in localStorage and sent with /api/user; accounts opened on the same device share it */
 const getDeviceId=()=>{const K='lr_device_id',P=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;let id=null;
@@ -2231,7 +2237,7 @@ const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).to
   askSet=true;setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
 /* opening the app: the account, then a blocked screen, or the welcome gift (welcome.js) if it was not collected yet */
 const loadUser=async(n=0)=>{let d;
-  try{d=await srv('user',{device_id:getDeviceId(),platform:tg.platform,friends:frOld('at')})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else{retryUser=true;loadingStep()}return}
+  try{d=await srv('user',{device_id:getDeviceId(),platform:tg.platform,friends:frOld('at')})}catch(e){if(e.data?.error==='too_fast')setTimeout(()=>loadUser(n),2e4);else if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else{retryUser=true;loadingStep()}return}
   if(!d.user)loadingStep(); /* a blocked account: its screen covers everything */
   if(d.phone_only)return blockedScreen('phone');
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
