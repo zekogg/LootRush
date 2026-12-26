@@ -1760,7 +1760,7 @@ document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',
 /* Friends: copy the invite link; the tick shows only once it is really copied */
 $('#frCopy').addEventListener('click',async e=>{const b=e.currentTarget,s=b.querySelector('svg');b._i=b._i||s.innerHTML;if(!await copyText(inviteLink()))return;
   buzzOk();b.classList.add('ok');s.innerHTML='<path d="m5 12.5 4.5 4.5L19 7.5"/>';clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');s.innerHTML=b._i},1500)});
-/* ---------- Check-in, Exclusive and Partner: one button that steps Go / Copy / Start → 3, 2, 1 → Check (the server checks and pays) → Done.
+/* ---------- Check-in, Exclusive and Partner: one button that steps Go / Copy / Start → 5 s → Check (the server checks and pays) → Done.
    Share and the story cannot be checked: 5 s, then Claim. The seconds count only while the app is on the screen, so they wait for the
    player to come back. The step is kept on the phone (lr_step_…), since Telegram may reload the app meanwhile; Check-in starts over every UTC day.
    A task whose channel was not joined goes back to Start, from the second time on after 60 s; when Telegram cannot say
@@ -1774,7 +1774,7 @@ function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;
   const draw=()=>{const [k,t]=view(),off=k==='off';if(b.textContent!==String(t))b.textContent=t;for(const c of ['off','num','join','claim'])b.classList.toggle(c,c===k);
     b.disabled=busy||off||k==='num'||!o.ready();if(card.classList.contains('done')!==off){card.classList.toggle('done',off);tkRefresh()}};
   b.addEventListener('click',async()=>{const t=view()[1];if(busy||!o.ready())return;
-    if(t===o.first){if(await o.act()===false)return;if(t==='Copy')buzzOk();wait=o.free?5:3;save({...s,day:day()});return draw()}
+    if(t===o.first){if(await o.act()===false)return;if(t==='Copy')buzzOk();wait=5;save({...s,day:day()});return draw()}
     if(t!=='Check'&&t!=='Claim')return;busy=true;draw();
     try{const d=await waiting(b,srv(o.path,o.data));save({});o.paid(d);setBalance(d);Toast.show('+'+d.reward)}
     catch(e){const d=e.data||{},m=e.message;stored(d);
@@ -1906,12 +1906,12 @@ const Sponsored=(()=>{const card=$('.tk[data-ad="sponsored"]'),ph=$('#spPh'),slo
     for(const [k,v] of [['icon-size',46],['icon-border-radius',14],['icon-title-gap',12],['button-width',70]])e.style.setProperty('--adsgram-task-'+k,v+'px');
     e.innerHTML=`<span slot="reward" class="sp-rw"><span class="rw"><span class="goldCoin"></span>+${T().reward}</span><b data-sp-n>${count()}</b></span><div slot="button" class="tbtn">Start</div><div slot="claim" class="tbtn claim">Claim</div><div slot="done" class="tbtn off">Done</div>`;
     e._ours=[...e.children];
-    /* Claim counts 3 s down after Start. Taps are caught on the element itself, before AdsGram's own handlers, as it may draw copies of our nodes */
+    /* Claim counts 5 s down after Start. Taps are caught on the element itself, before AdsGram's own handlers, as it may draw copies of our nodes */
     const claim=n=>parts(e,'[slot="claim"]').forEach(x=>{x.textContent=n||'Claim';x.classList.toggle('claim',!n);x.classList.toggle('num',!!n)});let left=0,started=false;
     e.addEventListener('click',ev=>{const at=ev.composedPath(),part=at.slice(0,at.indexOf(e)).map(n=>n.getAttribute?.('slot')).find(Boolean);
       if(part==='claim'&&left){ev.stopImmediatePropagation();ev.preventDefault();return}
       if(part==='claim')e._claimed=true;
-      if(!started&&(part==='button'||!part)){started=true;left=3;claim(left);setTimeout(()=>{if(left)claim(left)},50);e._t=setInterval(()=>{claim(--left);if(!left)clearInterval(e._t)},1000)}},true);
+      if(!started&&(part==='button'||!part)){started=true;left=5;claim(left);setTimeout(()=>{if(left)claim(left)},50);e._t=setInterval(()=>{claim(--left);if(!left)clearInterval(e._t)},1000)}},true);
     e.addEventListener('reward',()=>{e._claimed=true;adPaid('sponsored');draw();clearTimeout(tNext);
       if(full()){tNext=setTimeout(()=>{drop();show('limit')},MIN);return}
       adWaitSet('next',Date.now()+NEXT);tNext=setTimeout(()=>{drop();ask()},NEXT)});
