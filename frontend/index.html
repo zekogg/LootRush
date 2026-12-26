@@ -1749,7 +1749,7 @@ tkCats.forEach(c=>{c.addEventListener('click',()=>tkShow(c.dataset.p));
 let amb=null;const openAmb=()=>LRAmb.open({srv,waiting,cache:section('ambassador'),say:t=>Toast.say(t),link:openTask,now:serverNow,conf:amb});
 const adminWaiting=n=>{const b=$('.adm-n');if(b){b.hidden=!n;b.textContent=n>99?'99+':n}};
 $('#amOpen').addEventListener('click',()=>{if(!amb)return;if(window.LRAmb)return openAmb();if($('#amJs'))return;const s=document.createElement('script');s.id='amJs';s.src='ambassador.js';s.onload=openAmb;s.onerror=()=>s.remove();document.head.appendChild(s)});
-let promo=null;const openPromo=()=>LRPromo.open({srv,waiting,cache:section('orders'),stored,say:t=>Toast.say(t),link:openTask,conf:promo,balance:()=>st.usdtBal});
+let promo=null;const openPromo=()=>LRPromo.open({srv,waiting,news:LINKS.news,cache:section('orders'),stored,say:t=>Toast.say(t),link:openTask,conf:promo,balance:()=>st.usdtBal});
 document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',()=>{if(!promo)return;if(window.LRPromo)return openPromo();if($('#pmJs'))return;const s=document.createElement('script');s.id='pmJs';s.src='promo.js';s.onload=openPromo;s.onerror=()=>s.remove();document.head.appendChild(s)}));
 /* Friends: copy the invite link; the tick shows only once it is really copied */
 $('#frCopy').addEventListener('click',async e=>{const b=e.currentTarget,s=b.querySelector('svg');b._i=b._i||s.innerHTML;if(!await copyText(inviteLink()))return;
