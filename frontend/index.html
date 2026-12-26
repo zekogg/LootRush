@@ -626,9 +626,13 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .vb-l .vb-t{height:54px}.vb-t>span{color:#fff;font-weight:700}.vb-l .vb-t b{color:#3ddc96;font-size:18px}.low .vb-l .vb-m b{color:#fff}.low .vb-l .vb-t b{color:#ff7b88}
 .ws-btn.vb-pay{color:#3a2400;background:linear-gradient(180deg,#ffe07a,#f5b400 55%,#e79a00);box-shadow:0 4px 0 #a86a00,inset 0 1px 0 rgba(255,255,255,.55)}.ws-btn.vb-pay:active{transform:translateY(3px);box-shadow:0 1px 0 #a86a00,inset 0 1px 0 rgba(255,255,255,.55)}
 .ws-vb.low .vb-pay,.ws-vb:not(.low) .vb-dep{display:none}
+.vw-t{margin-top:8px;color:#ffcf4a;font:900 34px/1 var(--font);font-variant-numeric:tabular-nums}.vb-h p{margin:10px 0 0;color:#aab5c4;font:600 13.5px/1.45 var(--font)}.vb-h p span{margin:0;color:inherit;font:inherit}.vb-h>span .vb-dy{margin:0}
+.vw-b{display:grid;grid-template-columns:1fr 1fr;gap:10px}.vw-b .ws-btn{padding:0 4px;font-size:clamp(12px,3.6vw,14.5px)}
+.wd-fl.vip{color:#ffcf4a}.wd-fl.vip b{color:inherit}
+.ws-btn.vb-pay:disabled{opacity:.6}
 .vb-n{margin:13px 0 0;text-align:center;color:var(--hint);font:500 12px var(--font)}
 /* VIP page after purchase: .vp.on (parts that belong to one state only are hidden in the other) */
-.vp:not(.on) :is(#vipGot,.vp-on,.vp-bar,.vp-dts,.vp-of,.vp-cb,.vp-sd,.vp-fl,.vp-eq),.vp.on :is(.vp-mo,.vp-pk,.vp-lk,.vp-btn){display:none}
+.vp:not(.on) :is(#vipGot,.vp-on,.vp-bar,.vp-dts,.vp-of,.vp-cb,.vp-sd,.vp-fl,.vp-eq),.vp.on :is(.vp-mo,.vp-pk,.vp-lk),.vp.on:not(.ext) .vp-btn{display:none}
 .vp-on{display:flex;align-items:center;gap:5px;padding:3px 8px 3px 7px;border-radius:8px;background:#0f7a45;color:#eafff3;font:800 9.5px var(--font);letter-spacing:.14em;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}.vp-on i{width:6px;height:6px;border-radius:50%;background:#7dffb8;box-shadow:0 0 6px #7dffb8}
 .vp-bar{height:6px;border-radius:3px;background:rgba(90,55,0,.2);margin-top:9px;overflow:hidden}.vp-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#8a5400,#5a3700)}
 .vp-dts{display:flex;justify-content:space-between;margin-top:5px;font:700 11px var(--font);opacity:.82}
@@ -671,6 +675,10 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .vp-r7 b{position:relative;color:#8794a6;font:800 9px var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums}.vp-m.nx .vp-r7 b{color:#fff}
 .vp-m.dn .vp-r7 circle{stroke:#3fd08a;filter:none;animation:none}.vp-m.dn .vp-r7 b{color:#3fd08a}
 @media (prefers-reduced-motion:reduce){.vp-r7 circle.cur{animation:none}}
+/* the text beside "Monthly streak"; with a prize to collect it says so and counts down */
+.vp-sn{flex:none}.vp-hi{flex:1;min-width:0;margin:-4px 0;color:#7d8ea4;font:600 clamp(9px,2.6vw,10.5px)/1.15 var(--font);font-variant-numeric:tabular-nums}.vp-hi.go{color:#ffb36b;font-weight:800}.vp-stk .vp-sd{flex:none;margin-left:0}
+.vp-mc{height:24px;margin:-2px 0 -6px;min-width:62px}.vp-m:not(.pz) .vp-mc,.vp-m.pz .vp-rw{display:none}.vp-m.ms{opacity:.5}
+.vp-act:disabled{opacity:.6}
 .vp-eq{display:flex;align-items:center;gap:4px;width:max-content;margin-top:5px;padding:3px 9px 3px 7px;border-radius:999px;background:rgba(63,208,138,.14);color:#3fd08a;font:normal 800 11px var(--font)}.vp-eq svg{width:12px;height:12px;stroke-width:2.8}
 /* Check-in tasks: title on one line, reward on the left and button(s) on the right below it */
 .tk-pan[data-p="checkin"] .tk{gap:10px}
@@ -1148,14 +1156,14 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       <div class="sx-icon" id="vipIcon" style="--g:#f5b400">
         <canvas data-lottie="anim/icons/vip.tgs" data-still="anim/icons/vip.webp" role="img" aria-label="Crown"></canvas>
       </div>
-      <!-- VIP (UI only, not wired yet): monthly pass, 7 locked daily tasks, daily chest, streak milestones -->
+      <!-- VIP: monthly pass, 7 daily tasks (locked without VIP), daily chest, streak prizes; the numbers are filled in by the script -->
       <div class="vp" id="vip">
-        <div class="vp-pass"><i class="vp-sh"></i><div class="vp-r"><span class="vp-lb"><svg viewBox="0 0 24 24" class="vp-f"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>VIP PASS</span><span class="vp-mo">MONTHLY</span><span class="vp-on"><i></i>ACTIVE</span></div><div class="vp-pr"><b id="vipBig">$3</b><span id="vipUnit">/ month</span><span class="vp-fee">Withdraw fee 0%</span></div><div class="vp-bar"><i id="vipBar"></i></div><div class="vp-dts"><span id="vipDay"></span><span id="vipEnd"></span></div><div class="vp-pk"><span>7 New daily tasks</span><i></i><span>Daily chest</span><i></i><span>Streak rewards</span></div></div>
-        <div class="vp-h">Today's VIP tasks<span class="vp-rw"><span class="goldCoin"></span><span id="vipGot"></span><span class="vp-of">/ </span><span class="vp-tot">7,700</span></span></div>
-        <div class="vp-lst" id="vipTasks"><div class="vp-it" style="--c:#5ec4f3"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span><span class="vp-nm">VIP check-in</span><span class="vp-rw"><span class="goldCoin"></span>+450</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#a98bff"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.3" r=".9" fill="currentColor"/><circle cx="17.6" cy="13.7" r=".9" fill="currentColor"/></svg></span><span class="vp-nm">Play 3 games</span><span class="vp-rw"><span class="goldCoin"></span>+800</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#ffd75e"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></svg></span><span class="vp-nm">Collect mining 3 times</span><span class="vp-rw"><span class="goldCoin"></span>+600</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#ff8a3d"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><path d="M12 21.5c-4.2 0-6.8-2.8-6.8-6.5 0-3.9 3.1-5.9 3.8-9.8 2.7 1.7 3.6 3.9 3.7 5.9 1-.8 1.7-2.1 1.8-3.5 2.3 1.9 4.3 4.5 4.3 7.5 0 3.6-2.6 6.4-6.8 6.4z"/></svg></span><span class="vp-nm">Claim the daily streak today</span><span class="vp-rw"><span class="goldCoin"></span>+450</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#a3e635"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><span class="vp-nm">Watch 5 ads</span><span class="vp-rw"><span class="goldCoin"></span>+1,800</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#ff5fa2"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M8.5 8.6v4.8l3.6-2.4zM12.6 8.6v4.8l3.6-2.4z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><span class="vp-nm">Watch 10 ads</span><span class="vp-rw"><span class="goldCoin"></span>+2,700</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#3ddc96"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><path d="M4 6.5l1.6 1.6L8.5 5M4 12.5l1.6 1.6 2.9-3.1M4 18.5l1.6 1.6 2.9-3.1M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/></svg></span><span class="vp-nm">Finish 5 Check-in tasks</span><span class="vp-rw"><span class="goldCoin"></span>+900</span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div></div>
-        <div class="vp-ch" id="vipCh"><i class="vp-cr" aria-hidden="true"></i><i class="vp-tw" style="left:14px;top:12px"></i><i class="vp-tw" style="left:60px;top:15px;--d:1.1s;--z:.75"></i><i class="vp-tw" style="left:56px;bottom:10px;--d:2.2s;--z:.6"></i><canvas class="vp-chest" id="vpChest" aria-hidden="true"></canvas><div class="vp-tx"><b>Daily chest</b><span id="vipChTx">Finish all tasks to open</span><i class="vp-cb"><i id="vipChBar"></i></i></div><div class="vp-up"><span>up to</span><span class="vp-rw"><span class="goldCoin"></span>1,200</span></div><button class="vp-open" id="vipOpen" type="button">Open</button><span class="vp-won"><svg viewBox="0 0 24 24" class="vp-s" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><b id="vipWon"></b></span></div>
-        <div class="vp-stk"><div class="vp-st"><svg viewBox="0 0 24 24" class="vp-f"><path d="M12 21.5c-4.2 0-6.8-2.8-6.8-6.5 0-3.9 3.1-5.9 3.8-9.8 2.7 1.7 3.6 3.9 3.7 5.9 1-.8 1.7-2.1 1.8-3.5 2.3 1.9 4.3 4.5 4.3 7.5 0 3.6-2.6 6.4-6.8 6.4z"/></svg>Monthly streak<span class="vp-sd" id="vipStk"></span></div><div class="vp-trk" id="vipTrk"><i></i><b class="vp-fl" id="vipFl"></b><div class="vp-m vp-m7"><span class="vp-r7" id="vipR7"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(-78.7 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(-27.3 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(24.2 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(75.6 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(127.0 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(178.4 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(229.9 18 18)"/></svg><b>0/7</b></span><span class="vp-dt">Day 7</span><span class="vp-rw"><span class="goldCoin"></span>10,000</span></div><div class="vp-m"><span class="vp-dt">Day 14</span><span class="vp-rw"><span class="goldCoin"></span>15,000</span></div><div class="vp-m"><span class="vp-dt">Day 30</span><span class="vp-rw"><span class="goldCoin"></span>28,000</span></div></div></div>
-        <button class="vp-btn" id="vipBuy" type="button"><svg viewBox="0 0 24 24" class="vp-f"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>Unlock VIP · $3 / month</button>
+        <div class="vp-pass"><i class="vp-sh"></i><div class="vp-r"><span class="vp-lb"><svg viewBox="0 0 24 24" class="vp-f"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>VIP PASS</span><span class="vp-mo">MONTHLY</span><span class="vp-on"><i></i>ACTIVE</span></div><div class="vp-pr"><b id="vipBig"></b><span id="vipUnit">/ month</span><span class="vp-fee">Withdraw fee 0%</span></div><div class="vp-bar"><i id="vipBar"></i></div><div class="vp-dts"><span id="vipDay"></span><span id="vipEnd"></span></div><div class="vp-pk"><span>7 New daily tasks</span><i></i><span>Daily chest</span><i></i><span>Streak rewards</span></div></div>
+        <div class="vp-h">Today's VIP tasks<span class="vp-rw"><span class="goldCoin"></span><span id="vipGot"></span><span class="vp-of">/ </span><span class="vp-tot"></span></span></div>
+        <div class="vp-lst" id="vipTasks"><div class="vp-it" style="--c:#5ec4f3"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span><span class="vp-nm">VIP check-in</span><span class="vp-rw"><span class="goldCoin"></span></span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#a98bff"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.3" r=".9" fill="currentColor"/><circle cx="17.6" cy="13.7" r=".9" fill="currentColor"/></svg></span><span class="vp-nm">Play 3 games</span><span class="vp-rw"><span class="goldCoin"></span></span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#ffd75e"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></svg></span><span class="vp-nm">Collect mining 3 times</span><span class="vp-rw"><span class="goldCoin"></span></span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#ff8a3d"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><path d="M12 21.5c-4.2 0-6.8-2.8-6.8-6.5 0-3.9 3.1-5.9 3.8-9.8 2.7 1.7 3.6 3.9 3.7 5.9 1-.8 1.7-2.1 1.8-3.5 2.3 1.9 4.3 4.5 4.3 7.5 0 3.6-2.6 6.4-6.8 6.4z"/></svg></span><span class="vp-nm">Claim the daily streak today</span><span class="vp-rw"><span class="goldCoin"></span></span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#a3e635"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><span class="vp-nm">Watch 5 ads</span><span class="vp-rw"><span class="goldCoin"></span></span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#ff5fa2"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M8.5 8.6v4.8l3.6-2.4zM12.6 8.6v4.8l3.6-2.4z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><span class="vp-nm">Watch 10 ads</span><span class="vp-rw"><span class="goldCoin"></span></span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div><div class="vp-it" style="--c:#3ddc96"><span class="vp-ic"><svg viewBox="0 0 24 24" class="vp-s"><path d="M4 6.5l1.6 1.6L8.5 5M4 12.5l1.6 1.6 2.9-3.1M4 18.5l1.6 1.6 2.9-3.1M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/></svg></span><span class="vp-nm">Finish 5 Check-in tasks</span><span class="vp-rw"><span class="goldCoin"></span></span><span class="vp-lk"><svg viewBox="0 0 24 24" class="vp-s"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.2"/></svg></span></div></div>
+        <div class="vp-ch" id="vipCh"><i class="vp-cr" aria-hidden="true"></i><i class="vp-tw" style="left:14px;top:12px"></i><i class="vp-tw" style="left:60px;top:15px;--d:1.1s;--z:.75"></i><i class="vp-tw" style="left:56px;bottom:10px;--d:2.2s;--z:.6"></i><canvas class="vp-chest" id="vpChest" aria-hidden="true"></canvas><div class="vp-tx"><b>Daily chest</b><span id="vipChTx">Finish all tasks to open</span><i class="vp-cb"><i id="vipChBar"></i></i></div><div class="vp-up"><span>up to</span><span class="vp-rw"><span class="goldCoin"></span><span id="vipTop"></span></span></div><button class="vp-open" id="vipOpen" type="button">Open</button><span class="vp-won"><svg viewBox="0 0 24 24" class="vp-s" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><b id="vipWon"></b></span></div>
+        <div class="vp-stk"><div class="vp-st"><svg viewBox="0 0 24 24" class="vp-f"><path d="M12 21.5c-4.2 0-6.8-2.8-6.8-6.5 0-3.9 3.1-5.9 3.8-9.8 2.7 1.7 3.6 3.9 3.7 5.9 1-.8 1.7-2.1 1.8-3.5 2.3 1.9 4.3 4.5 4.3 7.5 0 3.6-2.6 6.4-6.8 6.4z"/></svg><span class="vp-sn">Monthly streak</span><small class="vp-hi" id="vipHint">Finish all 7 tasks every day.</small><span class="vp-sd" id="vipStk"></span></div><div class="vp-trk" id="vipTrk"><i></i><b class="vp-fl" id="vipFl"></b><div class="vp-m vp-m7"><span class="vp-r7" id="vipR7"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(-78.7 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(-27.3 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(24.2 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(75.6 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(127.0 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(178.4 18 18)"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="8 92" transform="rotate(229.9 18 18)"/></svg><b>0/7</b></span><span class="vp-dt"></span><span class="vp-rw"><span class="goldCoin"></span><span></span></span><button class="vp-act cl vp-mc" type="button">Claim</button></div><div class="vp-m"><span class="vp-dt"></span><span class="vp-rw"><span class="goldCoin"></span><span></span></span><button class="vp-act cl vp-mc" type="button">Claim</button></div><div class="vp-m"><span class="vp-dt"></span><span class="vp-rw"><span class="goldCoin"></span><span></span></span><button class="vp-act cl vp-mc" type="button">Claim</button></div></div></div>
+        <button class="vp-btn" id="vipBuy" type="button"><svg viewBox="0 0 24 24" class="vp-f"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg><span id="vipBuyT">Unlock VIP</span></button>
         <div class="vp-fr"><div class="vp-fw" id="vipFrame"><span class="vp-av"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="12.4" r="5.6" fill="url(#avg)"/><path d="M5.5 30c.6-6.6 5-10.4 10.5-10.4S25.9 23.4 26.5 30z" fill="url(#avg)"/></svg></span></div><div class="vp-tx"><b id="vipFrT">Exclusive VIP frame</b><span id="vipFrD">Your profile photo gets this royal frame while VIP is active</span><em class="vp-eq"><svg viewBox="0 0 24 24" class="vp-s" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Equipped</em></div></div>
       </div>
     </section>
@@ -1228,7 +1236,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
         <label class="ws-amt"><span class="ws-av"><span>Amount</span><span>Available <b id="wdBal">0.000 USDT</b></span></span><span class="ws-big-in ws-bi2"><input class="ws-num" id="wdAmt" inputmode="decimal" placeholder="0.00" autocomplete="off"><span class="ws-cur"><span class="usdtCoin"></span>USDT</span></span>
           <span class="ws-pct"><button type="button" data-p=".25">25%</button><button type="button" data-p=".5">50%</button><button type="button" data-p=".75">75%</button><button type="button" data-p="1">MAX</button></span></label>
         <div class="ws-lb">TON wallet address</div><div class="ws-in"><svg viewBox="0 0 24 24" class="ws-ton" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#0098ea"/><path d="M8.1 7h7.8c.9 0 1.4 1 .9 1.7l-4.2 7.1c-.3.5-.9.5-1.2 0L7.2 8.7C6.7 8 7.2 7 8.1 7zm3.3 1.5H8.7l2.7 4.9zm1.2 0v4.9l2.7-4.9z" fill="#fff"/></svg><input id="wdAddr" placeholder="UQ… or EQ…" autocomplete="off" spellcheck="false"><button class="ws-mini" id="wdPaste" type="button"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><rect x="6" y="4.5" width="12" height="16" rx="2.5"/><path d="M9.5 4.5V3.5h5v1"/></svg>Paste</button></div>
-        <div class="ws-line"><span>Fee <b class="wd-fee"></b></span><i></i><span>Min <b class="wd-min"></b></span><i></i><span>You get <b class="ws-rcv" id="wdGet">0.00</b></span></div>
+        <div class="ws-line"><span class="wd-fl"><span>Fee</span> <b class="wd-fee"></b></span><i></i><span>Min <b class="wd-min"></b></span><i></i><span>You get <b class="ws-rcv" id="wdGet">0.00</b></span></div>
         <button class="ws-btn ws-bb" id="wdNext" type="button" disabled><span>Continue</span><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         <p class="ws-tip ws-wt"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".5" fill="currentColor"/></svg>Make sure the address is <b>USDT - TON Network</b></p>
       </div>
@@ -1255,19 +1263,25 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       <button class="ws-btn ws-bb" id="cvGo" type="button" disabled>Enter an amount</button>
     </div></div>
   <div class="al" id="adBox" role="status"><div><i></i><b></b><span></span></div></div>
-  <!-- Profile sheet: the name, username and ID come from Telegram, the stats and the join date from the server; the VIP days are a
-       sample value until VIP is built. Opens from the avatar in the top bar. -->
+  <!-- Unlock VIP sheet, and the warning before VIP is started late in a UTC day -->
   <div class="ws ws-vb" id="wsVb" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="vbT"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-      <div class="vb-h"><img src="anim/icons/vip.webp" alt=""><b id="vbT">Unlock VIP</b><span>30 days of VIP rewards</span></div>
-      <div class="vb-l"><div><span>Your USDT balance</span><b><span class="usdtCoin"></span><span id="vbBal"></span></b></div><div class="vb-m"><span>VIP Pass · 30 days</span><b id="vbPr"></b></div><div class="vb-t"><span id="vbTl"></span><b><span class="usdtCoin"></span><span id="vbTo"></span></b></div></div>
-      <button class="ws-btn vb-pay" id="vbPay" type="button">Pay 3 USDT</button><button class="ws-btn ws-bb vb-dep" id="vbDep" type="button">Deposit USDT</button>
+      <div class="vb-h"><img src="anim/icons/vip.webp" alt=""><b id="vbT">Unlock VIP</b><span><span class="vb-dy"></span> days of VIP rewards</span></div>
+      <div class="vb-l"><div><span>Your USDT balance</span><b><span class="usdtCoin"></span><span id="vbBal"></span></b></div><div class="vb-m"><span>VIP Pass · <span class="vb-dy"></span> days</span><b id="vbPr"></b></div><div class="vb-t"><span id="vbTl"></span><b><span class="usdtCoin"></span><span id="vbTo"></span></b></div></div>
+      <button class="ws-btn vb-pay" id="vbPay" type="button"></button><button class="ws-btn ws-bb vb-dep" id="vbDep" type="button">Deposit USDT</button>
       <p class="vb-n" id="vbN"></p></div></div>
+  <div class="ws ws-vb" id="wsVw" hidden><div class="ws-dim" data-ws-close></div>
+    <div class="ws-sheet" role="alertdialog" aria-modal="true" aria-labelledby="vwT"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="vb-h"><img src="anim/icons/vip.webp" alt=""><b id="vwT">Day 1 ends soon</b><strong class="vw-t" id="vwIn"></strong><p>Your first VIP day ends at 00:00 UTC. Are you sure you can finish all <span id="vwAll"></span> VIP tasks before day 2 starts?</p></div>
+      <div class="vb-l"><div><span>VIP tasks ready today</span><b id="vwDone"></b></div></div>
+      <div class="vw-b"><button class="ws-btn rs-g" type="button" data-ws-close>Wait for 00:00 UTC</button><button class="ws-btn vb-pay" id="vwGo" type="button"></button></div></div></div>
+  <!-- Profile sheet: the name, username and ID come from Telegram, the stats and the join date from the server. Opens from the avatar
+       in the top bar. -->
   <div class="ws ws-pf" id="wsPf" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="pfName"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="pf-hero"><div class="pf-aw" id="pfAw"><span class="pf-av" id="pfAv"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="12.4" r="5.6" fill="url(#avg)"/><path d="M5.5 30c.6-6.6 5-10.4 10.5-10.4S25.9 23.4 26.5 30z" fill="url(#avg)"/></svg></span></div>
         <b class="pf-nm" id="pfName">Player</b><span class="pf-us" id="pfUser"></span>
-        <span class="pf-vip"><svg viewBox="0 0 24 24" class="pf-f" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg><span>VIP · <span id="pfVipDays">12</span> days left</span></span>
+        <span class="pf-vip"><svg viewBox="0 0 24 24" class="pf-f" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg><span>VIP · <span id="pfVipDays"></span></span></span>
         <button class="pf-bv" id="pfBecome" type="button"><svg viewBox="0 0 24 24" class="pf-f" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>Become VIP<svg viewBox="0 0 24 24" class="pf-s pf-ch" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
         <span class="pf-ms"><svg viewBox="0 0 24 24" class="pf-s" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Member since <span id="pfSince">—</span></span></span></div>
       <div class="pf-sg">
@@ -1314,15 +1328,15 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
     </div>
     <div class="hw-b"><button class="ws-btn ws-bb" id="hwCh" type="button" data-tg="news"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h3l8 4.5v-15L8 9H5a1 1 0 0 0-1 1z"/><path d="M19.5 9.5a4 4 0 0 1 0 5"/></svg>Channel</button><button class="ws-btn hw-sup" id="hwSup" type="button" data-tg="support"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg>Support</button></div>
     </div></div>
-  <!-- Earn Free VIP (UI only — progress, claiming and VIP days come from the backend later) -->
+  <!-- Earn Free VIP: the tasks and their VIP days are filled in by the script -->
   <div class="ws" id="wsFv" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="wsFvT"><i class="ws-grab"></i><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div class="hw-hero"><img src="anim/icons/vip.webp" alt=""><b id="wsFvT">Earn Free VIP</b><span>Complete a task to get VIP days</span></div>
     <div class="fv-l">
-    <div class="fv-r" style="--c:#b392ff"><span class="hw-i"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><div class="fv-t"><b>Watch 1,000 ads</b><span class="fv-d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>VIP for 3 days</span><span class="fv-p"><i><u></u></i><span>0 / 1,000</span></span></div><button class="tbtn claim" type="button" disabled>Claim</button></div>
-    <div class="fv-r" style="--c:#ff7ab8"><span class="hw-i"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><div class="fv-t"><b>Watch 2,000 ads</b><span class="fv-d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>VIP for 5 days</span><span class="fv-p"><i><u></u></i><span>0 / 2,000</span></span></div><button class="tbtn claim" type="button" disabled>Claim</button></div>
-    <div class="fv-r" style="--c:#3ddc96"><span class="hw-i"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5c.6-3.6 3.2-5.6 6.5-5.6 1.5 0 2.8.4 3.9 1.1"/><path d="m15 17.5 2 2 4-4.3"/></svg></span><div class="fv-t"><b>Invite 15 active friends</b><span class="fv-d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>VIP for 3 days</span><span class="fv-p"><i><u></u></i><span>0 / 15</span></span></div><button class="tbtn claim" type="button" disabled>Claim</button></div>
-    <div class="fv-r" style="--c:#5ec4f3"><span class="hw-i"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M18 14.3c1.8.7 3 2.6 3.3 5.2"/></svg></span><div class="fv-t"><b>Invite 100 friends</b><span class="fv-d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>VIP for 7 days</span><span class="fv-p"><i><u></u></i><span>0 / 100</span></span></div><button class="tbtn claim" type="button" disabled>Claim</button></div>
+    <div class="fv-r" style="--c:#b392ff"><span class="hw-i"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><div class="fv-t"><b></b><span class="fv-d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg><span></span></span><span class="fv-p"><i><u></u></i><span></span></span></div><button class="tbtn claim" type="button" disabled>Claim</button></div>
+    <div class="fv-r" style="--c:#ff7ab8"><span class="hw-i"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13" rx="3"/><path d="M10.2 8.4v5.2l4.4-2.6z" fill="currentColor"/><path d="M8.5 20.5h7"/></svg></span><div class="fv-t"><b></b><span class="fv-d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg><span></span></span><span class="fv-p"><i><u></u></i><span></span></span></div><button class="tbtn claim" type="button" disabled>Claim</button></div>
+    <div class="fv-r" style="--c:#3ddc96"><span class="hw-i"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5c.6-3.6 3.2-5.6 6.5-5.6 1.5 0 2.8.4 3.9 1.1"/><path d="m15 17.5 2 2 4-4.3"/></svg></span><div class="fv-t"><b></b><span class="fv-d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg><span></span></span><span class="fv-p"><i><u></u></i><span></span></span></div><button class="tbtn claim" type="button" disabled>Claim</button></div>
+    <div class="fv-r" style="--c:#5ec4f3"><span class="hw-i"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.5-3.5 3-5.5 6.2-5.5s5.7 2 6.2 5.5"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M18 14.3c1.8.7 3 2.6 3.3 5.2"/></svg></span><div class="fv-t"><b></b><span class="fv-d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg><span></span></span><span class="fv-p"><i><u></u></i><span></span></span></div><button class="tbtn claim" type="button" disabled>Claim</button></div>
     </div>
     </div></div>
   <!-- Payout proof sheet: the last 15 withdrawals paid, asked for when it opens -->
@@ -1507,9 +1521,9 @@ function render(){
   if(run){$('#collectIn').textContent=fmtT(Math.ceil((mine.ms-gone)/1000));act.style.setProperty('--fill',(gone/mine.ms*100).toFixed(2)+'%')}
   act.disabled=mineBusy||m==='done'||run||m==='load'}
 const setMining=d=>{mine={...mine,...d};if(d.gold)$('#goldRate b').textContent='+'+d.gold;render()};
-setInterval(()=>{render();renderStreak();renderGames();renderLock();tickTasks();if(cur==='tasks')drawAds()},1000);
+setInterval(()=>{render();renderStreak();renderGames();renderLock();tickTasks();if(cur==='tasks')drawAds();Vip.draw()},1000);
 /* a request of a button: when the server refuses, it sends what is really stored and the page shows that */
-const stored=d=>{if(d.gold!=null||d.usdt!=null)setBalance(d);if(d.mining)setMining(d.mining);if(d.streak)setStreak(d.streak);if(d.games)setGames(d.games);if(d.lock)setLock(d.lock);if(d.checkin)setCheckin(d.checkin)};
+const stored=d=>{if(d.gold!=null||d.usdt!=null)setBalance(d);if(d.mining)setMining(d.mining);if(d.streak)setStreak(d.streak);if(d.games)setGames(d.games);if(d.lock)setLock(d.lock);if(d.checkin)setCheckin(d.checkin);if(d.vip)setVip(d.vip)};
 const ask=async(path,data)=>{try{return await srv(path,data)}catch(e){stored(e.data||{});return null}};
 act.addEventListener('click',async()=>{
   if(mineBusy||mode!=='start'&&mode!=='collect')return;const collect=mode==='collect';mineBusy=true;render();
@@ -1611,7 +1625,7 @@ function wakeIcons(k){setTimeout(()=>{if(cur!==k||document.hidden)return;
   document.querySelectorAll(k==='earn'?'#lbOpen canvas':`.view[data-v="${k}"] .sx-icon>canvas`).forEach(async c=>{if(!c._lottie)return;
     try{const p=await c._lottie;if(await p.isFrozen)await p.unfreeze();if(!(await p.isPlaying))await p.play()}catch(_){}})},380)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeIcons(cur)});
-function go(k){if(k===cur)return;const prev=cur;cur=k;if(k==='tasks'){taskRows.forEach(r=>r.draw());loadTasks();drawAds();setTimeout(Sponsored.open)}$('#scroll').dataset.v=k;blob.getAnimations().forEach(a=>a.cancel());
+function go(k){if(k===cur)return;const prev=cur;cur=k;if(k==='vip')Vip.draw();if(k==='tasks'){taskRows.forEach(r=>r.draw());loadTasks();drawAds();setTimeout(Sponsored.open)}$('#scroll').dataset.v=k;blob.getAnimations().forEach(a=>a.cancel());
   tabs.forEach(t=>t.classList.toggle('on',t.dataset.k===k));earn.classList.toggle('on',k==='earn');$('#midlb').classList.toggle('on',k==='earn');
   const a=geo(prev),b=geo(k),col=k==='earn'?'#dfe6ef':colOf(k);
   /* the chrome line drops its gradient as it grows back; the colour slides to the new tab's */
@@ -1872,7 +1886,7 @@ $('#frClaim').addEventListener('click',async()=>{const t=fr.totals;if(frBusy||!t
   frKeep();frBusy=false;frStats()});
 
 /* ---------- Wallet sheets: Deposit and Withdraw, two steps each; Convert; History; Payout proof ---------- */
-let setMoney; /* the server's rates and limits, see Convert below */
+let setMoney,drawFee; /* the server's rates and limits, see Convert below */
 {const rm=matchMedia('(prefers-reduced-motion: reduce)');
  const step=(w,n)=>{const anim=w.classList.contains('on')&&w.dataset.step!=n&&!rm.matches;w.dataset.step=n;w.querySelector('.ws-p1').hidden=n!==1;w.querySelector('.ws-p2').hidden=n!==2;
    if(anim)w.querySelector('.ws-p'+n).animate([{transform:`translateX(${n===2?40:-40}px)`,opacity:0},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
@@ -1890,23 +1904,36 @@ let setMoney; /* the server's rates and limits, see Convert below */
  const wD=$('#wsDep'),dA=$('#depAmt'),dN=$('#depNext');
  dA.addEventListener('input',()=>{dA.value=num(dA.value);dN.disabled=!(+dA.value*1e6>=dep.min)});
  dN.addEventListener('click',()=>{if(!dep.address)return Toast.say('Deposit unavailable right now');$('#depAddr').textContent=dep.address;$('#depMemo').textContent=dep.memo;$('#depShow').textContent=f2(dA.value)+' USDT';step(wD,2)});
- /* Unlock VIP: 3 USDT from the balance for 30 days, no automatic renewal (UI only: the backend checks the balance, takes the payment
-    and only then turns VIP on). Demo until then: the first opening shows the real balance, the next ones a sample of 5.250;
-    Pay opens the subscribed page with sample data and no balance changes. */
- const wV=$('#wsVb'),VIP_USDT=3;let vSeen=0,vNeed=0;
- $('#vipBuy').addEventListener('click',()=>{const b=st.usdtBal>=VIP_USDT||!vSeen++?st.usdtBal:5.25,low=b<VIP_USDT;vNeed=VIP_USDT-b;wV.classList.toggle('low',low);
-   $('#vbBal').textContent=b.toFixed(3);$('#vbPr').textContent=(low?'':'− ')+VIP_USDT.toFixed(3);$('#vbTl').textContent=low?'You need more':'Balance after payment';$('#vbTo').textContent=Math.abs(b-VIP_USDT).toFixed(3);
-   $('#vbN').textContent=low?'Add USDT first, then come back to unlock VIP.':'One payment for 30 days. No automatic renewal.';
-   wV.querySelector('.ws-sheet').scrollTop=0;wV.hidden=false;wV.offsetHeight;wV.classList.add('on')});
- $('#vbPay').addEventListener('click',()=>{if(!wV.classList.contains('on'))return;close(wV);
-   try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}
-   Vip.show({left:30,streak:1,tasks:['ok',[2,3],[3,3],'ok','ok',[6,10],[1,5]]});$('#scroll').scrollTo({top:0,behavior:'smooth'})});
+ /* Unlock VIP: the price from the USDT balance for 30 days, no automatic renewal. With VIP from Earn Free VIP running, the paid days follow it */
+ const wV=$('#wsVb'),wQ=$('#wsVw'),show=w=>{w.querySelector('.ws-sheet').scrollTop=0;w.hidden=false;w.offsetHeight;w.classList.add('on')};let vNeed=0,vBusy=false,vGo=null,vTick=0;
+ const vHold=on=>{vBusy=on;$('#vbPay').disabled=$('#vwGo').disabled=on;fvDraw()};
+ $('#vipBuy').addEventListener('click',()=>{if(!vip)return;const b=st.usdtBal,p=vip.price/1e6,low=b*1e6+.5<vip.price;vNeed=p-b;wV.classList.toggle('low',low);
+   $('#vbBal').textContent=fmtUsdt(b);$('#vbPr').textContent=(low?'':'− ')+p.toFixed(3);$('#vbTl').textContent=low?'You need more':'Balance after payment';$('#vbTo').textContent=low?(Math.ceil(vNeed*1e3-1e-6)/1e3).toFixed(3):fmtUsdt(b-p);
+   $('#vbN').textContent=low?'Add USDT first, then come back to unlock VIP.':Vip.on?`Your ${vip.days} days start after your free VIP ends. No automatic renewal.`:`One payment for ${vip.days} days. No automatic renewal.`;show(wV)});
+ /* VIP that would start today with little of the UTC day left: a warning with a countdown first. false = not needed */
+ const vWarn=(label,then)=>{const left=()=>864e5-serverNow()%864e5;if(Vip.on||left()>vip.warn_ms)return false;const day=dayUTC(serverNow());vGo=then;$('#vwGo').textContent=label;$('#vwAll').textContent=vip.tasks.length;$('#vwDone').textContent=Vip.ready()+' / '+vip.tasks.length;
+   const tick=()=>{if(!wQ.classList.contains('on')){clearInterval(vTick);return}if(dayUTC(serverNow())!==day){clearInterval(vTick);close(wQ);return Toast.say('A new day has started')}$('#vwIn').textContent=fmtT(Math.ceil(left()/1e3))};
+   show(wQ);clearInterval(vTick);tick();vTick=setInterval(tick,1e3);return true};
+ const vBuy=async()=>{if(vBusy)return;vHold(true);
+   try{const d=await srv('vip/buy');setBalance(d);setVip(d.vip);close(wV);close(wQ);buzzOk();$('#scroll').scrollTo({top:0,behavior:'smooth'});Toast.say('VIP is active')}
+   catch(e){stored(e.data||{});if(e.message==='cannot_buy'){close(wV);close(wQ);Toast.say(st.usdtBal*1e6+.5<vip.price?'Not enough USDT':'VIP is already active')}else mSay(e)}
+   vHold(false)};
+ $('#vbPay').addEventListener('click',()=>{if(!wV.classList.contains('on')||vBusy)return;if(vWarn('Buy anyway',vBuy))close(wV);else vBuy()});
+ $('#vwGo').addEventListener('click',()=>{if(wQ.classList.contains('on'))vGo()});
+ /* Earn Free VIP: progress from the ads watched and the active friends the app already knows */
+ const fvR=[...document.querySelectorAll('#wsFv .fv-r')],fvDraw=()=>{if(!vip)return;fvR.forEach((r,i)=>{const t=vip.free[i],q=x=>r.querySelector(x),n=t.ads||t.friends,have=Math.min(n,t.ads?prof?.ads||0:fr.totals?.active||0),done=vip.free_done.includes(i),b=q('.tbtn');
+   q('.fv-t b').textContent=t.ads?`Watch ${fmtGold(n)} ads`:`Invite ${n} active friends`;q('.fv-d span').textContent=`VIP for ${t.days} days`;q('.fv-p u').style.width=(done?1:have/n)*100+'%';q('.fv-p>span').textContent=fmtGold(done?n:have)+' / '+fmtGold(n);
+   b.textContent=done?'Done':'Claim';b.disabled=done||have<n||vBusy})};
+ fvR.forEach((r,i)=>r.querySelector('.tbtn').addEventListener('click',()=>{const take=async()=>{if(vBusy)return;vHold(true);
+   try{const d=await srv('vip/free',{task:i});setVip(d.vip);close(wQ);buzzOk();Toast.say(`+${d.days} VIP days`)}
+   catch(e){stored(e.data||{});if(e.message==='cannot_claim'){close(wQ);Toast.say(vip.free_done.includes(i)?'Already claimed':'Not completed yet')}else mSay(e)}
+   vHold(false)};if(!vWarn('Claim anyway',take))take()}));
  /* too little USDT: Deposit opens with the missing amount filled in (at least its minimum) */
  $('#vbDep').addEventListener('click',()=>{if(!dep||!wV.classList.contains('on'))return;close(wV);dA.value=f2(Math.max(dep.min/1e6,Math.ceil(vNeed*100-1e-6)/100));dN.disabled=false;open(wD)});
  /* Withdraw. Step 1: the amount and the address, checked here first so a mistake shows at once; step 2: the day's ads and an active friend.
     The server checks it all again, and charges the balance. One request every 24 hours: the button counts down until the next one */
  const wW=$('#wsWd'),wA=$('#wdAmt'),wR=$('#wdAddr'),wN=$('#wdNext'),wS2=$('#wdSend'),pc=[...wW.querySelectorAll('.ws-pct button')];let wBusy=false,wTick=0;
- const cents=v=>Math.round((+v||0)*100),wNet=c=>Math.floor(c*(100-wd.fee)/100)/100,wFree=()=>Math.max(0,Math.floor((st.usdtBal-st.locked)*1e6+.5)),wLeft=()=>wd.last_at?wd.last_at+wd.every_ms-serverNow():0;
+ const cents=v=>Math.round((+v||0)*100),wFee=()=>Vip.on?wd.vip_fee:wd.fee,wNet=c=>Math.floor(c*(100-wFee())/100)/100,wFree=()=>Math.max(0,Math.floor((st.usdtBal-st.locked)*1e6+.5)),wLeft=()=>wd.last_at?wd.last_at+wd.every_ms-serverNow():0;
  /* a TON address: UQ… / EQ… with its checksum, or 0:<hex>, also inside a link (the server takes the same) */
  const isTon=t=>{const s=t.replace(/[\s\u200b-\u200f\u2060\ufeff]/g,'');for(const x of [s,...s.replace(/%3a/gi,':').split(/[/?#&=]/)]){if(/^0:[0-9a-f]{64}$/i.test(x))return true;if(!/^[EU][A-Za-z0-9+/_-]{47}$/.test(x))continue;
    const b=[...atob(x.replace(/-/g,'+').replace(/_/g,'/'))].map(c=>c.charCodeAt(0));let c=0;for(const v of b.slice(0,34)){c^=v<<8;for(let k=0;k<8;k++)c=c&0x8000?((c<<1)^0x1021)&0xffff:(c<<1)&0xffff}
@@ -1929,7 +1956,8 @@ let setMoney; /* the server's rates and limits, see Convert below */
  const cUpd=()=>{const g=cGold();cG.textContent=g?cUsd(g):'0';cG.classList.toggle('on',g>0);
    const ok=g>=cvRate.min&&g<=st.goldBal;cB.disabled=cBusy||!ok;cB.textContent=!g?'Enter an amount':g<cvRate.min?`Minimum ${fmtGold(cvRate.min)} Gold`:g>st.goldBal?'Insufficient Gold':'Convert'};
  setMoney=d=>{cvRate=d.convert;wd=d.withdraw;dep=d.deposit;$('.dep-min').textContent=dep.min/1e6+' USDT';document.querySelectorAll('.cv-g').forEach(e=>e.textContent=fmtGold(1e5/cvRate.usdt));$('.cv-u').textContent='0.1 USDT';$('.cv-rt').textContent=fmtGold(1e5/cvRate.usdt)+' Gold = 0.1 USDT';$('.cv-min').textContent=fmtGold(cvRate.min);
-   $('.wd-fee').textContent=wd.fee+'%';$('.wd-min').textContent=wd.min/1e6+' USDT';$('#wdAdT').textContent=`Watch ${wd.need_ads} ads today`;$('#wdFrT').textContent=`Invite ${wd.need_friends} active friend${wd.need_friends>1?'s':''}`;if($('.view[data-v="wallet"]').classList.contains('on'))fillWallet()};
+   drawFee();$('.wd-min').textContent=wd.min/1e6+' USDT';$('#wdAdT').textContent=`Watch ${wd.need_ads} ads today`;$('#wdFrT').textContent=`Invite ${wd.need_friends} active friend${wd.need_friends>1?'s':''}`;if($('.view[data-v="wallet"]').classList.contains('on'))fillWallet()};
+ drawFee=()=>{if(!wd)return;$('.wd-fl').classList.toggle('vip',Vip.on);$('.wd-fl span').textContent=Vip.on?'VIP fee':'Fee';$('.wd-fee').textContent=wFee()+'%';if(!wW.hidden)wUpd()};
  cA.addEventListener('input',()=>{const d=cA.value.replace(/[^0-9]/g,'').replace(/^0+(?=\d)/,'').slice(0,12);cA.value=d?(+d).toLocaleString('en-US'):'';cUpd()});
  $('#cvMax').addEventListener('click',e=>{e.preventDefault();cA.value=Math.floor(st.goldBal).toLocaleString('en-US');cUpd()});
  $('#wlCv').addEventListener('click',()=>{if(!cvRate)return;$('#cvGoldBal').textContent=Math.floor(st.goldBal).toLocaleString('en-US');$('#cvUsdtBal').textContent=fmtUsdt(st.usdtBal);cA.value='';cUpd();
@@ -1970,7 +1998,7 @@ let setMoney; /* the server's rates and limits, see Convert below */
  wS2.addEventListener('click',async()=>{if(wBusy)return;wBusy=true;wS2.disabled=true;const c=cents(wA.value),a=wR.value.trim();
    try{const d=await srv('withdraw',{amount:c/100,address:a});setBalance(d);Object.assign(wd,d.withdraw);keep.hs.at=0;wBusy=false;close(wW);wA.value='';pc.forEach(b=>b.classList.remove('on'));
      const t=a.match(/[A-Za-z0-9+/_-]{48}/)?.[0]||a;
-     result('#5ec4f3','wait','Request sent','Withdrawals are reviewed and sent within 24 hours.',`<div class="rs-a">${US}${f2(c/100)} <small>USDT</small></div>`+rLst(rRow(`You get (fee ${wd.fee}%)`,f2(d.net/1e6)+' USDT'),rRow('To',esc(t.slice(0,4)+'…'+t.slice(-4))),rRow('Network','TON'),rRow('Status','Pending','#8fb4e0')),['hist','View history'],['done','Done'])}
+     result('#5ec4f3','wait','Request sent','Withdrawals are reviewed and sent within 24 hours.',`<div class="rs-a">${US}${f2(c/100)} <small>USDT</small></div>`+rLst(rRow(`You get (${d.fee===wd.fee?'fee':'VIP fee'} ${d.fee}%)`,f2(d.net/1e6)+' USDT'),rRow('To',esc(t.slice(0,4)+'…'+t.slice(-4))),rRow('Network','TON'),rRow('Status','Pending','#8fb4e0')),['hist','View history'],['done','Done'])}
    catch(e){wBusy=false;const d=e.data||{};stored(d);if(d.withdraw)Object.assign(wd,d.withdraw);if(d.friends!=null&&fr.totals)fr.totals.active=d.friends?Math.max(fr.totals.active,d.friends):0;wUpd();wNeeds();$('#wdBal').textContent=fmtUsdt(wFree()/1e6)+' USDT';
      if(e.message==='requirements_not_met')Toast.say('Complete both tasks first');else if(['too_soon','not_enough_usdt','below_minimum','invalid_address'].includes(e.message)){step(wW,1);Toast.say({too_soon:'One withdrawal every 24 hours',not_enough_usdt:'Not enough USDT',below_minimum:`Minimum ${wd.min/1e6} USDT`,invalid_address:'Check the address'}[e.message]);if(e.message==='too_soon')keep.hs.at=0}else mSay(e)}});
  cB.addEventListener('click',async()=>{if(cBusy)return;const g=cGold();cBusy=true;cB.disabled=true;
@@ -1980,7 +2008,7 @@ let setMoney; /* the server's rates and limits, see Convert below */
  /* empty lists: the "No … yet" block shows by itself whenever a list has no rows */
  [['#wsHs .ws-sheet','.hs-it'],['#wsPp .ws-sheet','.pp-it'],['#frListBody .fx-mf-pad','.fx-fc']].forEach(([b,row])=>{const x=$(b),f=()=>x.classList.toggle('mt',!x.querySelector(row));f();new MutationObserver(f).observe(x,{childList:true,subtree:true})});
  $('#logoBtn').addEventListener('click',()=>{const h=$('#wsHw'),i=$('#logoBtn img');i.classList.remove('hop');i.offsetWidth;i.classList.add('hop');h.querySelector('.ws-sheet').scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on')});
- $('#fvOpen').addEventListener('click',()=>{const h=$('#wsFv');h.querySelector('.ws-sheet').scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on')});
+ $('#fvOpen').addEventListener('click',()=>{const h=$('#wsFv');fvDraw();h.querySelector('.ws-sheet').scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on')});
 
  /* History and Payout proof are asked for when they open and kept 10 minutes; a new withdrawal makes History ask again */
  const keep={hs:{at:0},pp:{at:0}},esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),two=n=>String(n).padStart(2,'0'),hsDay=t=>{const d=new Date(t),n=new Date(serverNow());return d.toDateString()===n.toDateString()?'Today':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})};
@@ -2114,7 +2142,7 @@ const loadUser=async(n=0)=>{let d;
   try{d=await srv('user',{device_id:getDeviceId(),friends:frOld('at')})}catch(e){if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else retryUser=true;return}
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
   if(d.linked)return blockedScreen('link',{account:d.linked.account});
-  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);prof=d.user.profile;drawProfile();setAds(d.user.ads);
+  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);setVip(d.user.vip);prof=d.user.profile;drawProfile();setAds(d.user.ads);
   if(d.user.gift){window.LR_GIFT={gold:d.user.gift,collect:()=>{const take=n=>srv('gift').then(setBalance,e=>{if(e.message==='not_available')loadUser();else if(n)setTimeout(()=>take(n-1),3000)});take(2);askMessages()}};
     const s=document.createElement('script');s.src='welcome.js';document.head.appendChild(s)}
   else if($('#ld')&&!$('.ld.out'))addEventListener('loading-done',askMessages,{once:true});else askMessages()};
@@ -2349,35 +2377,58 @@ const VipFrame=(()=>{
  return {attach,frame,sprite,K}})();
 /* VIP page: preview of the frame under the Unlock button */
 VipFrame.attach($('#vipFrame'),35);
-/* ---------- VIP state (UI only) ----------
-   Vip.show(d) switches the VIP page to its subscribed state, puts the frame on the top-bar photo and lets the profile sheet
-   show the VIP badge. Paying in the Unlock VIP sheet calls it with sample data as a demo: nothing is saved, so reopening the bot undoes it.
-   The backend will call it with real data once the payment is confirmed.
-   d: left (days left), streak (days), tasks: progress [done, goal] per row, or 'ok' when the reward was already claimed,
-   won: what today's chest gave (once opened) */
-const Vip={on:false,left:0,d:null,show(d){const n=v=>v.toLocaleString('en-US'),day=31-d.left,framed=this.on;this.on=true;this.left=d.left;this.d=d;$('#vip').classList.add('on');
-  $('#vipBig').textContent=d.left;$('#vipUnit').textContent=d.left===1?'day left':'days left';$('#vipBar').style.width=day/30*100+'%';
-  $('#vipDay').textContent=`Day ${day} of 30`;$('#vipEnd').textContent='Ends '+new Date(Date.now()+d.left*864e5).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-  let got=0,ok=0;const rows=[...document.querySelectorAll('#vipTasks .vp-it')];
-  rows.forEach((r,i)=>{const t=d.tasks[i],dn=t==='ok';r.querySelectorAll('.vp-pg,.vp-act').forEach(e=>e.remove());r.classList.toggle('dn',dn);
-    if(dn){ok++;got+=+r.querySelector('.vp-rw').textContent.replace(/\D/g,'')}else r.querySelector('.vp-nm').insertAdjacentHTML('beforeend',`<span class="vp-pg">${t[0]}/${t[1]}</span>`);
-    r.insertAdjacentHTML('beforeend',dn?'<span class="vp-act ok" role="img" aria-label="Claimed"><svg viewBox="0 0 24 24" class="vp-s"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>':t[0]>=t[1]?'<button class="vp-act cl" type="button">Claim</button>':'<button class="vp-act go" type="button">Go</button>')});
-  $('#vipGot').textContent=n(got);this.chest(ok,rows.length);
-  /* streak: the line runs day 7 → 14 → 30 with equal halves */
-  const k=d.streak,G=[7,14,30],f=k<=7?0:k<=14?(k-7)/14:Math.min(1,.5+(k-14)/32),nx=G.findIndex(g=>k<g);
-  const r7=$('#vipR7');r7.querySelectorAll('circle').forEach((c,i)=>c.setAttribute('class',i<Math.min(k,7)?i===k-1?'cur':'on':''));r7.querySelector('b').textContent=k>=7?'✓':k+'/7';
-  $('#vipStk').textContent=k+(k===1?' day':' days');$('#vipFl').style.width=66.8*f+'%';
-  document.querySelectorAll('#vipTrk .vp-m').forEach((m,i)=>{m.classList.toggle('dn',k>=G[i]);m.classList.toggle('nx',i===nx);m.querySelector('.vp-dt').textContent=k>=G[i]?'Claimed':'Day '+G[i]+(i===nx?` · in ${G[i]-k}d`:'')});
-  $('#vipFrT').textContent='Your VIP frame';$('#vipFrD').textContent='Shown on your profile photo while VIP is active';
-  if(!framed)VipFrame.attach($('.top .ava'),15)},
- /* chest card: tasks left → Ready + Open → opened, with the time to the daily reset (00:00 UTC) */
- chest(ok,all){const w=this.d.won,tx=$('#vipChTx');$('#vipCh').dataset.st=w?'won':ok===all?'ready':'';$('#vipChBar').style.width=ok/all*100+'%';clearInterval(this.iv);
-  if(!w){tx.textContent=ok===all?'Ready · up to 1,200':`${ok} / ${all} tasks done`;return}
-  $('#vipWon').textContent='+'+w.toLocaleString('en-US');const left=()=>{const m=Math.ceil((864e5-Date.now()%864e5)/6e4);tx.textContent=`Next chest in ${m/60|0}h ${m%60}m`};left();this.iv=setInterval(left,3e4)}};
-/* demo: Go finishes a task on the spot, Claim takes its reward; with all 7 claimed the chest can be opened */
-$('#vipTasks').addEventListener('click',e=>{const b=e.target.closest('button.vp-act');if(!b)return;const r=b.closest('.vp-it'),i=[...r.parentNode.children].indexOf(r),T=Vip.d.tasks,t=T[i];
- if(t[0]<t[1])t[0]=t[1];else{T[i]='ok';Toast.show(r.querySelector('.vp-rw').textContent.trim())}Vip.show(Vip.d)});
-$('#vipOpen').addEventListener('click',()=>{if($('.cx'))return;const w=ChestOpen.pick();ChestOpen.play(w,()=>{Vip.d.won=w;Vip.show(Vip.d);Toast.show('+'+w.toLocaleString('en-US'))})});
+/* ---------- VIP ----------
+   vip = as stored {start, end, paid, day, done: [ids], chest_gold, streak, streak_day, won: [days], free_done} (UTC days; see vipView in worker.js) + the
+   server's price, days, warn_ms, tasks: [{id, reward, goal}], chest, prizes: [{day, reward}], free. What was done for each task is known from the
+   other sections, so opening the page asks for nothing; the new day and the end of VIP are worked out from the server's time */
+let vip=null;
+const Vip=(()=>{const page=$('#vip'),rows=[...document.querySelectorAll('#vipTasks .vp-it')],marks=[...document.querySelectorAll('#vipTrk .vp-m')],hint=$('#vipHint'),HINT=hint.textContent;let busy='',key='',frame=null;
+ const today=()=>dayUTC(serverNow()),isOn=()=>!!vip&&vip.end>today(),days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5),before=(d,n)=>dayUTC(Date.parse(d)-n*864e5);
+ const HAVE={checkin:()=>1,games:t=>games?.date===t?games.played.length:0,mining:t=>mine?.date===t?mine.done:0,streak:t=>streak?.last===t?1:0,ads5:t=>wd?.ads_date===t?wd.ads:0,
+   tasks:t=>(checkin?.date===t?checkin.done.length:0)+(checkin?.story_at&&dayUTC(checkin.story_at)===t?1:0)};HAVE.ads10=HAVE.ads5;
+ /* where Go leads */
+ const to=e=>setTimeout(()=>{const s=$('#scroll'),a=s.getBoundingClientRect(),b=e.getBoundingClientRect();s.scrollTo({top:s.scrollTop+b.top-a.top-(a.height-b.height)/2,behavior:'smooth'})},320),daily=()=>{tkShow('daily');go('tasks')};
+ const GO={games:()=>{go('earn');to([...document.querySelectorAll('#games .gm-card')].find(c=>!playedToday(c.dataset.game))||$('#games'))},mining:()=>go('earn'),streak:()=>{go('earn');to($('#dsClaim'))},ads5:daily,ads10:daily,tasks:()=>{tkShow('checkin');go('tasks')}};
+ function draw(){if(!vip)return;const t=today(),on=isOn(),have=vip.tasks.map(x=>Math.min(x.goal,HAVE[x.id](t))),now=[t,on,busy,have,JSON.stringify(vip)].join();if(now!==key){key=now;full(t,on,have)}if(on&&cur==='vip')times()}
+ /* texts that count down to 00:00 UTC */
+ let prize=null,opened=0;const times=()=>{const left=864e5-serverNow()%864e5;hint.textContent=prize?"Claim before it's gone · "+fmtT(Math.ceil(left/1e3)):HINT;hint.classList.toggle('go',!!prize);
+   if(opened){const m=Math.ceil(left/6e4);$('#vipChTx').textContent=`Next chest in ${m/60|0}h ${m%60}m`}};
+ function full(t,on,have){const n=fmtGold,done=on&&vip.day===t?vip.done:[],price='$'+vip.price/1e6,paid=vip.paid&&vip.paid>before(t,vip.days);
+  page.classList.toggle('on',on);page.classList.toggle('ext',on&&!paid);$('#vipBuyT').textContent=on?`Get ${vip.days} days · ${price}`:`Unlock VIP · ${price} / month`;
+  if(on&&!frame)frame=VipFrame.attach($('.top .ava'),15);else if(!on&&frame){frame.remove();frame=null}
+  $('#vipFrT').textContent=on?'Your VIP frame':'Exclusive VIP frame';$('#vipFrD').textContent=on?'Shown on your profile photo while VIP is active':'Your profile photo gets this royal frame while VIP is active';
+  if(on){const all=days(vip.start,vip.end),left=days(t,vip.end),day=all-left+1;$('#vipBig').textContent=left;$('#vipUnit').textContent=left===1?'day left':'days left';$('#vipBar').style.width=day/all*100+'%';
+   $('#vipDay').textContent=`Day ${day} of ${all}`;$('#vipEnd').textContent='Ends '+new Date(vip.end).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})+' · 00:00 UTC'}
+  else{$('#vipBig').textContent=price;$('#vipUnit').textContent='/ month'}
+  let got=0;rows.forEach((r,i)=>{const x=vip.tasks[i],dn=done.includes(x.id);r.querySelectorAll('.vp-pg,.vp-act').forEach(e=>e.remove());r.classList.toggle('dn',dn);if(dn)got+=x.reward;if(!on)return;
+    if(!dn&&x.goal>1)r.querySelector('.vp-nm').insertAdjacentHTML('beforeend',`<span class="vp-pg">${have[i]}/${x.goal}</span>`);
+    r.insertAdjacentHTML('beforeend',dn?'<span class="vp-act ok" role="img" aria-label="Claimed"><svg viewBox="0 0 24 24" class="vp-s"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>':have[i]>=x.goal?`<button class="vp-act cl" type="button"${busy?' disabled':''}>Claim</button>`:'<button class="vp-act go" type="button">Go</button>')});
+  $('#vipGot').textContent=n(got);
+  /* chest: tasks left → Ready + Open → opened, with the time to the next one */
+  const all=done.length===rows.length;opened=all?vip.chest_gold:0;$('#vipCh').dataset.st=opened?'won':all?'ready':'';$('#vipChBar').style.width=done.length/rows.length*100+'%';$('#vipOpen').disabled=!!busy;$('#vipWon').textContent='+'+n(opened);
+  $('#vipChTx').textContent=!on?'Finish all tasks to open':all?'Ready · up to '+n(Math.max(...vip.chest)):`${done.length} / ${rows.length} tasks done`;
+  /* streak: it belongs to one VIP (day 1 of it, or of the paid days once they have come); the line runs day 7 → 14 → 30 with equal halves */
+  const since=vip.paid<=t&&vip.paid>vip.start?vip.paid:vip.start,own=on&&vip.streak_day>=since,k=own&&vip.streak_day>=before(t,1)?vip.streak:0,won=own?vip.won:[],G=vip.prizes,nx=G.findIndex(p=>k<p.day&&!won.includes(p.day));
+  prize=own&&vip.streak_day===t&&G.find(p=>p.day===k&&!won.includes(k))||null;
+  const r7=$('#vipR7');r7.querySelectorAll('circle').forEach((c,i)=>c.setAttribute('class',i<Math.min(k,7)?i===k-1?'cur':'on':''));r7.querySelector('b').textContent=won.includes(7)?'✓':Math.min(k,7)+'/7';
+  $('#vipStk').textContent=k+(k===1?' day':' days');$('#vipFl').style.width=66.8*(k<=7?0:k<=14?(k-7)/14:Math.min(1,.5+(k-14)/32))+'%';
+  marks.forEach((m,i)=>{const p=G[i],ok=won.includes(p.day),pz=prize===p;m.classList.toggle('dn',ok);m.classList.toggle('pz',pz);m.classList.toggle('ms',!ok&&!pz&&k>=p.day);m.classList.toggle('nx',pz||!prize&&on&&i===nx);m.querySelector('button').disabled=!!busy;
+    m.querySelector('.vp-dt').textContent=ok?'Claimed':pz?`Day ${p.day} · ${n(p.reward)}`:k>=p.day?'Missed':'Day '+p.day+(on&&i===nx?` · in ${p.day-k}d`:'')});
+  times();drawFee()}
+ const claim=async(item,then)=>{if(busy)return;busy=item;draw();let d=null;
+  try{d=await srv('vip/claim',{item})}catch(e){stored(e.data||{});if(e.message!=='cannot_claim')frFail(e);else if(isOn()&&!vip.done.includes(item))Toast.say(/^ads/.test(item)?'Your ads are being checked. Try again in a minute':'Not ready yet')}
+  busy='';if(!d)return draw();if(then)return then(d);setVip(d.vip);setBalance(d);Toast.show('+'+fmtGold(d.reward))};
+ $('#vipTasks').addEventListener('click',e=>{const b=e.target.closest('button.vp-act');if(!b)return;const id=vip.tasks[rows.indexOf(b.closest('.vp-it'))].id;b.classList.contains('cl')?claim(id):GO[id]()});
+ $('#vipTrk').addEventListener('click',e=>{if(e.target.closest('.vp-mc'))claim('streak_prize')});
+ /* the server has drawn and paid the prize; the chest only shows it */
+ $('#vipOpen').addEventListener('click',()=>{if(!$('.cx'))claim('chest',d=>{st.goldBal=d.gold;ChestOpen.play(d.reward,vip.chest,()=>{setVip(d.vip);setBalance({gold:st.goldBal});Toast.show('+'+fmtGold(d.reward))})})});
+ return {draw,get on(){return isOn()},get left(){return isOn()?days(today(),vip.end):0},
+  /* VIP tasks whose goal is reached today; the check-in is only a tap */
+  ready:()=>vip.tasks.filter(x=>x.id!=='checkin'&&HAVE[x.id](today())>=x.goal).length}})();
+const setVip=d=>{vip={...vip,...d};
+ if(d.tasks){const n=fmtGold,put=(e,v)=>{e.lastChild.nodeType===3?e.lastChild.data=v:e.append(v)};document.querySelectorAll('#vipTasks .vp-it>.vp-rw').forEach((e,i)=>put(e,'+'+n(d.tasks[i].reward)));$('.vp-tot').textContent=n(d.tasks.reduce((a,t)=>a+t.reward,0));$('#vipTop').textContent=n(Math.max(...d.chest));
+  document.querySelectorAll('#vipTrk .vp-rw').forEach((e,i)=>{e.lastElementChild.textContent=n(d.prizes[i].reward)});document.querySelectorAll('.vb-dy').forEach(e=>{e.textContent=d.days});$('#vbPay').textContent=`Pay ${d.price/1e6} USDT`}
+ Vip.draw()};
 /* ---------- VIP daily chest: sapphire + platinum royal chest, lid ajar with light leaking out, Canvas 2D ----------
    VipChest.attach(canvas): draws into a 74×66 css canvas that sits on the old 54×47 icon box via negative margins
    (nothing moves). The chest itself is drawn once into a sprite; rays, seam light, rising sparks, a metal sweep and
@@ -2589,17 +2640,15 @@ const Toast=(()=>{const LABEL='You got',WIDTH=220,DPR=Math.min(3,Math.max(2,devi
    try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}}
  return {show,say,coin}})();
 /* ---------- VIP daily chest opening (Canvas 2D, full-screen overlay) ----------
-   ChestOpen.play(prize, done): the chest shakes, the lid swings back, a strip of prize cards runs out of the light, slows
-   down and stops on prize; Collect closes it and calls done(). The prize is decided before the animation starts (by the
-   backend once it exists; ChestOpen.pick() draws one with the same odds for the demo) — the strip only reveals it.
+   ChestOpen.play(prize, prizes, done): the chest shakes, the lid swings back, a strip of prize cards runs out of the light, slows
+   down and stops on prize; Collect closes it and calls done(). The server decides the prize before the animation starts
+   (prizes = all it can be, with equal chances) — the strip only reveals it.
    A tap skips to the result; once the prize shows, a double tap anywhere closes it like Collect. Nothing runs before Open
    is pressed, and everything is released on close. Kept light for phones: the rays, light column and flash are still
    layers that only fade, shadows and glows are drawn once, the page behind is moved away (its animations freeze), and the
    clock is real time, so a slow phone drops frames instead of playing in slow motion. */
 const ChestOpen=(()=>{
- /* prize, chance % — averages 869 a day, which is what the VIP plan's $3.10 a month counts on */
- const ODDS=[[600,13],[700,14],[800,20],[900,21],[1000,20],[1200,12]],TOP=1200;
- const pick=()=>{let r=Math.random()*100;for(const [v,p] of ODDS)if((r-=p)<0)return v;return ODDS[0][0]};
+ let ALL=[],TOP=0;const pick=()=>ALL[Math.random()*ALL.length|0];
  const TAU=Math.PI*2,A=VipChest.art,FN='Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',fmt=n=>n.toLocaleString('en-US');
  const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),out=(t,p=3)=>1-(1-cl(t))**p,back=(t,s=1.7)=>{t=cl(t)-1;return 1+(s+1)*t*t*t+s*t*t};
  const S={shake:.3,open:.95,reel:1.15,stop:4.4,win:4.65},END=30; /* seconds; END = card index that wins */
@@ -2626,14 +2675,14 @@ const ChestOpen=(()=>{
  /* the strip: the same odds as the real draw, no two equal neighbours; the winner sits at END */
  function strip(prize){const a=[];for(let i=0;i<END+6;i++){let v;do v=pick();while(v===a[i-1]||(i===END-1&&v===prize)||(i===END+1&&v===prize));a.push(i===END?prize:v)}return a}
 
- function play(prize,done){
+ function play(prize,all,done){ALL=all;TOP=Math.max(...all);
    const root=document.createElement('div');root.className='cx';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Daily chest');
    root.innerHTML='<div class="cx-f"></div><canvas class="cx-c" aria-hidden="true"></canvas><div class="cx-h"><b>Daily chest</b><span>Good luck!</span></div><p class="cx-sr" aria-live="polite"></p><button class="cx-b" type="button" disabled>Collect</button>';
    const ph=$('.phone');ph.append(root);const cv=root.querySelector('.cx-c'),hd=root.querySelector('.cx-h'),sr=root.querySelector('.cx-sr'),bt=root.lastChild,big=prize>=TOP;let g=cv.getContext('2d');
    const W=root.clientWidth,H=root.clientHeight,D=Math.min(2,Math.max(1.5,devicePixelRatio||1));cv.width=Math.round(W*D);cv.height=Math.round(H*D);
    /* layout: u = px per chest unit (the chest is a 64×56 drawing), rim = the chest's opening, ry = the strip's middle */
    const u=Math.min(W*.6,H*.33,270)/50,cx=W/2,rim=H*.645,cw=Math.min(W*.255,H*.15,108),ch=cw*1.24,ry=Math.min(H*.35,rim-23*u-ch*.56),step=cw+9,cR=Math.min(cw*.56,58);
-   const bodyS=make(64*u,58*u,D,q=>{q.scale(u,u);A.body(q)}),lidS=make(64*u,58*u,D,q=>{q.scale(u,u);A.lid(q)}),cards={};ODDS.forEach(([v])=>cards[v]=make(cw+24,ch+24,D*1.15,q=>card(q,cw,ch,v)));
+   const bodyS=make(64*u,58*u,D,q=>{q.scale(u,u);A.body(q)}),lidS=make(64*u,58*u,D,q=>{q.scale(u,u);A.lid(q)}),cards={};ALL.forEach(v=>cards[v]=make(cw+24,ch+24,D*1.15,q=>card(q,cw,ch,v)));
    const coinS=make(cR*3.4,cR*3.4,D*1.2,q=>Toast.coin(q,cR*1.7,cR*1.6,cR)),mini=make(34,34,D,q=>Toast.coin(q,17,16,10));
    const rayS=make(H*.9,H*.9,.6,q=>{const c=H*.45;for(let i=0;i<18;i++){const a=i/18*TAU,w=i%2?.055:.085,rg=q.createRadialGradient(c,c,10,c,c,c);rg.addColorStop(0,'rgba(190,230,255,.5)');rg.addColorStop(1,'rgba(120,195,255,0)');q.fillStyle=rg;q.beginPath();q.moveTo(c,c);q.arc(c,c,c,a-w,a+w);q.closePath();q.fill()}});
    /* still layers behind the chest: rays and the column of light (faded in by CSS when the lid opens) */
@@ -2709,11 +2758,10 @@ const ChestOpen=(()=>{
      setTimeout(()=>{root.remove();[cv,bodyS,lidS,openS,coinS,mini,rayS,beamS,haloS,ptrS,dots.spark,dots.gold,...Object.values(cards)].forEach(c=>c.width=c.height=0)},260)});
    if(matchMedia('(prefers-reduced-motion: reduce)').matches)t=S.win;
    root.offsetHeight;root.classList.add('on');const away=setTimeout(()=>ph.classList.add('cx-on'),280);raf=requestAnimationFrame(loop)}
- return {play,pick}})();
+ return {play}})();
 window.Toast=Toast;window.VipFrame=VipFrame;
 /* ---------- Profile sheet: opens from the top-bar avatar ----------
-   Telegram gives the name, username, photo and ID; the stats and the join date come with /api/user (see drawProfile); the VIP
-   days are a sample value until VIP is built. VIP users get the frame and the gold VIP badge; everyone else gets a plain ring and a Become VIP button. */
+   Telegram gives the name, username, photo and ID; the stats and the join date come with /api/user (see drawProfile). VIP users get the frame and the gold VIP badge; everyone else gets a plain ring and a Become VIP button. */
 {const w=$('#wsPf'),u=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{};
  const nm=[u.first_name,u.last_name].filter(Boolean).join(' ');if(nm)$('#pfName').textContent=nm;
  $('#pfUser').textContent=u.username?'@'+u.username:'';if(u.id)$('#pfIdV').textContent=u.id;
@@ -2722,9 +2770,10 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  let fl=null;const flags=()=>{if(!fl){fl=new Image();fl.src='img/flags.webp'}
   /* flags of the Language sheet, and the font's Cyrillic and Vietnamese parts: fetched when the profile opens, so nothing swaps in later */
   const t=LANGS.map(x=>x[1]).join('');return Promise.all([fl.decode().catch(()=>{fl=null}),...[600,700].map(k=>document.fonts.load(k+' 14px Inter',t).catch(()=>{}))])};
- const open=()=>{flags();drawProfile();w.classList.toggle('vip',Vip.on);if(Vip.on)$('#pfVipDays').textContent=Vip.left;
+ const open=()=>{flags();drawProfile();w.classList.toggle('vip',Vip.on);if(Vip.on)$('#pfVipDays').textContent=Vip.left+(Vip.left===1?' day left':' days left');
    w.querySelector('.ws-sheet').scrollTop=0;w.hidden=false;w.offsetHeight;w.classList.add('on');
    const a=matchMedia('(max-height:614px)').matches?25:28; /* frame radius follows the avatar size (smaller on short screens) */
+   if(!Vip.on&&fc){fc.remove();fc=null;fa=0}
    if(Vip.on&&fa!==a){fc&&fc.remove();fa=a;fc=VipFrame.attach($('#pfAw'),a)}};
  const ava=$('.top .ava');ava.setAttribute('role','button');ava.tabIndex=0;
  ava.addEventListener('click',open);ava.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});

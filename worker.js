@@ -57,6 +57,7 @@ const CONVERT_MIN_GOLD = 1000;
 // the amount; what is sent has 2 decimals
 const WITHDRAW_MIN_CENTS = 10; // 0.1 USDT
 const WITHDRAW_FEE_PERCENT = 5;
+const WITHDRAW_VIP_FEE_PERCENT = 0;
 const WITHDRAW_EVERY_MS = 24 * 60 * 60 * 1000;
 const WITHDRAW_ADS_TODAY = 10;
 const WITHDRAW_ACTIVE_FRIENDS = 1;
@@ -75,6 +76,27 @@ const DEVICE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 const TRACKING_CODE_PATTERN = /^[a-z0-9_]{1,24}$/;
 // Every UPDATE a player can cause ends with this, so a banned or a linked (second) account can change nothing
 const CAN_PLAY = "banned_at IS NULL AND linked_to IS NULL";
+// VIP: 30 UTC days for USDT, the day of the purchase is day 1. A task's place in VIP_TASKS is its bit in users.vip_tasks_mask: add new
+// ones at the end, never move one. goal: how many of it; done: the count, from what the other sections already keep on the user's row
+const VIP_PRICE_USDT = 3000000;
+const VIP_DAYS = 30;
+const VIP_WARN_MS = 2 * 60 * 60 * 1000; // the app warns before VIP is started this close to 00:00 UTC
+const bitCount = (column, bits) => Array.from({ length: bits }, (_, i) => `(${column} >> ${i} & 1)`).join(" + ");
+const VIP_TASKS = [
+  { id: "checkin", reward: 450, goal: 1, done: "1" },
+  { id: "games", reward: 800, goal: 3, done: `CASE WHEN games_date = ?2 THEN ${bitCount("games_mask", GAMES.length)} ELSE 0 END` },
+  { id: "mining", reward: 600, goal: 3, done: "CASE WHEN mining_cycle_date = ?2 THEN mining_cycles_today ELSE 0 END" },
+  { id: "streak", reward: 450, goal: 1, done: "streak_last_claim_date IS ?2" },
+  { id: "ads5", reward: 1800, goal: 5, done: "CASE WHEN ads_today_date = ?2 THEN ads_today ELSE 0 END" },
+  { id: "ads10", reward: 2700, goal: 10, done: "CASE WHEN ads_today_date = ?2 THEN ads_today ELSE 0 END" },
+  // the story counts on the day it was posted
+  { id: "tasks", reward: 900, goal: 5, done: `CASE WHEN checkin_date = ?2 THEN ${bitCount("checkin_mask", CHECKIN_DAILY.length)} ELSE 0 END + (COALESCE(story_at, 0) >= unixepoch(?2) * 1000)` }
+];
+const VIP_ALL_TASKS = (1 << VIP_TASKS.length) - 1;
+const VIP_CHEST = [600, 700, 800, 900, 1000, 1200]; // equal chances
+const VIP_STREAK = [{ day: 7, reward: 10000 }, { day: 14, reward: 15000 }, { day: 30, reward: 28000 }];
+// Earn Free VIP, each once for ever; the place is the bit in users.vip_free_mask
+const VIP_FREE = [{ ads: 1000, days: 3 }, { ads: 2000, days: 5 }, { friends: 15, days: 3 }, { friends: 50, days: 7 }];
 
 export default {
   async fetch(request, env, ctx) {
@@ -103,6 +125,9 @@ export default {
         if (url.pathname === "/api/history") return await handleHistory(request, env);
         if (url.pathname === "/api/payouts") return await handlePayouts(request, env);
         if (url.pathname === "/api/weekly") return await handleWeekly(request, env);
+        if (url.pathname === "/api/vip/buy") return await handleVipBuy(request, env);
+        if (url.pathname === "/api/vip/claim") return await handleVipClaim(request, env);
+        if (url.pathname === "/api/vip/free") return await handleVipFree(request, env);
       } catch (e) {
         console.error(e);
         return jsonResponse({ error: "server_error" }, 500);
@@ -145,7 +170,7 @@ async function handleGetUser(request, env, url, ctx) {
             u.checkin_date, u.checkin_mask, u.story_at, u.gold_from_friends,
             u.ads_today, u.ads_today_date, u.last_withdraw_request_at,
             u.adsgram_ads_today, u.gigapub_ads_today, u.bonus_ads_today, u.sponsored_tasks_today, u.bonus_ad_at,
-            u.created_at, u.gold_earned, u.ads_watched, u.games_played, u.best_streak,
+            u.created_at, u.gold_earned, u.ads_watched, u.games_played, u.best_streak, ${VIP_COLUMNS},
             (SELECT COALESCE(SUM(net_usdt), 0) FROM withdrawals WHERE telegram_id = u.telegram_id AND status = 'approved') AS withdrawn,
             u.linked_to, u.banned_at, d.telegram_id AS device_owner
      FROM users u LEFT JOIN devices d ON d.device_id = ?2
@@ -209,7 +234,7 @@ async function handleGetUser(request, env, url, ctx) {
       convert: { usdt: CONVERT_USDT_PER_GOLD, min: CONVERT_MIN_GOLD },
       deposit: { address: depositAddress(env), memo: String(telegramId), min: DEPOSIT_MIN_USDT },
       withdraw: {
-        ...withdrawView(user), min: WITHDRAW_MIN_CENTS * 10000, fee: WITHDRAW_FEE_PERCENT, every_ms: WITHDRAW_EVERY_MS,
+        ...withdrawView(user), min: WITHDRAW_MIN_CENTS * 10000, fee: WITHDRAW_FEE_PERCENT, vip_fee: WITHDRAW_VIP_FEE_PERCENT, every_ms: WITHDRAW_EVERY_MS,
         need_ads: WITHDRAW_ADS_TODAY, need_friends: WITHDRAW_ACTIVE_FRIENDS
       },
       gift: user.gift_at ? 0 : WELCOME_GIFT_GOLD,
@@ -222,6 +247,10 @@ async function handleGetUser(request, env, url, ctx) {
         date: user.ads_today_date, bonus_at: user.bonus_ad_at,
         done: { adsgram: user.adsgram_ads_today, gigapub: user.gigapub_ads_today, bonus: user.bonus_ads_today, sponsored: user.sponsored_tasks_today },
         tasks: ADS
+      },
+      vip: {
+        ...vipView(user), price: VIP_PRICE_USDT, days: VIP_DAYS, warn_ms: VIP_WARN_MS,
+        tasks: VIP_TASKS.map(({ id, reward, goal }) => ({ id, reward, goal })), chest: VIP_CHEST, prizes: VIP_STREAK, free: VIP_FREE
       },
       friends: {
         join: FRIEND_JOIN_GOLD, active: FRIEND_ACTIVE_GOLD, percent: FRIEND_TASKS_PERCENT, ads: FRIEND_ACTIVE_ADS, min: FRIENDS_MIN_CLAIM,
@@ -266,17 +295,29 @@ function checkinView(row) {
   return { date: row.checkin_date, done: CHECKIN_DAILY.filter((t, i) => row.checkin_mask & (1 << i)), story_at: row.story_at };
 }
 
+// VIP as stored, all days in UTC: start = its day 1, end = the first day without it, paid = day 1 of the last 30 days that were
+// bought. day/done/chest: today's tasks and what the chest gave. The streak and its prizes (won) begin again with a new VIP
+const VIP_COLUMNS = "vip_start_date, vip_end_date, vip_paid_date, vip_tasks_date, vip_tasks_mask, vip_chest_gold, vip_streak, vip_streak_date, vip_streak_prizes, vip_free_mask";
+function vipView(row) {
+  return {
+    start: row.vip_start_date, end: row.vip_end_date, paid: row.vip_paid_date,
+    day: row.vip_tasks_date, done: VIP_TASKS.filter((t, i) => row.vip_tasks_mask & (1 << i)).map((t) => t.id), chest_gold: row.vip_chest_gold,
+    streak: row.vip_streak, streak_day: row.vip_streak_date, won: VIP_STREAK.filter((p, i) => row.vip_streak_prizes & (1 << i)).map((p) => p.day),
+    free_done: VIP_FREE.map((t, i) => i).filter((i) => row.vip_free_mask & (1 << i))
+  };
+}
+
 // The answer when an UPDATE changed nothing: what is really stored, so the app corrects itself
 async function refused(env, telegramId, error, extra) {
   const row = await env.DB.prepare(
     `SELECT gold, usdt, locked_usdt, mining_started_at, mining_cycle_date, mining_cycles_today, streak_count, streak_last_claim_date,
-            games_date, games_mask, lock_date, lock_solved, checkin_date, checkin_mask, story_at
+            games_date, games_mask, lock_date, lock_solved, checkin_date, checkin_mask, story_at, ${VIP_COLUMNS}
      FROM users WHERE telegram_id = ? AND ${CAN_PLAY}`
   ).bind(telegramId).first();
   if (!row) return jsonResponse({ error: "blocked" }, 403);
   return jsonResponse({
     error, gold: row.gold, usdt: row.usdt, locked_usdt: row.locked_usdt, mining: miningView(row), streak: streakView(row), games: gamesView(row), lock: lockView(row),
-    checkin: checkinView(row), ...extra
+    checkin: checkinView(row), vip: vipView(row), ...extra
   }, 409);
 }
 
@@ -677,6 +718,111 @@ async function countAd(env, userId, kind) {
   return new Response("OK", { status: 200 });
 }
 
+// --- VIP ---
+// Nothing runs at midnight: whether VIP is on, the day's tasks and the streak all follow from the UTC days on the user's row
+
+// /api/vip/buy: takes the price and starts VIP in one write, the deposited part of the balance first (it cannot be withdrawn).
+// While VIP from Earn Free VIP runs, the 30 days follow its last day; while 30 paid days run or wait, no more can be bought
+async function handleVipBuy(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  const today = todayUTC();
+  const first = "CASE WHEN vip_end_date > ?2 THEN vip_end_date ELSE ?2 END";
+  const [bought] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE users SET usdt = usdt - ?3, locked_usdt = MAX(0, locked_usdt - ?3), vip_paid_date = ${first},
+              vip_start_date = CASE WHEN vip_end_date > ?2 THEN vip_start_date ELSE ?2 END, vip_end_date = date(${first}, '+${VIP_DAYS} days')
+       WHERE telegram_id = ?1 AND ${CAN_PLAY} AND usdt >= ?3 AND (vip_paid_date IS NULL OR vip_paid_date <= ?4)
+       RETURNING usdt, locked_usdt, ${VIP_COLUMNS}`
+    ).bind(telegramId, today, VIP_PRICE_USDT, shiftUTCDate(today, -VIP_DAYS)),
+    env.DB.prepare(
+      `INSERT INTO vip_purchases (telegram_id, first_date, price_usdt, created_at)
+       SELECT telegram_id, vip_paid_date, ?2, ?3 FROM users WHERE telegram_id = ?1 AND changes() = 1`
+    ).bind(telegramId, VIP_PRICE_USDT, Date.now())
+  ]);
+  const row = bought.results[0];
+  if (!row) return refused(env, telegramId, "cannot_buy");
+  return jsonResponse({ usdt: row.usdt, locked_usdt: row.locked_usdt, vip: vipView(row) });
+}
+
+// /api/vip/claim {item}: a task of today (its id), "chest" (all tasks done), or "streak_prize" (the prize of the streak day reached
+// today). One UPDATE checks it and pays. The last task of the day also counts the day for the streak
+async function handleVipClaim(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  const today = todayUTC();
+  const claim = (reward, set, where, ...values) => env.DB.prepare(
+    `UPDATE users SET gold = gold + ?3, gold_earned = gold_earned + ?3, ${set}
+     WHERE telegram_id = ?1 AND ${CAN_PLAY} AND vip_end_date > ?2 AND ${where}
+     RETURNING gold, ${VIP_COLUMNS}`
+  ).bind(telegramId, today, reward, ...values).first();
+  let reward;
+  let row;
+  const i = VIP_TASKS.findIndex((t) => t.id === body.item);
+  if (i >= 0) {
+    const task = VIP_TASKS[i];
+    const mask = "CASE WHEN vip_tasks_date = ?2 THEN vip_tasks_mask ELSE 0 END";
+    const all = `(${mask} | ${1 << i}) = ${VIP_ALL_TASKS}`;
+    // the streak belongs to one VIP: day 1 of it, or of the paid days once they have come
+    const since = "MAX(vip_start_date, CASE WHEN vip_paid_date <= ?2 THEN vip_paid_date ELSE '' END)";
+    reward = task.reward;
+    row = await claim(reward,
+      `vip_tasks_mask = ${mask} | ${1 << i}, vip_chest_gold = 0, vip_tasks_date = ?2,
+       vip_streak = CASE WHEN NOT ${all} THEN vip_streak WHEN vip_streak_date = ?4 AND vip_streak_date >= ${since} THEN vip_streak + 1 ELSE 1 END,
+       vip_streak_prizes = CASE WHEN ${all} AND COALESCE(vip_streak_date, '') < ${since} THEN 0 ELSE vip_streak_prizes END,
+       vip_streak_date = CASE WHEN ${all} THEN ?2 ELSE vip_streak_date END`,
+      `(${mask}) & ${1 << i} = 0 AND (${task.done}) >= ${task.goal}`, shiftUTCDate(today, -1));
+  } else if (body.item === "chest") {
+    reward = VIP_CHEST[randomIndex(VIP_CHEST.length)];
+    row = await claim(reward, "vip_chest_gold = ?3", `vip_tasks_date = ?2 AND vip_tasks_mask = ${VIP_ALL_TASKS} AND vip_chest_gold = 0`);
+  } else if (body.item === "streak_prize") {
+    const state = await env.DB.prepare("SELECT vip_streak FROM users WHERE telegram_id = ?").bind(telegramId).first();
+    const p = VIP_STREAK.findIndex((x) => state && x.day === state.vip_streak);
+    if (p < 0) return refused(env, telegramId, "cannot_claim");
+    reward = VIP_STREAK[p].reward;
+    row = await claim(reward, `vip_streak_prizes = vip_streak_prizes | ${1 << p}`,
+      `vip_streak = ${VIP_STREAK[p].day} AND vip_streak_date = ?2 AND vip_streak_prizes & ${1 << p} = 0`);
+  } else {
+    return jsonResponse({ error: "unknown_item" }, 400);
+  }
+  if (!row) return refused(env, telegramId, "cannot_claim");
+  return jsonResponse({ gold: row.gold, reward, vip: vipView(row) });
+}
+
+// /api/vip/free {task}: Earn Free VIP. Its days start VIP today, or follow the last day of the VIP that runs
+async function handleVipFree(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  const task = Number.isInteger(body.task) ? VIP_FREE[body.task] : null;
+  if (!task) return jsonResponse({ error: "unknown_task" }, 400);
+  const bit = 1 << body.task;
+  const done = task.ads ? `ads_watched >= ${task.ads}`
+    : `(SELECT COUNT(*) FROM (SELECT 1 FROM users WHERE ${FRIENDS_OF} AND ${FRIEND_ACTIVE} LIMIT ${task.friends})) >= ${task.friends}`;
+  const row = await env.DB.prepare(
+    `UPDATE users SET vip_free_mask = vip_free_mask | ${bit}, vip_start_date = CASE WHEN vip_end_date > ?2 THEN vip_start_date ELSE ?2 END,
+            vip_end_date = date(CASE WHEN vip_end_date > ?2 THEN vip_end_date ELSE ?2 END, '+${task.days} days')
+     WHERE telegram_id = ?1 AND ${CAN_PLAY} AND vip_free_mask & ${bit} = 0 AND ${done}
+     RETURNING ${VIP_COLUMNS}`
+  ).bind(telegramId, todayUTC()).first();
+  if (!row) return refused(env, telegramId, "cannot_claim");
+  return jsonResponse({ days: task.days, vip: vipView(row) });
+}
+
 // --- Weekly Leaders ---
 // The boards of the week that starts on week. The admin, banned and linked accounts are left out, and a friend who was banned
 // is not counted. Equal scores keep a fixed order, the older account id first
@@ -1051,8 +1197,10 @@ async function saveWithdrawRequest(request, env) {
   if (!address) return { response: jsonResponse({ error: "invalid_address" }, 400) };
   // in millionths. What is sent is the amount without the fee, cut to 2 decimals; the balance is charged only what is sent plus
   // the fee, so the cut-off part stays in it. e.g. 0.1 asked: fee 0.005, sent 0.09, charged 0.095, 0.005 stays
-  const fee = cents * WITHDRAW_FEE_PERCENT * 100;
-  const net = Math.floor(cents * (100 - WITHDRAW_FEE_PERCENT) / 100) * 10000;
+  const player = await env.DB.prepare("SELECT vip_end_date FROM users WHERE telegram_id = ?").bind(telegramId).first();
+  const percent = player && player.vip_end_date > todayUTC() ? WITHDRAW_VIP_FEE_PERCENT : WITHDRAW_FEE_PERCENT;
+  const fee = cents * percent * 100;
+  const net = Math.floor(cents * (100 - percent) / 100) * 10000;
   const now = Date.now();
   const activeFriends = `(SELECT COUNT(*) FROM (SELECT 1 FROM users WHERE ${FRIENDS_OF} AND ${FRIEND_ACTIVE} LIMIT ${WITHDRAW_ACTIVE_FRIENDS}))`;
   // one batch: all of it or nothing. changes() is the row count of the UPDATE just before it, so a refused request saves nothing
@@ -1074,7 +1222,7 @@ async function saveWithdrawRequest(request, env) {
   if (user) {
     return {
       request: saved.results[0],
-      response: jsonResponse({ usdt: user.usdt, locked_usdt: user.locked_usdt, withdraw: withdrawView(user), net })
+      response: jsonResponse({ usdt: user.usdt, locked_usdt: user.locked_usdt, withdraw: withdrawView(user), net, fee: percent })
     };
   }
   const row = await env.DB.prepare(

@@ -57,7 +57,18 @@ CREATE TABLE users (
   ads_week_start TEXT,                                -- the Friday (UTC) that began the week of ads_this_week
   ads_this_week INTEGER NOT NULL DEFAULT 0,           -- ads watched in that week
   ads_last_week INTEGER NOT NULL DEFAULT 0,           -- and in the week before it, for the prizes
-  became_active_at INTEGER                            -- when this player became an active friend of their inviter
+  became_active_at INTEGER,                           -- when this player became an active friend of their inviter
+  -- Stage 12: VIP. All days are UTC days; VIP is on while today < vip_end_date
+  vip_start_date TEXT,                                -- day 1 of the VIP
+  vip_end_date TEXT,                                  -- the first day without VIP
+  vip_paid_date TEXT,                                 -- day 1 of the last 30 days that were bought (may still be to come)
+  vip_tasks_date TEXT,                                -- the day of the two columns below
+  vip_tasks_mask INTEGER NOT NULL DEFAULT 0,          -- VIP tasks claimed that day, one bit per task (VIP_TASKS in worker.js)
+  vip_chest_gold INTEGER NOT NULL DEFAULT 0,          -- what that day's chest gave, 0 = not opened
+  vip_streak INTEGER NOT NULL DEFAULT 0,              -- days in a row with all VIP tasks done
+  vip_streak_date TEXT,                               -- the last of those days
+  vip_streak_prizes INTEGER NOT NULL DEFAULT 0,       -- streak prizes collected in this VIP, one bit per prize (VIP_STREAK)
+  vip_free_mask INTEGER NOT NULL DEFAULT 0            -- Earn Free VIP tasks claimed, one bit per task (VIP_FREE)
 );
 -- Stage 6: the friends of a player, by the day they joined
 CREATE INDEX users_referred_by ON users (referred_by, created_at) WHERE referred_by IS NOT NULL;
@@ -150,3 +161,12 @@ CREATE TABLE weekly_leaders (
   updated_at INTEGER NOT NULL,                        -- every day at 00:00 UTC
   paid_at INTEGER                                     -- NULL = the week is not over yet
 );
+
+-- Stage 12: VIP that was bought
+CREATE TABLE vip_purchases (
+  telegram_id INTEGER NOT NULL,
+  first_date TEXT NOT NULL,                           -- day 1 (UTC) of its 30 days
+  price_usdt INTEGER NOT NULL,                        -- in millionths
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (telegram_id, first_date)
+) WITHOUT ROWID;
