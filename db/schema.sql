@@ -218,3 +218,26 @@ CREATE INDEX promo_orders_status ON promo_orders (status, id);
 CREATE INDEX promo_orders_telegram_id ON promo_orders (telegram_id, status);
 CREATE INDEX promo_orders_task_id ON promo_orders (task_id) WHERE task_id IS NOT NULL;
 CREATE UNIQUE INDEX promo_orders_vip_free_task_date ON promo_orders (telegram_id, vip_free_task_date) WHERE vip_free_task_date IS NOT NULL;
+
+-- The Ambassador: posts about the bot on players' channels, paid in Gold or rejected by the admin
+CREATE TABLE ambassador_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  telegram_id INTEGER NOT NULL,                       -- who sent it
+  platform TEXT NOT NULL CHECK (platform IN ('telegram', 'x', 'youtube')),
+  kind TEXT NOT NULL CHECK (kind IN ('post', 'video')), -- what the player chose, only shown
+  link TEXT NOT NULL,                                 -- the post
+  channel TEXT,                                       -- @name, NULL = could not be read
+  members INTEGER,                                    -- Telegram: members and views when it was sent, NULL = not known
+  views INTEGER,
+  posted_at INTEGER,                                  -- NULL = not known (YouTube)
+  invite_found INTEGER,                               -- 1 = the player's invite link is in the post, NULL = the admin looks by hand
+  status TEXT NOT NULL DEFAULT 'review' CHECK (status IN ('review', 'paid', 'rejected')),
+  reward_gold INTEGER CHECK (reward_gold > 0),        -- what the admin paid
+  reason TEXT,                                        -- why it was rejected
+  created_at INTEGER NOT NULL,                        -- the 72 hours of the player and of the channel count from here
+  resolved_at INTEGER
+);
+CREATE INDEX ambassador_requests_telegram_id ON ambassador_requests (telegram_id, id);
+CREATE INDEX ambassador_requests_status ON ambassador_requests (status, id);
+CREATE INDEX ambassador_requests_channel ON ambassador_requests (channel) WHERE channel IS NOT NULL;
+CREATE UNIQUE INDEX ambassador_requests_link ON ambassador_requests (link) WHERE status != 'rejected';

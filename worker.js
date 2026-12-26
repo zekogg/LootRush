@@ -134,6 +134,9 @@ export default {
         if (url.pathname === "/api/vip/task") return await handleVipTask(request, env, ctx);
         if (url.pathname === "/api/promo/create") return await handlePromoCreate(request, env, ctx);
         if (url.pathname === "/api/promo/orders") return await handlePromoOrders(request, env);
+        if (url.pathname === "/api/ambassador") return await handleAmbassador(request, env);
+        if (url.pathname === "/api/ambassador/check") return await handleAmbassadorSend(request, env, false);
+        if (url.pathname === "/api/ambassador/send") return await handleAmbassadorSend(request, env, true);
         if (url.pathname.startsWith("/api/admin/")) return await handleAdmin(request, env, url.pathname.slice(11));
       } catch (e) {
         console.error(e);
@@ -298,6 +301,13 @@ async function handleGetUser(request, env, url, ctx) {
       promo: {
         per100: PROMO_TASK_PRICE_PER_100, post: PROMO_POST_PRICE, broadcast: PROMO_BROADCAST_PRICE, reward: PROMO_TASK_REWARD,
         min: PROMO_TASK_MIN_EXECUTIONS, max: PROMO_TASK_MAX_EXECUTIONS, vip: PROMO_VIP_EXECUTIONS
+      },
+      ambassador: {
+        min: AMBASSADOR_MIN_GOLD, max: AMBASSADOR_MAX_GOLD, members: AMBASSADOR_MEMBERS,
+        min_hours: AMBASSADOR_MIN_AGE_MS / 3600000, max_days: AMBASSADOR_MAX_AGE_MS / 86400000,
+        // the number on the admin's icon: posts waiting for an answer. Only the admin's own account asks for it
+        waiting: telegramId === ADMIN_TELEGRAM_ID
+          ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM ambassador_requests WHERE status = 'review'").first()).n : undefined
       },
       friends: {
         join: FRIEND_JOIN_GOLD, active: FRIEND_ACTIVE_GOLD, percent: FRIEND_TASKS_PERCENT, ads: FRIEND_ACTIVE_ADS, min: FRIENDS_MIN_CLAIM,
@@ -3279,6 +3289,243 @@ async function handleVipTask(request, env, ctx) {
   return jsonResponse({ task: vipTaskCard(promoOrderView(order)) });
 }
 
+// --- The Ambassador ---
+// A player posts about the bot on their own channel (Telegram, X or YouTube), sends the link, and the admin pays Gold for it or
+// rejects it in the panel. The post must hold the player's own invite link. From Telegram the server reads the post's public page:
+// the invite link, when it was posted and its views; from X only the time (it is in the post's number); from YouTube only the
+// channel's name. What it cannot read is NULL, and the admin looks at it by hand
+const AMBASSADOR_MIN_GOLD = 500;
+const AMBASSADOR_MAX_GOLD = 200000;
+const AMBASSADOR_MEMBERS = 1000; // more than
+const AMBASSADOR_MIN_AGE_MS = 8 * 60 * 60 * 1000;
+const AMBASSADOR_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const AMBASSADOR_EVERY_MS = 72 * 60 * 60 * 1000; // for the player and for the channel; a rejected request does not count
+const AMBASSADOR_LIST = 10; // the player's newest requests
+const AMBASSADOR_PAGE_TIMEOUT_MS = 8000;
+
+// the link of a post as it is stored, one form for every way to write it, or null
+function ambassadorLink(platform, value) {
+  let u;
+  try {
+    u = new URL(typeof value === "string" ? value.trim().slice(0, 300) : "");
+  } catch (e) {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
+  const host = u.hostname.replace(/^(www|m|mobile)\./, "");
+  if (platform === "telegram" && (host === "t.me" || host === "telegram.me")) {
+    const m = u.pathname.match(/^\/(?:s\/)?([a-z]\w{3,31})\/(\d{1,10})\/?$/i);
+    return m && m[1].toLowerCase() !== "c" ? { name: m[1], id: Number(m[2]) } : null;
+  }
+  if (platform === "x" && (host === "x.com" || host === "twitter.com")) {
+    const m = u.pathname.match(/^\/(\w{1,15})\/status\/(\d{10,19})(?:\/|$)/);
+    if (!m || m[1].toLowerCase() === "i") return null;
+    const name = m[1].toLowerCase();
+    // the first 42 bits of the number are the milliseconds since X's own start
+    return { link: `https://x.com/${name}/status/${m[2]}`, channel: "@" + name, posted: Number(BigInt(m[2]) >> 22n) + 1288834974657 };
+  }
+  if (platform === "youtube" && (host === "youtube.com" || host === "youtu.be")) {
+    const id = host === "youtu.be" ? u.pathname.slice(1) : u.pathname === "/watch" ? u.searchParams.get("v") || "" : (u.pathname.match(/^\/(?:shorts|live)\/([^/]+)\/?$/) || [])[1] || "";
+    return /^[\w-]{11}$/.test(id) ? { link: "https://youtu.be/" + id } : null;
+  }
+  return null;
+}
+async function ambassadorFetch(url) {
+  try {
+    const res = await fetch(url, { headers: { "Accept-Language": "en" }, signal: AbortSignal.timeout(AMBASSADOR_PAGE_TIMEOUT_MS) });
+    return { status: res.status, text: await res.text() };
+  } catch (e) {
+    return { status: 0, text: "" };
+  }
+}
+// the public page of a Telegram post: { gone: true }, or { invite, posted, views }, each null when it could not be read
+async function ambassadorReadPost(name, id, telegramId) {
+  const { status, text } = await ambassadorFetch(`https://t.me/${name}/${id}?embed=1&mode=tme`);
+  const unread = { invite: null, posted: null, views: null };
+  if (status !== 200) return unread;
+  const error = text.match(/tgme_widget_message_error[^>]*>([^<]*)/);
+  if (error) return /not found/i.test(error[1]) ? { gone: true } : unread;
+  if (!/tgme_widget_message_date/.test(text)) return unread;
+  const plain = text.replace(/&amp;/g, "&").replace(/%3F|&#0*63;/gi, "?").replace(/%3D|&#0*61;/gi, "=").replace(/%2F/gi, "/");
+  const found = new RegExp(`loot_rushbot/play\\?startapp=${telegramId}(?!\\d)`, "i").test(plain);
+  const posted = Date.parse((text.match(/tgme_widget_message_date[\s\S]*?<time[^>]*\bdatetime="([^"]+)"/) || [])[1] || "");
+  const views = (text.match(/tgme_widget_message_views[^>]*>\s*([\d.]+)\s*([KM]?)/i) || []);
+  return {
+    // a part Telegram does not show on the page may hold the link
+    invite: found ? true : /message_media_not_supported/.test(text) ? null : false,
+    posted: Number.isFinite(posted) ? posted : null,
+    views: views[1] ? Math.round(Number(views[1]) * ({ K: 1e3, M: 1e6 }[views[2].toUpperCase()] || 1)) : null
+  };
+}
+// everything that is stored about a post, or { error, … }
+async function ambassadorRead(env, telegramId, body) {
+  const kind = body.kind === "video" ? "video" : "post";
+  const at = ambassadorLink(body.platform, body.link);
+  if (!at) return { error: "invalid_link" };
+  const post = { platform: body.platform, kind, link: at.link, channel: at.channel || null, members: null, views: null, posted: at.posted || null, invite: null };
+  if (post.platform === "telegram") {
+    const chatId = "@" + at.name;
+    const [chat, count, page] = await Promise.all([
+      withdrawTelegramCall(env, "getChat", { chat_id: chatId }),
+      withdrawTelegramCall(env, "getChatMemberCount", { chat_id: chatId }),
+      ambassadorReadPost(at.name, at.id, telegramId)
+    ]);
+    if (chat.state === "unknown" || (chat.state === "failed" && chat.data.error_code !== 400)) return { error: "try_later" };
+    if (chat.state === "failed" || chat.result.type !== "channel") return { error: "not_a_channel" };
+    if (page.gone) return { error: "post_not_found" };
+    const name = chat.result.username || at.name;
+    Object.assign(post, { link: `https://t.me/${name}/${at.id}`, channel: "@" + name, members: count.state === "ok" ? count.result : null, ...page });
+    if (post.members !== null && post.members <= AMBASSADOR_MEMBERS) return { error: "few_members", members: post.members };
+    if (post.invite === false) return { error: "no_invite" };
+  } else if (post.platform === "youtube") {
+    const { status, text } = await ambassadorFetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(post.link)}`);
+    if (status === 400 || status === 404) return { error: "post_not_found" };
+    try {
+      const video = JSON.parse(text);
+      const handle = (String(video.author_url).match(/^https:\/\/www\.youtube\.com\/(@[^/?#]+)$/) || [])[1];
+      post.channel = cleanText(handle ? decodeURIComponent(handle) : video.author_name, 60) || null;
+    } catch (e) { }
+  }
+  if (post.posted !== null) {
+    const age = Date.now() - post.posted;
+    if (age < 0 && post.platform === "x" && age < -AMBASSADOR_MIN_AGE_MS) return { error: "invalid_link" }; // an invented number
+    if (age < AMBASSADOR_MIN_AGE_MS) return { error: "too_new", wait_ms: AMBASSADOR_MIN_AGE_MS - age };
+    if (age > AMBASSADOR_MAX_AGE_MS) return { error: "too_old" };
+  }
+  return { post };
+}
+// why this player cannot send (this post), or null: { error, next_at? }
+async function ambassadorRefusal(env, telegramId, post) {
+  const row = await env.DB.prepare(
+    `SELECT (SELECT MAX(created_at) FROM ambassador_requests WHERE telegram_id = ?1 AND status != 'rejected') AS mine
+            ${post ? `, (SELECT MAX(created_at) FROM ambassador_requests WHERE channel = ?2 AND platform = ?3 AND status != 'rejected') AS channel,
+            (SELECT 1 FROM ambassador_requests WHERE link = ?4 AND status != 'rejected') AS used` : ""}
+     FROM users WHERE telegram_id = ?1 AND ${CAN_PLAY}`
+  ).bind(telegramId, ...(post ? [post.channel, post.platform, post.link] : [])).first();
+  if (!row) return { error: "blocked" };
+  const free = Date.now() - AMBASSADOR_EVERY_MS;
+  if (row.mine > free) return { error: "wait", next_at: row.mine + AMBASSADOR_EVERY_MS };
+  if (row.used) return { error: "already_sent" };
+  if (row.channel > free) return { error: "channel_wait", channel_at: row.channel + AMBASSADOR_EVERY_MS };
+  return null;
+}
+async function ambassadorMine(env, telegramId) {
+  const [list, last] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT id, platform, kind, link, status, reward_gold AS gold, reason, created_at FROM ambassador_requests
+       WHERE telegram_id = ? ORDER BY id DESC LIMIT ${AMBASSADOR_LIST}`
+    ).bind(telegramId),
+    env.DB.prepare("SELECT MAX(created_at) AS at FROM ambassador_requests WHERE telegram_id = ? AND status != 'rejected'").bind(telegramId)
+  ]);
+  const at = last.results[0].at;
+  return { requests: list.results, next_at: at ? at + AMBASSADOR_EVERY_MS : 0 };
+}
+// /api/ambassador: the player's newest requests and when they can send again
+async function handleAmbassador(request, env) {
+  const auth = await authenticateRequest(request, env);
+  if (!auth.ok) return auth.response;
+  return jsonResponse(await ambassadorMine(env, auth.telegramId));
+}
+// /api/ambassador/check and /send {platform, kind, link}: check reads the post for the confirm window and stores nothing; send reads
+// it again (nothing the app says about it is trusted) and stores the request
+async function handleAmbassadorSend(request, env, send) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  const { telegramId } = auth;
+  const no = ({ error, ...extra }) => jsonResponse({ error, ...extra }, error === "blocked" ? 403 : error === "try_later" ? 503 : /wait|already/.test(error) ? 409 : 400);
+  // the timer first, so a player who has to wait costs no request to Telegram
+  const early = await ambassadorRefusal(env, telegramId);
+  if (early) return no(early);
+  const { post, ...error } = await ambassadorRead(env, telegramId, body);
+  if (!post) return no(error);
+  if (!send) {
+    const refusal = await ambassadorRefusal(env, telegramId, post);
+    return refusal ? no(refusal) : jsonResponse({ post });
+  }
+  // one statement checks and stores, so two taps at once store one request
+  const now = Date.now();
+  const saved = await env.DB.prepare(
+    `INSERT INTO ambassador_requests (telegram_id, platform, kind, link, channel, members, views, posted_at, invite_found, created_at)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 WHERE EXISTS (SELECT 1 FROM users WHERE telegram_id = ?1 AND ${CAN_PLAY})
+       AND NOT EXISTS (SELECT 1 FROM ambassador_requests WHERE telegram_id = ?1 AND status != 'rejected' AND created_at > ?11)
+       AND NOT EXISTS (SELECT 1 FROM ambassador_requests WHERE channel = ?5 AND platform = ?2 AND status != 'rejected' AND created_at > ?11)
+     ON CONFLICT DO NOTHING RETURNING id`
+  ).bind(telegramId, post.platform, post.kind, post.link, post.channel, post.members, post.views, post.posted, post.invite ? 1 : null, now, now - AMBASSADOR_EVERY_MS).first();
+  if (!saved) return no((await ambassadorRefusal(env, telegramId, post)) || { error: "already_sent" });
+  return jsonResponse(await ambassadorMine(env, telegramId));
+}
+
+// ambassador {tab}: review (oldest first), paid or rejected. friends: the players who came by this player's invite link since the
+// post (or in the 72 hours before the request, when its time is not known), active: how many of them are active
+async function adminAmbassadorList(env, body) {
+  const tab = body.tab === "paid" || body.tab === "rejected" ? body.tab : "review";
+  const since = `COALESCE(r.posted_at, r.created_at - ${AMBASSADOR_EVERY_MS})`;
+  const friends = `FROM users f WHERE f.referred_by = r.telegram_id AND f.linked_to IS NULL AND f.created_at >= ${since}`;
+  const result = await env.DB.prepare(
+    `SELECT r.*, u.username${tab === "review" ? `, (SELECT COUNT(*) ${friends}) AS friends,
+            (SELECT COALESCE(SUM${FRIEND_ACTIVE}, 0) ${friends}) AS active,
+            (SELECT COUNT(*) FROM ambassador_requests p WHERE p.telegram_id = r.telegram_id AND p.status = 'paid') AS paid_count,
+            (SELECT COALESCE(SUM(p.reward_gold), 0) FROM ambassador_requests p WHERE p.telegram_id = r.telegram_id AND p.status = 'paid') AS paid_gold` : ""}
+     FROM ambassador_requests r LEFT JOIN users u ON u.telegram_id = r.telegram_id
+     WHERE r.status = ? ORDER BY r.id ${tab === "review" ? "ASC" : "DESC"} LIMIT 30`
+  ).bind(tab).all();
+  return jsonResponse({ items: result.results, now: Date.now() });
+}
+// ambassador/resolve {id, action: 'pay', gold, force} or {id, action: 'reject', reason}. Before it is paid, a Telegram post is read
+// once more: deleted, or without the invite link, it is paid only with force
+async function adminAmbassadorResolve(env, body) {
+  const { id, gold } = body;
+  const pay = body.action === "pay";
+  if (!isId(id)) return jsonResponse({ error: "invalid_id" }, 400);
+  if (!pay && body.action !== "reject") return jsonResponse({ error: "invalid_action" }, 400);
+  if (pay && !(Number.isSafeInteger(gold) && gold >= AMBASSADOR_MIN_GOLD && gold <= AMBASSADOR_MAX_GOLD)) return jsonResponse({ error: "invalid_amount" }, 400);
+  const now = Date.now();
+  const reason = pay ? "" : cleanText(body.reason, PROMO_REASON_MAX);
+  let row;
+  if (pay) {
+    const old = await env.DB.prepare("SELECT platform, link, telegram_id, invite_found FROM ambassador_requests WHERE id = ? AND status = 'review'").bind(id).first();
+    if (old && old.platform === "telegram" && old.invite_found && body.force !== true) {
+      const at = ambassadorLink("telegram", old.link);
+      const post = await ambassadorReadPost(at.name, at.id, old.telegram_id);
+      if (post.gone || post.invite === false) return jsonResponse({ error: "post_gone" }, 409);
+    }
+    // the Gold is added only when the line before it changed the request, so it is paid once however often Pay is pressed
+    const [paid] = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE ambassador_requests SET status = 'paid', reward_gold = ?1, resolved_at = ?2 WHERE id = ?3 AND status = 'review'
+           AND EXISTS (SELECT 1 FROM users WHERE telegram_id = ambassador_requests.telegram_id AND ${CAN_PLAY}) RETURNING *`
+      ).bind(gold, now, id),
+      env.DB.prepare(
+        `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1
+         WHERE telegram_id = (SELECT telegram_id FROM ambassador_requests WHERE id = ?2) AND changes() = 1`
+      ).bind(gold, id)
+    ]);
+    row = paid.results[0];
+  } else {
+    row = await env.DB.prepare(
+      "UPDATE ambassador_requests SET status = 'rejected', reason = ?, resolved_at = ? WHERE id = ? AND status = 'review' RETURNING *"
+    ).bind(reason || null, now, id).first();
+  }
+  if (!row) {
+    const current = await env.DB.prepare("SELECT status FROM ambassador_requests WHERE id = ?").bind(id).first();
+    return jsonResponse({ error: !current ? "request_not_found" : current.status === "review" ? "player_blocked" : "already_answered" }, 409);
+  }
+  await sendMessage(env, row.telegram_id, {
+    text: pay
+      ? `✅ Your post was approved\n\n💰 You got ${promoNumber(gold)} Gold.\n🔗 ${row.link}\n\n` + (row.created_at + AMBASSADOR_EVERY_MS > now
+        ? "You can send another post in The Ambassador when the timer there ends." : "You can send another post in The Ambassador now.")
+      : `❌ Your post was rejected\n\n${reason ? `Reason: ${reason}\n` : ""}🔗 ${row.link}\n\nYou can fix it and send it again in The Ambassador.`,
+    link_preview_options: { is_disabled: true }
+  });
+  return jsonResponse({ ok: true, id, status: row.status });
+}
+
 // --- Admin panel ---
 // /api/admin/…: this is the only door. It checks Telegram's signature and that it is the admin's account on every request, before
 // anything is read; hiding the panel's button in the app protects nothing. Amounts are whole Gold and millionths of a USDT
@@ -3293,7 +3540,8 @@ const ADMIN_ACTIONS = {
   "tasks": adminTasksList, "tasks/save": adminTaskSave, "tasks/pin": adminTaskPin, "tasks/delete": adminTaskDelete,
   "promo": adminPromoList, "promo/create": adminPromoCreate, "promo/delete": adminPromoDelete,
   "links": adminLinksList, "links/create": adminLinkCreate, "links/delete": adminLinkDelete,
-  "withdraw/resend": adminWithdrawResend, "orders": adminOrdersList, "orders/resolve": adminOrdersResolve
+  "withdraw/resend": adminWithdrawResend, "orders": adminOrdersList, "orders/resolve": adminOrdersResolve,
+  "ambassador": adminAmbassadorList, "ambassador/resolve": adminAmbassadorResolve
 };
 async function handleAdmin(request, env, path) {
   let body;
