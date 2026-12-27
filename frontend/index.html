@@ -87,8 +87,8 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .pf-nm{font:800 18px var(--font);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf-us{color:var(--hint);font:600 12.5px var(--font);margin:0 0 6px;min-height:15px}
 .pf-vip,.pf-bv{display:inline-flex;align-items:center;gap:5px;height:24px;border-radius:12px;font:800 11.5px var(--font);box-sizing:border-box}.pf-vip svg,.pf-bv svg{width:13px;height:13px}
 .pf-vip{padding:0 10px 0 7px;color:#3a2400;background:linear-gradient(120deg,#fff0a6,#f7c531 45%,#e8a000);box-shadow:0 2px 10px rgba(245,180,0,.25),inset 0 1px 0 rgba(255,255,255,.6)}
-.pf-bv{position:relative;overflow:hidden;padding:0 7px;color:#ffd34d;border:1.5px solid transparent;background:linear-gradient(180deg,#2a2a2c,#1f2228) padding-box,linear-gradient(120deg,#fff0a6,#f5b400 40%,#a86a00 70%,#ffd65c) border-box;box-shadow:0 0 16px rgba(245,180,0,.18)}
-.pf-bv::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,240,190,.28) 50%,transparent 65%)}.pf-bv .pf-ch{width:11px;height:11px;margin-left:-2px;color:#c99a2e}
+.pf-bv{padding:0 7px;color:#ffd34d;border:1.5px solid transparent;background:linear-gradient(180deg,#2a2a2c,#1f2228) padding-box,linear-gradient(120deg,#fff0a6,#f5b400 40%,#a86a00 70%,#ffd65c) border-box;box-shadow:0 0 16px rgba(245,180,0,.18)}
+.pf-bv .pf-ch{width:11px;height:11px;margin-left:-2px;color:#c99a2e}
 .ws-pf.vip .pf-bv,.ws-pf:not(.vip) .pf-vip{display:none}
 .pf-ms{display:flex;align-items:center;gap:5px;color:#6f8199;font:600 11px var(--font);margin-top:6px}.pf-ms svg{width:12px;height:12px}
 .pf-sg{display:grid;grid-template-columns:repeat(4,1fr);border-radius:18px;background:#1f2935;padding:2px 0;margin-bottom:10px;border:1px solid rgba(255,255,255,.04)}
@@ -1746,7 +1746,8 @@ function tkRefresh(){let left=0;
     pn.querySelector('.dn').textContent=done.length+'/'+all.length+' done';
     all.forEach(t=>{if(!t.classList.contains('done'))left+=+t.dataset.r});
     const b=document.querySelector(`.tk-cat[data-p="${pn.dataset.p}"] .badge`);b.textContent=all.length-done.length||''});
-  $('.tab[data-k="tasks"] .badge').textContent=checkin&&document.querySelectorAll('.tk[data-ck]:not(.done)').length||''; /* Check-in tasks still to do */
+  /* on the bottom bar: the sum of the four. Exclusive and Partner are counted in the list kept on the phone, also an old one, so nothing is asked for */
+  $('.tab[data-k="tasks"] .badge').textContent=checkin&&document.querySelectorAll('.tk:is([data-ad],[data-ck]):not(.done)').length+(tkCache.last()||[]).filter(t=>!t.done).length||'';
   $('#steVal').textContent=left.toLocaleString('en-US')}
 function tkShow(p){tkCats.forEach(c=>c.classList.toggle('on',c.dataset.p===p));tkPans.forEach(pn=>pn.hidden=pn.dataset.p!==p);if(p==='daily')Sponsored.open()}
 tkCats.forEach(c=>{c.addEventListener('click',()=>tkShow(c.dataset.p));
@@ -1803,10 +1804,10 @@ const ckCards=[...document.querySelectorAll('.tk[data-ck]')],ckRows=ckCards.map(
 const setCheckin=d=>{checkin={...checkin,...d};if(d.rewards)ckCards.forEach(c=>goldTag(c,d.rewards[c.dataset.ck]));ckRows.forEach(r=>r.draw());tkRefresh();if(cur==='tasks')loadTasks()};
 
 /* Section Cache: what a section got from the server stays on the phone for 10 min, also when the app is closed. get: the saved data or null when
-   it is old; keep: writes a change made in that data (the 10 min go on); clear: the next open asks the server again */
+   it is old; last: also when it is old; keep: writes a change made in that data (the 10 min go on); clear: the next open asks the server again */
 const section=name=>{const K='lr_sec_'+name+'_'+(tg?.initDataUnsafe?.user?.id||0);let s=null;try{s=JSON.parse(localStorage.getItem(K))}catch(_){}
   const keep=()=>{try{s?localStorage.setItem(K,JSON.stringify(s)):localStorage.removeItem(K)}catch(_){}};
-  return {get(){const age=s?Date.now()-s.t:-1;return age>=0&&age<6e5&&s.d||null},set(d){s={t:Date.now(),d};keep()},keep,clear(){s=null;keep()}}};
+  return {get(){const age=s?Date.now()-s.t:-1;return age>=0&&age<6e5&&s.d||null},last(){return s&&s.d},set(d){s={t:Date.now(),d};keep()},keep,clear(){s=null;keep()}}};
 /* Exclusive and Partner: the tasks this player can still do, asked for when Tasks opens (Section Cache). One that was done stays with its
    tick until the list is asked for again */
 const TK_ICON={exclusive:['#a98bff','#7049e6',`<svg viewBox="0 0 24 24"><path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/></svg>`],partner:['#ffa24a','#ea6f12',`<svg viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg>`]};
