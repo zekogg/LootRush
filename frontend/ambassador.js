@@ -40,8 +40,8 @@ let kind='post',plat='telegram',list=null,failed=false,next=0,found=null,busy=fa
 const q=(k,ic,b,t)=>`<div class="am-q"><i style="--k:${k}">${S(ic)}</i><div><b>${b}</b><span>${t}</span></div></div>`,range=`${num(conf.min)} – ${num(conf.max)}`;
 w.querySelector('.am-in').innerHTML=`<div class="am-hero">${ART}<div><b>Share Loot Rush, earn Gold</b><span>Post about the bot on your channel and get paid for it</span></div></div>
 <div class="am-l">Requirements</div><div class="am-c">
-${q('#ff8fc4','<circle cx="9" cy="8.5" r="3.5"/><path d="M2.8 19.5c.5-3.7 2.9-5.5 6.2-5.5s5.7 1.8 6.2 5.5"/><path d="M16 5.3a3.4 3.4 0 0 1 0 6.4M18.5 14.7c1.5.8 2.5 2.4 2.7 4.8"/>',`More than ${num(conf.members)} members in your channel`,'Real and active members')}
-${q('#5ec4f3','<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>','Your invite link in the post','You find your link on the Friends page')}
+${q('#ff8fc4','<circle cx="9" cy="8.5" r="3.5"/><path d="M2.8 19.5c.5-3.7 2.9-5.5 6.2-5.5s5.7 1.8 6.2 5.5"/><path d="M16 5.3a3.4 3.4 0 0 1 0 6.4M18.5 14.7c1.5.8 2.5 2.4 2.7 4.8"/>',`More than ${num(conf.members)} members in the channel`,'Your own channel, or one that posts for you')}
+${q('#5ec4f3','<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>','Your invite link in the post','This account’s link, from the Friends section')}
 ${q('#ffb84d','<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',`Posted ${conf.min_hours} hours to ${conf.max_days} days ago`,'A newer or older post can not be sent')}
 ${q('#3ddc96','<path d="M12 3.2 5 5.8v5.4c0 4.4 3 7.9 7 9.3 4-1.4 7-4.9 7-9.3V5.8z"/><path d="m9 11.8 2.2 2.2 4-4.2"/>','Keep your post up','Deleted posts are not paid')}</div>
 <div class="am-l">Send your post</div><div class="am-c"><span class="am-h">Type</span><div class="am-tg k">${Object.keys(KIND).map(k=>`<button type="button" data-a="kind" data-k="${k}" style="--k:#ff8fc4">${KIND[k][1]}${KIND[k][0]}</button>`).join('')}</div>
@@ -72,7 +72,7 @@ const ask=()=>{const f=found;c.querySelector('.vb-l').innerHTML=row('Type',KIND[
  c.hidden=false;c.offsetHeight;c.classList.add('on')};
 /* what the server says when it refuses a post */
 const ERR=(e,d)=>({network:'No connection. Please try again',try_later:'Telegram did not answer. Please try again',invalid_link:`This is not a link of a ${P[plat].n} post`,not_a_channel:'Send a post of a public channel',post_not_found:'This post was not found',
- few_members:`Your channel needs more than ${num(conf.members)} members`,no_invite:'Your invite link is not in the post',too_new:`You can submit it in ${span(d.wait_ms)}`,too_old:`This post is older than ${conf.max_days} days`,
+ few_members:`Your channel needs more than ${num(conf.members)} members`,no_invite:'This account’s invite link is not in the post',too_new:`You can submit it in ${span(d.wait_ms)}`,too_old:`This post is older than ${conf.max_days} days`,
  already_sent:'This post was already sent',channel_wait:`This channel can send again in ${span(d.channel_at-now())}`,wait:'You have to wait for the timer'}[e]||'Something went wrong');
 const no=e=>{const d=e.data||{};if(/^(network|server_error)$/.test(e.message))cache.clear();if(d.next_at){next=d.next_at;cache.clear();load()}if(POST.test(e.message))why=ERR(e.message,d);else if(e.message!=='blocked')say(ERR(e.message,d));pause()};
 /* a link of another platform chooses that platform */
