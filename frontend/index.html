@@ -39,6 +39,8 @@ window.LRLang=(function(){
 /* Arabic letters (Vazirmatn, SIL Open Font License, see vendor/fonts): only for the Arabic language; its line height is made the same as Inter's */
 @font-face{font-family:"LR Arabic";src:url(vendor/fonts/lr-arabic.woff2) format("woff2");font-weight:500 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200D,U+FB50-FDFF,U+FE70-FEFF}
 html[data-lang=ar]{--font:"LR Arabic",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+/* the word and its number are two elements here: in a right-to-left language the number comes after the word, at its left */
+html:is([data-lang=ar],[data-lang=fa]) .wd-fl{direction:rtl;unicode-bidi:isolate}
 /* joined letters must not be pulled apart */
 html[data-lang=ar] body *:not(h1){letter-spacing:0!important}
 /* a language is on its way: no English text on the maintenance screen meanwhile */
