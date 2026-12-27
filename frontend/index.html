@@ -16,7 +16,7 @@
    First opening: Telegram's language if it is ready, else English. The player's choice stays on this phone (lr_lang).
    go(code) fetches a language, then changes the whole page at once; until then the old language stays. t(text) = for texts outside the page */
 window.LRLang=(function(){
-  var K='lr_lang',d=document.documentElement,last=0,engine=null,L={ready:['en','ar'],code:'en',wait:false,t:function(s){return s}};
+  var K='lr_lang',d=document.documentElement,last=0,engine=null,L={ready:['en','ru','uk','uz','id','vi','ar'],code:'en',wait:false,t:function(s){return s}};
   var has=function(c){return L.ready.indexOf(c)>=0};
   var script=function(){return engine=engine||new Promise(function(yes,no){var s=document.createElement('script');s.src='lang.js';s.onload=yes;s.onerror=function(){engine=null;s.remove();no()};document.head.appendChild(s)})};
   /* the Arabic letters come with the language, so they do not change their look a moment later; not waited for longer than 4 s */
