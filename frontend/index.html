@@ -27,7 +27,11 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#05080d;color:var(--text)}
 /* keyboard open while typing: --kb is its height; the page gets that much extra room to scroll the field above it, and sheets sit on top of it */
 .scroll::after{content:"";display:block;height:var(--kb,0px)}
-body{font-family:var(--font);-webkit-font-smoothing:antialiased;letter-spacing:-.011em;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--font);-webkit-font-smoothing:antialiased;letter-spacing:-.011em;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+/* a long press opens none of the phone's own menus: a picture lets the touch through to its button, texts are not selected. Fields and the
+   admin's pages stay selectable */
+img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;pointer-events:none}
+input,textarea,.ws.ad{-webkit-user-select:text;user-select:text}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 button:focus-visible{outline:2px solid var(--acc2);outline-offset:3px;border-radius:14px}
 svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -812,7 +816,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .pp-m{display:flex;align-items:center;gap:7px;margin-top:5px;min-width:0}.pp-net{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:7px;background:#273242;font:800 10.5px/1 var(--font);white-space:nowrap}
 .pp-ad{min-width:0;color:var(--hint);font:600 11.5px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pp-r{flex:none;text-align:right}.pp-r b{display:block;color:#3ddc96;font:800 16px var(--font)}
-.pp-tx{display:inline-flex;align-items:center;gap:3px;margin-top:5px;color:#4ea6e8;font:800 13px var(--font);text-decoration:none}.pp-tx svg{width:14px;height:14px;stroke-width:2.4}
+.pp-tx{display:inline-flex;align-items:center;gap:3px;margin-top:5px;color:#4ea6e8;font:800 13px var(--font);letter-spacing:inherit}.pp-tx svg{width:14px;height:14px;stroke-width:2.4}
 /* ---------- result sheet (#wsRs: after Withdraw, Convert and I've Sent; prefix rs-) + empty lists (prefix em-) ---------- */
 .rs{text-align:center;padding-top:10px}
 .rs-ic{width:76px;height:76px;margin:12px auto 14px;border-radius:50%;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 42%,transparent),0 0 0 9px color-mix(in srgb,var(--c) 6%,transparent)}
@@ -2135,11 +2139,11 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
  const hsRow=i=>{const h=HS[i.type],t=HT[i.status],d=new Date(i.at);return `<div class="hs-it"><span class="hs-ic hs-${h[0]}">${sv(h[2])}</span><span class="hs-t"><b>${h[1]}</b><span>${two(d.getHours())}:${two(d.getMinutes())} · ${esc(i.address||'TON Network')}</span></span><span class="hs-r"><b class="hs-${h[4]}">${h[3]}${i.type==='deposit'?dUsd(i.usdt):f2(i.usdt/1e6)} USDT</b><span class="hs-st hs-${t[0]}">${t[1]}</span></span></div>`};
  const hsDraw=l=>{let h='',day='';for(const i of l){const d=hsDay(i.at);if(d!==day){h+=(day?'</div>':'')+`<div class="hs-day">${d}</div><div class="hs-list">`;day=d}h+=hsRow(i)}$('#hsRows').innerHTML=h+(day?'</div>':'')};
  const PA=['#7ee0a1,#2fb36b','#b392ff,#7a4ff0','#ffd27a,#f0952a','#7fd3ff,#2f88e6','#ff9ab8,#e0457b','#9fe7e0,#24a39a'],ago=t=>{const m=Math.max(0,Math.floor((serverNow()-t)/6e4));return m<1?'now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
- const ppDraw=l=>{$('#ppRows').innerHTML=l.map((i,n)=>`<div class="pp-it"><span class="pp-av" style="--a:linear-gradient(135deg,${PA[n%PA.length]})">${esc(initials(i.name))}</span><span class="pp-t"><span class="pp-n"><b><bdi>${esc(i.name)}</bdi></b><i>${ago(i.at)}</i></span><span class="pp-m"><span class="pp-net">USDT · TON</span><span class="pp-ad">${esc(i.address)}</span></span></span><span class="pp-r"><b>$${f2(i.usdt/1e6)}</b><a class="pp-tx" href="https://tonviewer.com/transaction/${esc(i.tx)}">${sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}Tx${sv('<path d="M8 16 16 8M9 8h7v7"/>')}</a></span></div>`).join('')};
+ const ppDraw=l=>{$('#ppRows').innerHTML=l.map((i,n)=>`<div class="pp-it"><span class="pp-av" style="--a:linear-gradient(135deg,${PA[n%PA.length]})">${esc(initials(i.name))}</span><span class="pp-t"><span class="pp-n"><b><bdi>${esc(i.name)}</bdi></b><i>${ago(i.at)}</i></span><span class="pp-m"><span class="pp-net">USDT · TON</span><span class="pp-ad">${esc(i.address)}</span></span></span><span class="pp-r"><b>$${f2(i.usdt/1e6)}</b><button class="pp-tx" type="button" data-tx="${esc(i.tx)}">${sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}Tx${sv('<path d="M8 16 16 8M9 8h7v7"/>')}</button></span></div>`).join('')};
  const list=async(k,path,id,draw,at)=>{const h=$(id),c=keep[k],sh=h.querySelector('.ws-sheet');if(c.busy)return;
    const kept=c.get();if(kept)c.list=kept;else{c.busy=true;try{c.list=(await waiting($(at),srv(path))).items;c.set(c.list)}catch(e){if(!c.list){c.busy=false;mSay(e);return h.querySelector('[data-ws-close]').click()}}c.busy=false}
    draw(c.list);sh.scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on');requestAnimationFrame(()=>fitNames(h.querySelectorAll('.pp-n b')))};
- $('#ppRows').addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();openTask(a.href)}});
+ $('#ppRows').addEventListener('click',e=>{const b=e.target.closest('.pp-tx');if(b)openTask('https://tonviewer.com/transaction/'+b.dataset.tx)});
  $('#wlPp').addEventListener('click',()=>list('pp','payouts','#wsPp',ppDraw,'#wlPp .cv'));
  /* sticky one-line headers: shadow once the content scrolls under them */
  document.querySelectorAll('.ws-hd').forEach(h=>{const sh=h.parentElement;sh.addEventListener('scroll',()=>h.classList.toggle('sc',sh.scrollTop>0),{passive:true})});
