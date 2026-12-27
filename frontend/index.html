@@ -9,7 +9,40 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Monoton&display=swap">
+<script>
+/* ---------- Language: which one, and fetching it ----------
+   The page is written in English; lang.js turns it into another language and lang/<code>.json holds that language's texts (see lang.js for how to
+   write them). English fetches neither. ready = the finished languages, the only ones the Language sheet shows.
+   First opening: Telegram's language if it is ready, else English. The player's choice stays on this phone (lr_lang).
+   go(code) fetches a language, then changes the whole page at once; until then the old language stays. t(text) = for texts outside the page */
+window.LRLang=(function(){
+  var K='lr_lang',d=document.documentElement,last=0,engine=null,L={ready:['en','ar'],code:'en',wait:false,t:function(s){return s}};
+  var has=function(c){return L.ready.indexOf(c)>=0};
+  var script=function(){return engine=engine||new Promise(function(yes,no){var s=document.createElement('script');s.src='lang.js';s.onload=yes;s.onerror=function(){engine=null;s.remove();no()};document.head.appendChild(s)})};
+  /* the Arabic letters come with the language, so they do not change their look a moment later; not waited for longer than 4 s */
+  var letters=function(c){return c!=='ar'||!document.fonts?null:Promise.race([document.fonts.load('700 14px "LR Arabic"','\u0627').catch(function(){}),new Promise(function(r){setTimeout(r,4000)})])};
+  var parsed=new Promise(function(r){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',r):r()});
+  L.go=function(c){var n=++last,use=function(x){if(n!==last)return false;L.use&&L.use(c,x);L.code=c;d.lang=c;c==='en'?d.removeAttribute('data-lang'):d.setAttribute('data-lang',c);window.dispatchEvent(new Event('lang'));return true};
+    if(c==='en')return Promise.resolve(use());
+    return Promise.all([fetch('lang/'+c+'.json').then(function(r){if(!r.ok)throw 0;return r.json()}),script(),letters(c),parsed]).then(function(a){return use(a[0])})};
+  L.keep=function(c){try{localStorage.setItem(K,c)}catch(e){}};
+  var first=null;try{first=localStorage.getItem(K)}catch(e){}
+  if(!has(first))try{first=(Telegram.WebApp.initDataUnsafe.user.language_code||'').toLowerCase().split('-')[0];if(first==='tl')first='fil'}catch(e){}
+  if(has(first)&&first!=='en'){ /* tried again after 1, 3 and 8 s, then when the player comes back to the app, unless another one was chosen */
+    var tries=[1000,3000,8000],end=function(){L.wait=false;d.classList.remove('lw')},start=function(){var n=last+1;
+      L.go(first).then(end,function(){if(n!==last)return end();var t=tries.shift();if(t)setTimeout(function(){n===last?start():end()},t);
+        else{end();document.addEventListener('visibilitychange',function f(){if(document.hidden)return;document.removeEventListener('visibilitychange',f);if(n===last)L.go(first).catch(function(){})})}})};
+    L.wait=true;d.classList.add('lw');setTimeout(end,8000);start()}
+  return L})();
+</script>
 <style>
+/* Arabic letters (Vazirmatn, SIL Open Font License, see vendor/fonts): only for the Arabic language; its line height is made the same as Inter's */
+@font-face{font-family:"LR Arabic";src:url(vendor/fonts/lr-arabic.woff2) format("woff2");font-weight:500 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200D,U+FB50-FDFF,U+FE70-FEFF}
+html[data-lang=ar]{--font:"LR Arabic",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+/* joined letters must not be pulled apart */
+html[data-lang=ar] body *:not(h1){letter-spacing:0!important}
+/* a language is on its way: no English text on the maintenance screen meanwhile */
+.lw .maint__title,.lw .maint__text,.lw .maint__safe{visibility:hidden}
 /* Layout: Telegram mini-app — fixed top bar (avatar + Gold and USDT pills), one mining card (ring + coin slot, unclaimed, action button), "Daily Streak" section, floating tab bar with a raised Earn button. */
 :root{
   --bg:#17202b;
@@ -134,6 +167,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .lg-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.lg-t b{font:700 14px/1.3 var(--font)}.lg-t span{color:var(--hint);font:600 11.5px/1.3 var(--font)}
 .lg-c{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 2px #3a4658;color:#fff}.lg-c svg{width:13px;height:13px;stroke-width:3.4!important;opacity:0}
 .lg-r[aria-checked="true"] .lg-c{background:linear-gradient(135deg,#3dc9ff,#1463ff);box-shadow:none}.lg-r[aria-checked="true"] .lg-c svg{opacity:1}
+.lg-c .spin{display:none;--z:22px}.lg-r.ask .lg-c{background:none;box-shadow:none}.lg-r.ask .lg-c .spin{display:block}.lg-r.ask .lg-c svg{display:none}
 /* How Loot Rush works: opened from the logo in the top bar */
 .hw-hero{display:flex;flex-direction:column;align-items:center;margin:8px 0 14px;text-align:center}
 .hw-hero img{width:84px;height:84px;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
@@ -1085,7 +1119,9 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
    /* the bar goes to what is done; while it waits it creeps on a little, slower and slower, and only the last step fills it */
    iv=setInterval(function(){var now=performance.now(),t=now-t0;if(t>MAX-400||done>.999)done=1;
     p=Math.max(p,Math.min(1,t/MIN,done+(1-done)*.5*(1-Math.exp(-t/4000)),p+(now-last)/500));last=now;
-    bar.style.transform='translateX('+(p*100-100)+'%)';tx.textContent='Loading… '+Math.floor(p*100)+'%';
+    /* another language must be there too, within the same MAX */
+    if(LRLang.wait&&t<MAX)p=Math.min(p,.97);
+    bar.style.transform='translateX('+(p*100-100)+'%)';tx.textContent=(LRLang.wait||LRLang.code!=='en'?'':'Loading… ')+Math.floor(p*100)+'%';
     if(p===1){clearInterval(iv);setTimeout(function(){window.closeLoading()},120)}},50)})();
   </script>
 
@@ -1378,7 +1414,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
       <div id="hsRows"></div>
       <div class="em" style="--c:#4f9cff"><div class="em-i"><svg viewBox="0 0 24 24" class="em-s" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.4"/><path d="M4 4v4.4h4.4M12 8v4.3l2.8 1.7"/></svg></div><b>No transactions yet</b></div>
     </div></div>
-  <!-- Language sheet (UI only: the choice moves the tick, the texts stay in English until translations exist) -->
+  <!-- Language sheet: the languages of LRLang.ready -->
   <div class="ws ws-lg" id="wsLg" hidden><div class="ws-dim" data-ws-close></div>
     <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="wsLgT">
       <div class="ws-hd"><i class="ws-grab"></i><button class="ws-back" type="button" data-ws-close aria-label="Back"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button><button class="ws-x" type="button" data-ws-close aria-label="Close"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="ws-ht"><span class="ws-hi ws-bl"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg></span><b id="wsLgT">Language</b></div></div>
@@ -1486,11 +1522,11 @@ const Motion=window.Motion=(()=>{const K='lr_anim',R=document.documentElement;le
   ready:()=>new Promise(r=>{const f=()=>{if(on){removeEventListener('motion',f);r()}};addEventListener('motion',f);f()})}})();
 const tgLink=u=>{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1')&&tg.openTelegramLink)tg.openTelegramLink(u);else window.open(u,'_blank')};
 const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me/Loot_RushBot/play'+(id?'?startapp='+id:'')};
-const shareInvite=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.'));
+const shareInvite=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 '+LRLang.t('Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.')));
 /* Post A Story: Telegram's story editor with our picture and the user's invite link in the caption (200 characters at most without Premium);
    a link button on the picture is allowed for Premium users only. Telegram does not say whether the story was posted */
-const shareStory=()=>{if(!(tg&&tg.shareToStory&&tg.isVersionAtLeast&&tg.isVersionAtLeast('7.8'))){const m='To post a story, open Loot Rush in the latest Telegram app on your phone.';try{tg.showAlert(m)}catch(_){alert(m)}return false}
-  const url=inviteLink(),o={text:'🎁 Join me on Loot Rush! Play free mini games and earn Gold and USDT 👇\n'+url};if(tg.initDataUnsafe?.user?.is_premium)o.widget_link={url,name:'Play Loot Rush'};
+const shareStory=()=>{if(!(tg&&tg.shareToStory&&tg.isVersionAtLeast&&tg.isVersionAtLeast('7.8'))){const m=LRLang.t('To post a story, open Loot Rush in the latest Telegram app on your phone.');try{tg.showAlert(m)}catch(_){alert(m)}return false}
+  const url=inviteLink(),o={text:'🎁 '+LRLang.t('Join me on Loot Rush! Play free mini games and earn Gold and USDT')+' 👇\n'+url};if(tg.initDataUnsafe?.user?.is_premium)o.widget_link={url,name:LRLang.t('Play Loot Rush')};
   tg.shareToStory(new URL('img/story.jpg',location.href).href,o);return true};
 /* copies a text, true once it is really copied; the second way is for phones that refuse the first */
 const copyText=async t=>{try{await navigator.clipboard.writeText(t);return true}catch(_){}
@@ -2247,7 +2283,7 @@ const srv=async(path,data)=>{const t=Date.now(),form=data instanceof FormData;le
   catch(_){if(late&&!/^(user$|gift$|admin\/)/.test(path))loadUser();throw new Error('network')}finally{clearTimeout(timer)}
   if(res.ok)return d;
   /* the app stayed open for more than a day: Telegram signs new data only when it is opened again */
-  if(d.error==='expired'&&!oldTold){oldTold=true;const m='Loot Rush has been open for a long time. Please close it and open it again.';try{tg.showAlert(m)}catch(_){alert(m)}}
+  if(d.error==='expired'&&!oldTold){oldTold=true;const m=LRLang.t('Loot Rush has been open for a long time. Please close it and open it again.');try{tg.showAlert(m)}catch(_){alert(m)}}
   if(d.error==='blocked')loadUser();
   /* more requests than the server allows in a minute: told here, and 'blocked' = already told for whoever asked. The deposit check just goes on */
   if(d.error==='too_fast'){if(path!=='deposit/status')Toast.say('Too fast. Please wait a minute');throw Object.assign(new Error('blocked'),{data:d})}
@@ -2766,9 +2802,9 @@ const VipChest=(()=>{
 VipChest.attach($('#vpChest'));
 /* ---------- reward toast: blue capsule · success badge · label · gold chip, drawn with Canvas 2D ----------
    Toast.show('+250') drops it in under the top bar, holds ~2.5 s, then lifts it away. One at a time: a new one
-   replaces the one on screen. The text is always "You got" and the capsule always WIDTH px wide (fits up to +28,000).
+   replaces the one on screen. The text is always "You got" (in the chosen language) and the capsule always WIDTH px wide (fits up to +28,000).
    Toast.show('+0.5','usdt') is the same with the USDT coin. Toast.say('…') is a plain message, for what went wrong. */
-const Toast=(()=>{const LABEL='You got',WIDTH=220,DPR=Math.min(3,Math.max(2,devicePixelRatio||1)),TAU=Math.PI*2,F='Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+const Toast=(()=>{const WIDTH=220,DPR=Math.min(3,Math.max(2,devicePixelRatio||1)),TAU=Math.PI*2,F='"LR Arabic",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
  const rr=(g,x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
  
  
@@ -2814,7 +2850,7 @@ const Toast=(()=>{const LABEL='You got',WIDTH=220,DPR=Math.min(3,Math.max(2,devi
  const hide=c=>{c.classList.remove('on');setTimeout(()=>c.remove(),420)};
  const put=c=>{if(cur){clearTimeout(tm);hide(cur)}box.appendChild(c);cur=c;requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.add('on')));tm=setTimeout(()=>{if(cur===c){hide(c);cur=null}},4000)};
  function say(text){const c=document.createElement('div');c.className='tst-m';c.textContent=text;put(c)}
- function show(amount,kind){const usdt=kind==='usdt',c=capsule(LABEL,amount,usdt);c.setAttribute('aria-label',LABEL+' '+amount+(usdt?' USDT':' Gold'));c.style.left='50%';c.style.marginLeft=-parseFloat(c.style.width)/2+'px';put(c);
+ function show(amount,kind){const usdt=kind==='usdt',LABEL=LRLang.t('You got'),c=capsule(LABEL,amount,usdt);c.setAttribute('aria-label',LABEL+' '+amount+(usdt?' USDT':' Gold'));c.style.left='50%';c.style.marginLeft=-parseFloat(c.style.width)/2+'px';put(c);
    try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}}
  return {show,say,coin}})();
 /* ---------- VIP daily chest opening (Canvas 2D, full-screen overlay) ----------
@@ -2972,7 +3008,9 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  let lgBar;const lg=$('#wsLg'),LANGS=[['en','English','English'],['ru','Русский','Russian'],['uk','Українська','Ukrainian'],['uz','Oʻzbekcha','Uzbek'],['id','Bahasa Indonesia','Indonesian'],['vi','Tiếng Việt','Vietnamese'],['hi','हिन्दी','Hindi'],
   ['tr','Türkçe','Turkish'],['pt-BR','Português','Portuguese'],['es','Español','Spanish'],['fil','Filipino','Filipino'],['bn','বাংলা','Bengali'],['th','ไทย','Thai'],['my','မြန်မာ','Burmese'],['fr','Français','French'],
   ['zh-Hans','中文','Chinese'],['de','Deutsch','German'],['pl','Polski','Polish'],['it','Italiano','Italian'],['fa','فارسی','Persian'],['ar','العربية','Arabic']];
- $('#lgList').innerHTML=LANGS.map(([c,n,e],i)=>`<button class="lg-r" type="button" role="radio" aria-checked="${!i}"><i class="lg-f" style="--i:${i}"></i><span class="lg-t"><b lang="${c}">${n}</b><span>${e}</span></span><span class="lg-c"><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span></button>`).join('');
+ /* the ones that are not ready are left out; i = the place of the flag in the picture */
+ const code=x=>x[0].split('-')[0],READY=LANGS.map((x,i)=>[...x,i]).filter(x=>LRLang.ready.includes(code(x)));
+ $('#lgList').innerHTML=READY.map(([c,n,e,i])=>`<button class="lg-r" type="button" role="radio"><i class="lg-f" style="--i:${i}"></i><span class="lg-t"><b lang="${c}">${n}</b><span>${e}</span></span><span class="lg-c"><i class="spin"></i><svg viewBox="0 0 24 24" class="ws-s" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span></button>`).join('');
  $('#pfLang').addEventListener('click',()=>{const h=lg.querySelector('.ws-sheet');h.style.setProperty('--lg-h',w.querySelector('.ws-sheet').offsetHeight+'px');lg.classList.remove('dn');
   /* drawn in place but unseen first (.prep), with its flags ready, and only then slides in: a phone draws fully only what is on
      screen, so this way no part of it appears late during the slide */
@@ -2980,15 +3018,20 @@ window.Toast=Toast;window.VipFrame=VipFrame;
    requestAnimationFrame(()=>requestAnimationFrame(()=>{h.style.transition='none';lg.classList.remove('prep');h.offsetWidth;h.style.transition='';if(w.classList.contains('on'))lg.classList.add('on');else lg.hidden=true}))})});
  {const h=lg.querySelector('.ws-sheet'),t=$('#lgBar span'),i=$('#lgBar i');let off=0;
   const max=()=>Math.max(1,h.scrollHeight-h.clientHeight),room=()=>t.clientHeight-i.offsetHeight;
-  lgBar=()=>{i.style.setProperty('--th',Math.min(100,h.clientHeight/h.scrollHeight*100)+'%');i.style.transform=`translateY(${Math.min(1,Math.max(0,h.scrollTop/max()))*room()}px)`};
+  lgBar=()=>{t.style.visibility=max()>1?'':'hidden';i.style.setProperty('--th',Math.min(100,h.clientHeight/h.scrollHeight*100)+'%');i.style.transform=`translateY(${Math.min(1,Math.max(0,h.scrollTop/max()))*room()}px)`};
   h.addEventListener('scroll',lgBar,{passive:true});
   const to=e=>{h.scrollTop=(e.clientY-t.getBoundingClientRect().top-off)/Math.max(1,room())*max()};
   t.addEventListener('pointerdown',e=>{const r=i.getBoundingClientRect();off=e.clientY>=r.top&&e.clientY<=r.bottom?e.clientY-r.top:r.height/2;t.setPointerCapture(e.pointerId);to(e)});
   t.addEventListener('pointermove',e=>{if(t.hasPointerCapture(e.pointerId))to(e)});
   ['touchstart','touchmove','touchend','touchcancel'].forEach(k=>t.addEventListener(k,e=>e.stopPropagation(),{passive:true}))} /* not a swipe-to-close */
- $('#lgList').addEventListener('click',e=>{const r=e.target.closest('.lg-r');if(!r)return;const all=[...e.currentTarget.children];
-  all.forEach(x=>x.setAttribute('aria-checked',x===r));$('#pfLangV').textContent=LANGS[all.indexOf(r)][1];
-  try{if(tg&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.selectionChanged()}catch(_){}});
+ /* the tick and the name in the profile follow the language the page really has. A chosen language shows a circle until it is there; when it cannot
+    be fetched the old one stays */
+ const lgRows=[...$('#lgList').children],lgShow=()=>{const k=READY.findIndex(x=>code(x)===LRLang.code);lgRows.forEach((r,i)=>r.setAttribute('aria-checked',i===k));$('#pfLangV').textContent=READY[k][1]};let lgAsk=null;
+ lgShow();addEventListener('lang',lgShow);
+ $('#lgList').addEventListener('click',e=>{const r=e.target.closest('.lg-r');if(!r||r===lgAsk)return;const c=code(READY[lgRows.indexOf(r)]);if(c===LRLang.code&&!lgAsk&&!LRLang.wait)return;
+  try{if(tg&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.selectionChanged()}catch(_){}
+  lgAsk?.classList.remove('ask');lgAsk=r;r.classList.add('ask');
+  LRLang.go(c).then(()=>{if(lgAsk===r)LRLang.keep(c)},()=>{if(lgAsk===r)Toast.say('Could not load this language. Try again')}).then(()=>{r.classList.remove('ask');if(lgAsk===r)lgAsk=null})});
  $('#pfAnim').addEventListener('click',e=>{const b=e.currentTarget;Motion.set(!Motion.on);b.setAttribute('aria-checked',Motion.on)});$('#pfAnim').setAttribute('aria-checked',Motion.on)}
 /* ---------- Daily Lock (Canvas 2D): the dials. The server checks the code and pays (see "Daily Lock" above) ----------
    Icon: animated 🔐 (anim/icons/lock.tgs) — rests on its first frame, plays once (opens and closes) when the code is right.
@@ -3213,7 +3256,7 @@ const GAMES=[
    else{const s=r*1.25;g.save();g.shadowColor='rgba(255,255,255,.9)';g.shadowBlur=5*dpr;g.beginPath();g.moveTo(cx,cy-s);g.quadraticCurveTo(cx,cy,cx+s,cy);g.quadraticCurveTo(cx,cy,cx,cy+s);
     g.quadraticCurveTo(cx,cy,cx-s,cy);g.quadraticCurveTo(cx,cy,cx,cy-s);g.fillStyle='#fff';g.fill();g.restore();
     g.beginPath();g.arc(cx+s*.95,cy-s*.75,s*.16,0,7);g.fillStyle='rgba(255,255,255,.85)';g.fill()}
-   const t=gold?'GOLD':'BONUS';let fs=Math.min(gap*.27,11.5);g.font=`800 ${fs}px ${font}`;while(fs>6&&g.measureText(t).width>bw-5){fs-=.25;g.font=`800 ${fs}px ${font}`}
+   const t=LRLang.t(gold?'GOLD':'BONUS');let fs=Math.min(gap*.27,11.5);g.font=`800 ${fs}px ${font}`;while(fs>6&&g.measureText(t).width>bw-5){fs-=.25;g.font=`800 ${fs}px ${font}`}
    g.textAlign='center';g.textBaseline='middle';const ty=bh*.75;
    if(gold){g.fillStyle='rgba(255,255,255,.5)';g.fillText(t,cx,ty+.8);g.fillStyle='#5b3300';g.fillText(t,cx,ty)}
    else{g.fillStyle='rgba(80,0,45,.6)';g.fillText(t,cx,ty+1);g.fillStyle='#fff';g.fillText(t,cx,ty)}});
@@ -3311,6 +3354,7 @@ const GAMES=[
  if(layout())draw(0);
  redrawn(cv,()=>{W=0;if(layout())draw(performance.now()/1000)});
  new ResizeObserver(()=>{if(cv.clientWidth&&cv.clientWidth!==W){layout();draw(performance.now()/1000)}}).observe(cv);
+ addEventListener('lang',()=>{if(W){layout();draw(performance.now()/1000)}}); /* the word on the bins */
  document.fonts&&document.fonts.ready.then(()=>{if(W){font=getComputedStyle(card).fontFamily||font;sprites();draw(performance.now()/1000)}});
  new IntersectionObserver(es=>{const e=es[es.length-1];vis=e.isIntersecting;
   if(!vis){away=true;return}if(!W)layout();kick();
