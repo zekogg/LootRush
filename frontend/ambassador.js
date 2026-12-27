@@ -46,18 +46,20 @@ ${q('#ffb84d','<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',`Pos
 ${q('#3ddc96','<path d="M12 3.2 5 5.8v5.4c0 4.4 3 7.9 7 9.3 4-1.4 7-4.9 7-9.3V5.8z"/><path d="m9 11.8 2.2 2.2 4-4.2"/>','Keep your post up','Deleted posts are not paid')}</div>
 <div class="am-l">Send your post</div><div class="am-c"><span class="am-h">Type</span><div class="am-tg k">${Object.keys(KIND).map(k=>`<button type="button" data-a="kind" data-k="${k}" style="--k:#ff8fc4">${KIND[k][1]}${KIND[k][0]}</button>`).join('')}</div>
 <span class="am-h">Platform</span><div class="am-tg t" style="margin-top:0">${Object.keys(P).map(k=>`<button type="button" data-a="plat" data-k="${k}" style="--k:${P[k].k}">${P[k].ic}${P[k].n}</button>`).join('')}</div>
-<label class="am-h" for="amL">Link</label><input class="am-i" id="amL" maxlength="256" autocomplete="off" inputmode="url" autocapitalize="off" spellcheck="false"><p class="am-n" id="amN"></p>
+<label class="am-h" for="amL">Link</label><input class="am-i" id="amL" maxlength="256" autocomplete="off" inputmode="url" autocapitalize="off" spellcheck="false"><p class="am-n" id="amN" role="status"></p>
 <div class="am-rw"><span class="goldCoin"></span><div><small>Reward</small><b>${range} Gold</b><small>Depends on how well your post does</small></div></div>
 <button class="ws-btn am-go" type="button" data-a="send"></button></div>
 <div class="am-l">My Requests</div><div id="amR"></div>`;
 const $=s=>w.querySelector(s);
 const RX={telegram:/^https:\/\/(t|telegram)\.me\/(s\/)?[a-z]\w{3,31}\/\d+\/?(\?.*)?$/i,x:/^https:\/\/(www\.|mobile\.)?(x|twitter)\.com\/\w{1,15}\/status\/\d+/i,youtube:/^https:\/\/((www\.|m\.)?youtube\.com\/(watch\?|shorts\/|live\/)|youtu\.be\/)\S+/i};
 const pad=n=>String(n).padStart(2,'0');
+/* why: what is wrong with the post, in red under its link until the link or the platform changes, or it is sent again */
+let why='';const POST=/^(invalid_link|not_a_channel|post_not_found|few_members|no_invite|too_new|too_old|already_sent|channel_wait)$/;
 /* a post that cannot be sent: the button counts 5 s down before the next try */
 let hold=0;const pause=async()=>{if(hold)return;for(hold=5;hold;hold--){draw();await new Promise(r=>setTimeout(r,1000))}draw()};
 const draw=()=>{const l=$('#amL').value.trim(),ok=RX[plat].test(l),left=Math.max(0,next-now()),b=$('.am-go');
  w.querySelectorAll('.am-tg button').forEach(e=>{const on=e.dataset.k===(e.dataset.a==='kind'?kind:plat);e.classList.toggle('on',on);e.setAttribute('aria-pressed',on)});
- $('#amL').placeholder=P[plat].ph;$('#amN').textContent=l&&!ok?`This is not a link of a ${P[plat].n} post`:plat==='telegram'?'Public channels only':'The full link of your post';$('#amN').classList.toggle('er',!!l&&!ok);
+ $('#amL').placeholder=P[plat].ph;$('#amN').textContent=l&&!ok?`This is not a link of a ${P[plat].n} post`:why||(plat==='telegram'?'Public channels only':'The full link of your post');$('#amN').classList.toggle('er',!!l&&!ok||!!why);
  const s=Math.ceil(left/1000);b.disabled=!ok||busy||left>0||hold>0;b.textContent=hold&&!left?hold:left?`Next request in ${pad(Math.floor(s/3600))}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`:'Submit Request'};
 const card=r=>{const [t,k]=r.status==='paid'?[`<span class="goldCoin"></span>Paid ${num(r.gold)}`,'#3ddc96']:r.status==='rejected'?['Rejected','#ff7b88']:['In Review','#ffb84d'];
  return `<div class="am-r"><div class="am-o"><i style="--k:${r.platform==='x'?'#0f141b':r.platform==='youtube'?'#e5383d':'#2a9df0'}">${P[r.platform].ic}</i><button type="button" data-a="view" data-k="${r.id}"><b>${esc(r.link.replace(/^https:\/\/(www\.)?/,''))}</b><span>${KIND[r.kind][0]} · ${new Date(r.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}</span></button><span class="am-st" style="--k:${k}">${t}</span></div>${r.status==='rejected'?`<div class="am-re"><p>${r.reason?'Reason: '+esc(r.reason):'No reason was given'}</p></div>`:''}</div>`};
@@ -72,11 +74,11 @@ const ask=()=>{const f=found;c.querySelector('.vb-l').innerHTML=row('Type',KIND[
 const ERR=(e,d)=>({network:'No connection. Please try again',try_later:'Telegram did not answer. Please try again',invalid_link:`This is not a link of a ${P[plat].n} post`,not_a_channel:'Send a post of a public channel',post_not_found:'This post was not found',
  few_members:`Your channel needs more than ${num(conf.members)} members`,no_invite:'Your invite link is not in the post',too_new:`You can submit it in ${span(d.wait_ms)}`,too_old:`This post is older than ${conf.max_days} days`,
  already_sent:'This post was already sent',channel_wait:`This channel can send again in ${span(d.channel_at-now())}`,wait:'You have to wait for the timer'}[e]||'Something went wrong');
-const no=e=>{const d=e.data||{};if(/^(network|server_error)$/.test(e.message))cache.clear();if(d.next_at){next=d.next_at;cache.clear();load()}if(e.message!=='blocked')say(ERR(e.message,d));pause()};
+const no=e=>{const d=e.data||{};if(/^(network|server_error)$/.test(e.message))cache.clear();if(d.next_at){next=d.next_at;cache.clear();load()}if(POST.test(e.message))why=ERR(e.message,d);else if(e.message!=='blocked')say(ERR(e.message,d));pause()};
 /* a link of another platform chooses that platform */
-w.addEventListener('input',()=>{const l=$('#amL').value.trim();plat=Object.keys(RX).find(k=>RX[k].test(l))||plat;draw()});
-w.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,k=b.dataset.k;if(a==='kind')kind=k;if(a==='plat')plat=k;if(a==='view')return openUrl(list.find(r=>r.id===+k).link);
- if(a==='send'){if(busy)return;busy=true;draw();try{found=(await waiting(b,srv('ambassador/check',{kind,platform:plat,link:$('#amL').value.trim()}))).post;ask()}catch(x){no(x)}busy=false}draw()});
+w.addEventListener('input',()=>{const l=$('#amL').value.trim();plat=Object.keys(RX).find(k=>RX[k].test(l))||plat;why='';draw()});
+w.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,k=b.dataset.k;if(a==='kind')kind=k;if(a==='plat'&&plat!==k){plat=k;why=''}if(a==='view')return openUrl(list.find(r=>r.id===+k).link);
+ if(a==='send'){if(busy)return;busy=true;why='';draw();try{found=(await waiting(b,srv('ambassador/check',{kind,platform:plat,link:$('#amL').value.trim()}))).post;ask()}catch(x){no(x)}busy=false}draw()});
 const ok=c.querySelector('.am-ok');ok.addEventListener('click',async()=>{if(ok.disabled)return;ok.disabled=true;
  try{const d=await waiting(ok,srv('ambassador/send',{kind:found.kind,platform:found.platform,link:found.link}));cache.set(d);take(d);$('#amL').value='';draw();say('Sent for review')}catch(e){no(e);draw()}
  c.querySelector('.ws-x').click();ok.disabled=false});

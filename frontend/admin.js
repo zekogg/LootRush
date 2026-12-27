@@ -89,7 +89,7 @@ const row=(l,v,c='')=>`<div class="ad-r"><span>${l}</span><span class="${c}">${v
 const none=t=>`<p class="ad-n ad-e">${t}</p>`;
 const NUM='inputmode="numeric"',DEC='inputmode="decimal"';
 const toastEl=document.createElement('div');toastEl.className='ad-toast';toastEl.setAttribute('role','status');$('#phone').appendChild(toastEl);let toastT;
-const toast=t=>{toastEl.textContent=t;toastEl.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('on'),2400)};
+const toast=t=>{toastEl.textContent=t;toastEl.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('on'),4000)};
 /* the circle (index.html) in the middle of a button until its work is done; no second tap meanwhile. now: the button being tapped, so what is
    done after a question turns on that button too */
 let now=null;const on1=(b,work)=>{const show=b&&b.matches('.ad-b:not([data-a=list]),.ad-a button,.ad-ls button');if(b)b._busy=(b._busy||0)+1;if(show)b.classList.add('bz');
