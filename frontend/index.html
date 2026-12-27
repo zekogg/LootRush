@@ -227,7 +227,8 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 
 
 /* stage frame: colored corner brackets + matching soft glows behind each corner */
-.stw{position:relative;width:min(100%,214px);margin:14px auto 16px;isolation:isolate}
+/* under 344px it gets smaller so that the labels at its sides are not cut */
+.stw{position:relative;width:min(100%,214px,100vw - 130px);margin:14px auto 16px;isolation:isolate}
 .stw .stg{box-shadow:0 10px 18px rgba(0,0,0,.4)}
 .cb{position:absolute;width:20px;height:20px;border:0 solid var(--k);filter:drop-shadow(0 0 4px var(--k));z-index:1;pointer-events:none}
 .cb.a{left:-8px;top:-8px;border-width:2px 0 0 2px;border-top-left-radius:9px;--k:#ffc83d}.cb.b{right:-8px;top:-8px;border-width:2px 2px 0 0;border-top-right-radius:9px;--k:#ff7ad9}
