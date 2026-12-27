@@ -423,7 +423,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .pc-go:not(:disabled)::after{top:auto;bottom:0;transform:translate(-50%,54%)}
 /* the circle of everything that waits for the server. .bz: on a button, in the middle in place of its text (see waiting()); the button keeps its size and
    colour, and the circle shows at once. .spin: the circle alone; .spin.mid: in the place of
-   a list until it is there, only when that takes longer than 0.2 s. --z: its size; --w1, --w2: its two colours */
+   a list until it is there. --z: its size; --w1, --w2: its two colours */
 .bz{position:relative;--z:22px;opacity:1!important;filter:none!important;pointer-events:none;color:transparent!important;text-shadow:none!important;transition:transform .12s,box-shadow .12s,color 0s,text-shadow 0s!important}
 .bz>*{opacity:0!important;transition:none!important}
 /* its letters are cut out of a background */
@@ -434,8 +434,8 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
   background:conic-gradient(transparent 20deg,var(--w1,#fff) 178deg,transparent 180deg 200deg,var(--w1,#fff) 358deg,transparent 360deg);-webkit-mask:radial-gradient(closest-side,transparent 76%,#000 79% 97%,transparent);mask:radial-gradient(closest-side,transparent 76%,#000 79% 97%,transparent)}
 :is(.bz,.spin)::after{width:calc(var(--z,20px)*.56);height:calc(var(--z,20px)*.56);margin:calc(var(--z,20px)*-.28) 0 0 calc(var(--z,20px)*-.28);animation-direction:reverse;
   background:conic-gradient(transparent 0deg,var(--w2,#ffd54a) 3deg,transparent 300deg);-webkit-mask:radial-gradient(closest-side,transparent 58%,#000 61% 97%,transparent);mask:radial-gradient(closest-side,transparent 58%,#000 61% 97%,transparent)}
-.spin.mid{--z:30px;margin:30px auto}.spin.mid::before,.spin.mid::after{animation:spin 1s linear infinite,bz 0s .2s both}.spin.mid::after{animation-direction:reverse,normal}
-@keyframes spin{to{transform:rotate(1turn)}}@keyframes bz{from{opacity:0}to{opacity:1}}
+.spin.mid{--z:30px;margin:30px auto}
+@keyframes spin{to{transform:rotate(1turn)}}
 /* over the app from the tap until the ad has ended (the ad itself shows above it) and its reward has arrived */
 .al{position:fixed;inset:0;z-index:950;display:grid;place-items:center;background:rgba(8,12,18,.66);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}.al.on{opacity:1;visibility:visible}
 .al>div{display:flex;flex-direction:column;align-items:center;min-width:170px;padding:22px 26px 19px;border-radius:24px;background:linear-gradient(180deg,#253142,#1a2330);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 44px rgba(0,0,0,.45)}
