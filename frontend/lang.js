@@ -12,7 +12,8 @@
           "Send <0> only"              a sentence with elements inside: <0> is the first element. It moves to its place in the translation and its own
                                        text is another key; an icon at either end is not counted
           "Mining@stat"                only for the element with id="stat", when one English word has two meanings
-   Value: a text, or {one, two, few, many, other} chosen by the first number (Intl.PluralRules).
+   Value: a text, or {one, two, few, many, other} chosen by the first number (Intl.PluralRules). In Arabic and Persian a value that begins with
+   \u200e keeps the order of the English ("+50 Gold / …").
 
    Nothing moves: a text that would make its box, or the boxes around it, higher or fuller than the English does gets a smaller font (never under
    MIN px). A box that is as wide as its text may grow while its row has room. Arabic and Persian keep the layout too: only the words run
@@ -33,7 +34,7 @@ const RUN=/[A-Za-z0-9+\-−@$≈#][A-Za-z0-9 :.,%+\-−\/@_$]*(?:[A-Za-z0-9%]|:\
 const MON='JanFebMarAprMayJunJulAugSepOctNovDec',month=x=>{try{return new Date(Date.UTC(2026,MON.indexOf(x.slice(0,3))/3,15)).toLocaleDateString(lang,{month:'short',timeZone:'UTC'})}catch(_){return x}};
 const build=(v,vals,plain)=>{
   if(typeof v==='object'){const n=parseFloat(String(Object.values(vals)[0]).replace(/[^\d.]/g,''));v=v[plural?plural.select(n):n===1?'one':'other']||v.other}
-  const r=rtl&&!plain&&/\{m\}/.test(v)||rtl&&!plain&&AR.test(v);
+  const r=rtl&&!plain&&v[0]!=='\u200e'&&(AR.test(v)||/\{m\}/.test(v));
   const o=v.replace(/\{(\d)\}/g,(_,k)=>vals[k]??'').split(/(\{\w\}|<\d>)/).map((p,i)=>{if(!(i%2))return r?ltr(p):p;
     if(p[0]==='<')return r?'\u2068'+p+'\u2069':p; /* the element decides its own direction */
     const k=p[1],x=vals[k]??'';if(k==='m')return month(x);const t=k==='r'?null:tr(x,plain);return t??(r?'\u2068'+x+'\u2069':x)}).join('');
