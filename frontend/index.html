@@ -159,6 +159,8 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .hw-b .ws-btn{height:46px;font-size:15px}.hw-b .hw-sup{background:#273242;box-shadow:0 4px 0 #0d131b,inset 0 1px 0 rgba(255,255,255,.08)}
 .hw-sup:active{transform:translateY(3px);box-shadow:0 1px 0 #0d131b,inset 0 1px 0 rgba(255,255,255,.08)}
 .vf-cv{position:absolute;left:50%;top:50%;z-index:1;pointer-events:none}
+/* .vf-w: a VIP photo in a list, a little smaller so that its frame does not touch what is around it */
+.vf-w{position:relative;flex:none;display:block}.vf-w>:first-child{transform:scale(.93)}.lb-crown.vip{visibility:hidden}
 .pill{display:flex;align-items:center;gap:6px;height:31px;padding:0 12px 0 4px;border-radius:16px;background:#212b38;border:1px solid var(--line)}
 .usdtCoin{display:block;flex:none;width:23px;height:23px;border-radius:50%;background:var(--usdt) center/contain no-repeat}
 .pills{display:flex;align-items:center;gap:8px}
@@ -810,7 +812,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
 .pp-hd{display:flex;align-items:baseline;justify-content:space-between;margin:2px 4px 10px}.pp-hd b{font:800 18px var(--font)}.pp-hd span{color:var(--hint);font:700 13px var(--font)}
 .pp-card{border-radius:18px;background:#1f2935;border:1px solid rgba(61,201,255,.18);padding:2px 12px;margin-bottom:6px}
 .pp-it{display:flex;align-items:center;gap:11px;padding:12px 0}.pp-it+.pp-it{border-top:1px solid rgba(255,255,255,.07)}
-.pp-av{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--a);color:#fff;font:800 15px var(--font)}
+.pp-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pp-av{position:relative;overflow:hidden;width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--a);color:#fff;font:800 15px var(--font)}
 .pp-t{flex:1;min-width:0}.pp-n{display:flex;align-items:baseline;gap:7px}.pp-n b{min-width:0;font:800 15px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pp-n i{flex:none;font-style:normal;color:var(--hint);font:600 11.5px var(--font)}
 .pp-m{display:flex;align-items:center;gap:7px;margin-top:5px;min-width:0}.pp-net{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:7px;background:#273242;font:800 10.5px/1 var(--font);white-space:nowrap}
 .pp-ad{min-width:0;color:var(--hint);font:600 11.5px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1597,6 +1599,8 @@ const fmtUsdt=v=>(Math.floor(v*1000+1e-6)/1000).toFixed(3); /* cut, never rounde
 /* players' names (Weekly Leaders, Payout proof). initials: the letters of the round picture. fitNames, once the names are on the screen: one that is
    too long for its place is cut and ends in *** */
 const initials=n=>(n.replace(/[^A-Za-z0-9]/g,'').slice(0,2)||[...n][0]).toUpperCase();
+/* the photo inside a round picture covers the letters; they stay when there is none or it cannot be loaded */
+const photoImg=u=>/^https:/.test(u)?`<img src="${u.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')}" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.remove()">`:'';
 const fitNames=names=>names.forEach(b=>{const l=[...b.textContent];while(b.scrollWidth>b.clientWidth&&l.length>1){l.pop();b.firstChild.textContent=l.join('').trimEnd()+'***'}});
 const ICON_START='<svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><path d="M10 17h4l-.6 1.8c-.3.9-.8 2-1.4 3.2c-.6-1.2-1.1-2.3-1.4-3.2z" fill="#ffd36a"/><path fill="#fff" fill-rule="evenodd" d="M12 2.5c2.9 2.2 4.4 5.4 4.4 9.1V17H7.6v-5.4c0-3.7 1.5-6.9 4.4-9.1zm0 5.6a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 0 0 0-3.8zM7.6 12.2l-3 3.2v3.1l3-1.6zm8.8 0l3 3.2v3.1l-3-1.6z"/></g></svg>'; /* rocket */
 const ICON_CLOCK='<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
@@ -2137,7 +2141,7 @@ let setMoney,drawFee; /* the server's rates and limits, see Convert below */
  const hsRow=i=>{const h=HS[i.type],t=HT[i.status],d=new Date(i.at);return `<div class="hs-it"><span class="hs-ic hs-${h[0]}">${sv(h[2])}</span><span class="hs-t"><b>${h[1]}</b><span>${two(d.getHours())}:${two(d.getMinutes())} · ${esc(i.address||'TON Network')}</span></span><span class="hs-r"><b class="hs-${h[4]}">${h[3]}${i.type==='deposit'?dUsd(i.usdt):f2(i.usdt/1e6)} USDT</b><span class="hs-st hs-${t[0]}">${t[1]}</span></span></div>`};
  const hsDraw=l=>{let h='',day='';for(const i of l){const d=hsDay(i.at);if(d!==day){h+=(day?'</div>':'')+`<div class="hs-day">${d}</div><div class="hs-list">`;day=d}h+=hsRow(i)}$('#hsRows').innerHTML=h+(day?'</div>':'')};
  const PA=['#7ee0a1,#2fb36b','#b392ff,#7a4ff0','#ffd27a,#f0952a','#7fd3ff,#2f88e6','#ff9ab8,#e0457b','#9fe7e0,#24a39a'],ago=t=>{const m=Math.max(0,Math.floor((serverNow()-t)/6e4));return m<1?'now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
- const ppDraw=l=>{$('#ppRows').innerHTML=l.map((i,n)=>`<div class="pp-it"><span class="pp-av" style="--a:linear-gradient(135deg,${PA[n%PA.length]})">${esc(initials(i.name))}</span><span class="pp-t"><span class="pp-n"><b><bdi>${esc(i.name)}</bdi></b><i>${ago(i.at)}</i></span><span class="pp-m"><span class="pp-net">USDT · TON</span><span class="pp-ad">${esc(i.address)}</span></span></span><span class="pp-r"><b>$${f2(i.usdt/1e6)}</b><button class="pp-tx" type="button" data-tx="${esc(i.tx)}">${sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}Tx${sv('<path d="M8 16 16 8M9 8h7v7"/>')}</button></span></div>`).join('')};
+ const ppDraw=l=>{$('#ppRows').innerHTML=l.map((i,n)=>`<div class="pp-it">${i.vip?'<span class="vf-w">':''}<span class="pp-av" style="--a:linear-gradient(135deg,${PA[n%PA.length]})">${esc(initials(i.name))}${photoImg(i.photo)}</span>${i.vip?VipFrame.still(19.5)+'</span>':''}<span class="pp-t"><span class="pp-n"><b><bdi>${esc(i.name)}</bdi></b><i>${ago(i.at)}</i></span><span class="pp-m"><span class="pp-net">USDT · TON</span><span class="pp-ad">${esc(i.address)}</span></span></span><span class="pp-r"><b>$${f2(i.usdt/1e6)}</b><button class="pp-tx" type="button" data-tx="${esc(i.tx)}">${sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}Tx${sv('<path d="M8 16 16 8M9 8h7v7"/>')}</button></span></div>`).join('')};
  const list=async(k,path,id,draw,at)=>{const h=$(id),c=keep[k],sh=h.querySelector('.ws-sheet');if(c.busy)return;
    const kept=c.get();if(kept)c.list=kept;else{c.busy=true;try{c.list=(await waiting($(at),srv(path))).items;c.set(c.list)}catch(e){if(!c.list){c.busy=false;mSay(e);return h.querySelector('[data-ws-close]').click()}}c.busy=false}
    draw(c.list);sh.scrollTop=0;h.hidden=false;h.offsetHeight;h.classList.add('on');requestAnimationFrame(()=>fitNames(h.querySelectorAll('.pp-n b')))};
@@ -2150,7 +2154,7 @@ tkRefresh();
 /* ---------- Weekly Leaders ----------
    Two boards: Ads (ads watched this week) and Friends (friends who became active this week), 20 people each; the first places are paid when the week
    ends, Friday 00:00 UTC. The server works the boards out once a day, at 00:00 UTC, so they are asked for only after next_update_at and kept on the
-   phone until then. lb = {prizes, ends_at, next_update_at, ads, friends: [{name, photo, score}], last: {week, ads, friends: [{name, photo, score, prize}]} or null} */
+   phone until then. lb = {prizes, ends_at, next_update_at, ads, friends: [{name, photo, score, vip}], last: {week, ads, friends: [{name, photo, score, prize}]} or null} */
 {const w=$('#wsLb'),sh=w.querySelector('.ws-sheet'),hd=$('#lbHd'),ttl=$('#lbTtl'),bd=$('#lbBoard'),seg=[...w.querySelectorAll('.lb-seg button')],tm=[...w.querySelectorAll('#lbTm b')];
  const KEY='lr_weekly_'+(tg?.initDataUnsafe?.user?.id||0);let lb=null,busy=false;try{lb=JSON.parse(localStorage.getItem(KEY))}catch(_){}
  const fresh=()=>{const left=lb?lb.next_update_at-serverNow():0;return left>0&&left<9e7};
@@ -2162,14 +2166,15 @@ tkRefresh();
  const AV=['#ff9ab8,#e0457b','#7ee0a1,#2fb36b','#b392ff,#7a4ff0','#ffd27a,#f0952a','#7fd3ff,#2f88e6','#ff9b7a,#e5533a','#9fe7e0,#24a39a','#c8b6ff,#5f6bf0'];
  let step=1,board='ads',timer=0;
  const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),fmt=n=>n.toLocaleString('en-US');
- /* the photo covers the letters; they stay when there is none or it cannot be loaded */
  const fit=()=>fitNames(bd.querySelectorAll('.lb-pc>b,.lb-nm b'));
- const av=({name:n,photo})=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return `<span class="lb-av" style="--a:linear-gradient(135deg,${AV[h%AV.length]})">${esc(initials(n))}${/^https:/.test(photo)?`<img src="${esc(photo)}" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`};
+ const av=({name:n,photo})=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return `<span class="lb-av" style="--a:linear-gradient(135deg,${AV[h%AV.length]})">${esc(initials(n))}${photoImg(photo)}</span>`};
+ /* a VIP player's photo wears the frame (a: its radius); the box around the photo has the photo's size, so nothing moves. The frame has its own crown, so the first place's crown is hidden there */
+ const avF=(r,a)=>r.vip?`<span class="vf-w">${av(r)}${VipFrame.still(a)}</span>`:av(r);
  const sc=r=>`<span class="lb-sc">${IC[board]}${fmt(r.score)} ${unit(r.score)}</span>`;
  const pz=n=>`<span class="lb-pz">${GC}${fmt(n)}</span>`;
  const rank=i=>i<3?`<span class="lb-md m${i+1}">${i+1}</span>`:`<span class="lb-rk">${i+1}</span>`;
- const row=(r,i,right)=>`<div class="lb-row">${rank(i)}${av(r)}<div class="lb-nm"><b><bdi>${esc(r.name)}</bdi></b>${sc(r)}</div>${right}</div>`;
- const pc=(r,i)=>r?`<div class="lb-pc p${i+1}">${i===0?CROWN:''}${av(r)}<b><bdi>${esc(r.name)}</bdi></b>${sc(r)}${pz(lb.prizes[i])}<div class="lb-base"><span>${i+1}</span></div></div>`:'<div></div>';
+ const row=(r,i,right)=>`<div class="lb-row">${rank(i)}${avF(r,14)}<div class="lb-nm"><b><bdi>${esc(r.name)}</bdi></b>${sc(r)}</div>${right}</div>`;
+ const pc=(r,i)=>r?`<div class="lb-pc p${i+1}">${i?'':r.vip?CROWN.replace('lb-crown','lb-crown vip'):CROWN}${avF(r,i?17.2:22.8)}<b><bdi>${esc(r.name)}</bdi></b>${sc(r)}${pz(lb.prizes[i])}<div class="lb-base"><span>${i+1}</span></div></div>`:'<div></div>';
  const none=(t,p,go,k)=>`<div class="em on" style="--c:#ffcf4a"><div class="em-i"><svg viewBox="0 0 24 24" class="em-s" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5.5H4.8c0 3 1.2 4.6 3.4 5M16 5.5h3.2c0 3-1.2 4.6-3.4 5M12 13v4M8.5 20h7M9.5 20c0-2 1-3 2.5-3s2.5 1 2.5 3"/></svg></div><b>${t}</b>${p?`<p>${p}</p><button class="ws-go" type="button" data-lb-go="${k}">${go}</button>`:''}</div>`;
  bd.addEventListener('click',e=>{const b=e.target.closest('[data-lb-go]');if(b){w.querySelector('[data-ws-close]').click();document.querySelector(`.tab[data-k="${b.dataset.lbGo}"]`).click()}});
  const lbRender=()=>{
@@ -2341,6 +2346,7 @@ function drawMoon(c){
 for(const [c,d] of [[$('#saturn'),drawSaturn],[$('#moon'),drawMoon]]){const w=c.width,h=c.height;d(c);redrawn(c,()=>{c.width=w;c.height=h;d(c)})}
 /* ---------- VIP avatar frame: polished gold + royal-purple channel-set diamonds, Canvas 2D (no library) ----------
    VipFrame.attach(el): puts the frame on the round avatar el (absolutely positioned canvas, so nothing moves).
+   VipFrame.still(a): the HTML of the same frame without movement, for lists (Weekly Leaders, Payout proof): one picture per size, shared by all rows.
    The static frame is drawn once per size into a sprite; a light sweep and a few twinkles animate on top,
    only while the frame is on screen and the bot is visible. Sizes are relative to the avatar radius a. */
 const VipFrame=(()=>{
@@ -2512,7 +2518,11 @@ const VipFrame=(()=>{
    addEventListener('motion',()=>Motion.on?kick():frame(g,a,dpr,STILL));
    redrawn(cv,()=>{delete sprites[a+'@'+dpr];fit();frame(g,a,dpr,STILL)});
    frame(g,a,dpr,STILL);return cv}
- return {attach,frame,sprite,K}})();
+ const stills={};
+ function still(a){if(!stills[a]){const n='vf-s'+Object.keys(stills).length,cv=document.createElement('canvas'),dpr=Math.min(3,Math.max(2,devicePixelRatio||1)),S=a*K*2;cv.width=cv.height=Math.ceil(S*dpr);frame(cv.getContext('2d'),a,dpr,STILL);
+     const s=document.createElement('style');s.textContent=`.${n}{width:${S}px;height:${S}px;margin:${-S/2}px 0 0 ${-S/2}px;background:url(${cv.toDataURL()}) 0 0/100% 100%}`;document.head.appendChild(s);stills[a]=`<i class="vf-cv ${n}" aria-hidden="true"></i>`}
+   return stills[a]}
+ return {attach,still,frame,sprite,K}})();
 /* VIP page: preview of the frame under the Unlock button */
 VipFrame.attach($('#vipFrame'),35);
 /* ---------- VIP ----------

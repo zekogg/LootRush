@@ -161,7 +161,7 @@ CREATE TABLE deposits (
 CREATE INDEX deposits_telegram_id ON deposits (telegram_id);
 
 -- Stage 11: Weekly Leaders, one row a week. board = {"ads": [...], "friends": [...]}, the players best first, each with id, name,
--- photo and score (and prize, once the week is paid)
+-- photo, vip (only when VIP) and score (and prize, once the week is paid)
 CREATE TABLE weekly_leaders (
   week_number INTEGER PRIMARY KEY,                    -- 1, 2, 3 …
   week_start TEXT NOT NULL UNIQUE,                    -- the Friday (UTC) it began

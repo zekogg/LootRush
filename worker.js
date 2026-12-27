@@ -898,17 +898,18 @@ function playerName(row) {
 
 // --- Weekly Leaders ---
 // The boards of the week that starts on week. The admin, banned and linked accounts are left out, and a friend who was banned
-// is not counted. Equal scores keep a fixed order, the older account id first
+// is not counted. Equal scores keep a fixed order, the older account id first. vip: the player has VIP now (only then in the row)
 async function weeklyBoards(env, week) {
   const next = shiftUTCDate(week, 7);
-  const player = "telegram_id AS id, first_name, username, photo_url AS photo";
+  const today = todayUTC();
+  const player = "telegram_id AS id, first_name, username, photo_url AS photo, vip_end_date > ?3 AS vip";
   const [ads, friends] = await env.DB.batch([
     env.DB.prepare(
       `SELECT ${player}, CASE ads_week_start WHEN ?1 THEN ads_this_week ELSE ads_last_week END AS score
        FROM users WHERE ((ads_week_start = ?1 AND ads_this_week > 0) OR (ads_week_start = ?2 AND ads_last_week > 0))
          AND ${CAN_PLAY} AND telegram_id <> ${ADMIN_TELEGRAM_ID}
        ORDER BY score DESC, telegram_id LIMIT ${WEEKLY_ROWS}`
-    ).bind(week, next),
+    ).bind(week, next, today),
     env.DB.prepare(
       `SELECT ${player}, f.score
        FROM (SELECT referred_by AS inviter, COUNT(*) AS score FROM users
@@ -916,9 +917,9 @@ async function weeklyBoards(env, week) {
        CROSS JOIN users ON telegram_id = f.inviter
        WHERE ${CAN_PLAY} AND telegram_id <> ${ADMIN_TELEGRAM_ID}
        ORDER BY f.score DESC, telegram_id LIMIT ${WEEKLY_ROWS}`
-    ).bind(Date.parse(week), Date.parse(next))
+    ).bind(Date.parse(week), Date.parse(next), today)
   ]);
-  const named = ({ id, first_name, username, ...p }) => ({ id, name: playerName({ first_name, username }), ...p });
+  const named = ({ id, first_name, username, vip, ...p }) => ({ id, name: playerName({ first_name, username }), ...p, ...(vip ? { vip: 1 } : {}) });
   return { ads: ads.results.map(named), friends: friends.results.map(named) };
 }
 // Every day at 00:00 UTC (day = that new day): saves the boards of the week, so a player who opens them reads a ready row. On
@@ -1360,17 +1361,18 @@ async function handleHistory(request, env) {
   return jsonResponse({ items: items.sort((a, b) => b.at - a.at) });
 }
 
-// /api/payouts: the last successful withdrawals of all players
+// /api/payouts: the last successful withdrawals of all players. The photo is the player's latest one. vip: only a player who had
+// VIP at the request paid no fee
 async function handlePayouts(request, env) {
   const auth = await authenticateRequest(request, env);
   if (!auth.ok) return auth.response;
   const { results } = await env.DB.prepare(
-    `SELECT first_name, username, net_usdt, address, tx_hash, resolved_at
-     FROM withdrawals WHERE status = 'approved' ORDER BY id DESC LIMIT ${PAYOUTS_ROWS}`
+    `SELECT w.first_name, w.username, w.net_usdt, w.fee_usdt, w.address, w.tx_hash, w.resolved_at, u.photo_url
+     FROM withdrawals w LEFT JOIN users u ON u.telegram_id = w.telegram_id WHERE w.status = 'approved' ORDER BY w.id DESC LIMIT ${PAYOUTS_ROWS}`
   ).all();
   return jsonResponse({
     items: results.sort((a, b) => b.resolved_at - a.resolved_at).map((w) => ({
-      name: playerName(w), usdt: w.net_usdt, address: shortAddress(w.address), tx: w.tx_hash, at: w.resolved_at
+      name: playerName(w), photo: w.photo_url, vip: w.fee_usdt === 0, usdt: w.net_usdt, address: shortAddress(w.address), tx: w.tx_hash, at: w.resolved_at
     }))
   });
 }
