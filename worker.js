@@ -4737,7 +4737,11 @@ function sendWelcome(env, chatId, origin) {
     chat_id: chatId,
     text: "Welcome to Loot Rush! 👑",
     reply_markup: {
-      inline_keyboard: [[{ text: "▶️ Play", web_app: { url: origin } }]],
+      inline_keyboard: [
+        [{ text: "🎮 Open App", web_app: { url: origin } }],
+        [{ text: "💰 Payouts", url: PLAY_LINK + "?startapp=payouts" }, { text: "🎧 Support", url: "https://t.me/Player_HelpBot" }],
+        [{ text: "📺 Channel", url: "https://t.me/" + CHECKIN_CHANNELS.news.slice(1) }],
+      ],
     },
   });
 }

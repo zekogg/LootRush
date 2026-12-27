@@ -2248,6 +2248,10 @@ let askSet=false;
 const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).toISOString().slice(0,10),asked=()=>{try{return localStorage.getItem(K)===day()}catch(_){return false}};
   if(!tg?.requestWriteAccess||!tg.isVersionAtLeast('6.9')||tg.initDataUnsafe?.user?.allows_write_to_pm||askSet||asked())return;
   askSet=true;setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
+/* the direct link with ?startapp=payouts opens Payout proof in the Wallet: once, when the loading screen and the welcome gift are gone and the
+   player has not opened anything */
+let startTo=tg?.initDataUnsafe?.start_param;
+const arrive=()=>{const to=startTo;startTo='';if(to==='payouts'&&cur==='earn'&&!$('.ws.on')){go('wallet');$('#wlPp').click()}};
 /* opening the app: the account, then a blocked screen, or the welcome gift (welcome.js) if it was not collected yet */
 const loadUser=async(n=0)=>{let d;
   try{d=await srv('user',{device_id:getDeviceId(),platform:tg.platform,friends:frOld('at')})}catch(e){if(e.data?.error==='too_fast')setTimeout(()=>loadUser(n),2e4);else if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else{retryUser=true;loadingStep()}return}
@@ -2256,10 +2260,10 @@ const loadUser=async(n=0)=>{let d;
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
   if(d.linked)return blockedScreen('link',{account:d.linked.account});
   setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);promo=d.user.promo;amb=d.user.ambassador;adminWaiting(amb.waiting);setVip(d.user.vip);prof=d.user.profile;drawProfile();setAds(d.user.ads);
-  if(d.user.gift){window.LR_GIFT={gold:d.user.gift,collect:()=>{const take=n=>srv('gift').then(setBalance,e=>{if(e.message==='not_available')loadUser();else if(n)setTimeout(()=>take(n-1),3000)});take(2);askMessages()}};
+  if(d.user.gift){window.LR_GIFT={gold:d.user.gift,collect:()=>{const take=n=>srv('gift').then(setBalance,e=>{if(e.message==='not_available')loadUser();else if(n)setTimeout(()=>take(n-1),3000)});take(2);askMessages();setTimeout(arrive,350)}};
     const s=document.createElement('script');s.src='welcome.js';s.onload=s.onerror=()=>loadingStep('user');document.head.appendChild(s);return}
   loadingStep('user');
-  if($('#ld')&&!$('.ld.out'))addEventListener('loading-done',askMessages,{once:true});else askMessages()};
+  const shown=()=>{askMessages();arrive()};if($('#ld')&&!$('.ld.out'))addEventListener('loading-done',shown,{once:true});else shown()};
 /* still no answer after 3 tries: once more when the player comes back to the app */
 let retryUser=false;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&retryUser){retryUser=false;loadUser()}});
 render();loadingStep('page');
