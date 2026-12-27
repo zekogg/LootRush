@@ -422,19 +422,19 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
   box-shadow:0 0 0 1px rgba(255,255,255,.26),0 2px 6px rgba(0,0,0,.45);color:#fff;font:800 9px/15px var(--font);letter-spacing:.05em;text-shadow:none;pointer-events:none}
 .pc-go:not(:disabled)::after{top:auto;bottom:0;transform:translate(-50%,54%)}
 /* the circle of everything that waits for the server. .bz: on a button, in the middle in place of its text (see waiting()); the button keeps its size and
-   colour, and the circle shows only when the answer takes longer than 0.2 s. .spin: the circle alone; .spin.mid: in the place of
-   a list until it is there, also only after 0.2 s. --z: its size; --w1, --w2: its two colours */
-.bz{position:relative;--z:22px;opacity:1!important;filter:none!important;pointer-events:none;color:transparent!important;text-shadow:none!important;transition:transform .12s,box-shadow .12s,color 0s .2s,text-shadow 0s .2s!important}
-.bz>*{opacity:0!important;transition:opacity 0s .2s!important}
+   colour, and the circle shows at once. .spin: the circle alone; .spin.mid: in the place of
+   a list until it is there, only when that takes longer than 0.2 s. --z: its size; --w1, --w2: its two colours */
+.bz{position:relative;--z:22px;opacity:1!important;filter:none!important;pointer-events:none;color:transparent!important;text-shadow:none!important;transition:transform .12s,box-shadow .12s,color 0s,text-shadow 0s!important}
+.bz>*{opacity:0!important;transition:none!important}
 /* its letters are cut out of a background */
-.lb-otx.bz{background-size:0 0!important;transition:background-size 0s .2s!important}
+.lb-otx.bz{background-size:0 0!important;transition:none!important}
 .tbtn,.vp-act,.lb-otx,.fx-ti,.wl-proof .cv{--z:18px}.pc-go{--z:20px}.vb-pay,.vp-open{--w1:#3a2400;--w2:#fff}
 .spin{position:relative;flex:none;display:block;width:var(--z,20px);height:var(--z,20px)}
 :is(.bz,.spin)::before,:is(.bz,.spin)::after{content:"";position:absolute;left:50%;top:50%;width:var(--z,20px);height:var(--z,20px);margin:calc(var(--z,20px)/-2) 0 0 calc(var(--z,20px)/-2);border-radius:50%;animation:spin 1s linear infinite;
   background:conic-gradient(transparent 20deg,var(--w1,#fff) 178deg,transparent 180deg 200deg,var(--w1,#fff) 358deg,transparent 360deg);-webkit-mask:radial-gradient(closest-side,transparent 76%,#000 79% 97%,transparent);mask:radial-gradient(closest-side,transparent 76%,#000 79% 97%,transparent)}
 :is(.bz,.spin)::after{width:calc(var(--z,20px)*.56);height:calc(var(--z,20px)*.56);margin:calc(var(--z,20px)*-.28) 0 0 calc(var(--z,20px)*-.28);animation-direction:reverse;
   background:conic-gradient(transparent 0deg,var(--w2,#ffd54a) 3deg,transparent 300deg);-webkit-mask:radial-gradient(closest-side,transparent 58%,#000 61% 97%,transparent);mask:radial-gradient(closest-side,transparent 58%,#000 61% 97%,transparent)}
-.spin.mid{--z:30px;margin:30px auto}:is(.bz,.mid)::before,:is(.bz,.mid)::after{animation:spin 1s linear infinite,bz 0s .2s both}:is(.bz,.mid)::after{animation-direction:reverse,normal}
+.spin.mid{--z:30px;margin:30px auto}.spin.mid::before,.spin.mid::after{animation:spin 1s linear infinite,bz 0s .2s both}.spin.mid::after{animation-direction:reverse,normal}
 @keyframes spin{to{transform:rotate(1turn)}}@keyframes bz{from{opacity:0}to{opacity:1}}
 /* over the app from the tap until the ad has ended (the ad itself shows above it) and its reward has arrived */
 .al{position:fixed;inset:0;z-index:950;display:grid;place-items:center;background:rgba(8,12,18,.66);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}.al.on{opacity:1;visibility:visible}
@@ -2767,7 +2767,7 @@ const Toast=(()=>{const LABEL='You got',WIDTH=220,DPR=Math.min(3,Math.max(2,devi
  const USDT=new Image();USDT.src='usdt.png';const box=document.createElement('div');box.className='tst';box.setAttribute('role','status');box.setAttribute('aria-live','polite');$('#phone').appendChild(box);
  let cur=null,tm=0;
  const hide=c=>{c.classList.remove('on');setTimeout(()=>c.remove(),420)};
- const put=c=>{if(cur){clearTimeout(tm);hide(cur)}box.appendChild(c);cur=c;requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.add('on')));tm=setTimeout(()=>{if(cur===c){hide(c);cur=null}},2600)};
+ const put=c=>{if(cur){clearTimeout(tm);hide(cur)}box.appendChild(c);cur=c;requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.add('on')));tm=setTimeout(()=>{if(cur===c){hide(c);cur=null}},4000)};
  function say(text){const c=document.createElement('div');c.className='tst-m';c.textContent=text;put(c)}
  function show(amount,kind){const usdt=kind==='usdt',c=capsule(LABEL,amount,usdt);c.setAttribute('aria-label',LABEL+' '+amount+(usdt?' USDT':' Gold'));c.style.left='50%';c.style.marginLeft=-parseFloat(c.style.width)/2+'px';put(c);
    try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}}
