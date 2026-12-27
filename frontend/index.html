@@ -485,6 +485,10 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .earn+.ring{animation:ring 4s ease-out infinite}
 @keyframes ring{0%{box-shadow:0 0 0 8px rgba(230,238,250,.18)}70%,100%{box-shadow:0 0 0 20px rgba(230,238,250,0)}}
 @media (prefers-reduced-motion:reduce){.stat::before,.ring5 .next,.earn+.ring,.coin,.coin .f::after{animation:none!important}}
+/* Motion (see the script): the decoration that moves by CSS. Switched off: a still picture of the same look; behind an open window: it waits */
+.still .stat.mining::before,.still :is(.ring5 circle.next,.earn+.ring,.stg .sr,.stg .t,.stg .g,.vp-ch>.vp-tw,.vp-ch .vp-chest,.vp-open,.vp-r7 circle.cur,.lb-otx.sh){animation:none!important}
+.still .vp-ch>.vp-tw{transform:scale(calc(var(--z,1)*.75))}
+.over .stat.mining::before,.over :is(.ring5 circle.next,.earn+.ring,.stg .sr,.stg .t,.stg .g,.vp-ch>.vp-tw,.vp-ch .vp-chest,.vp-open,.vp-r7 circle.cur,.lb-otx.sh){animation-play-state:paused!important}
 /* ---------- maintenance screen ---------- */
 .maint{display:none;position:absolute;inset:0;z-index:999;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 28px;
   background:radial-gradient(420px 340px at 50% 42%,rgba(61,157,242,.16),transparent 65%),var(--bg)}
@@ -1465,6 +1469,16 @@ const LINKS={news:'https://t.me/LootRushNews',support:'https://t.me/Player_HelpB
 /* a phone can throw the app's drawings out of graphics memory while another page or app is in front; the canvas comes back empty then,
    and this draws it again */
 const redrawn=(cv,draw)=>cv.addEventListener('contextrestored',draw);
+/* Motion: may the decoration move? on = the Animation switch in the profile, kept on this phone; cover(true) = a window is open, so what is behind it
+   (everything outside .ws) stands still until it closes. Games, chests, loading circles, toasts and windows always move. run(el): may el move now;
+   'motion' on window = one of the two changed; ready(): resolves when the switch is on. CSS: html.still = switched off, html.over = a window is open */
+const Motion=window.Motion=(()=>{const K='lr_anim',R=document.documentElement;let on=true,over=false;try{on=localStorage.getItem(K)!=='0'}catch(_){}
+ const tell=()=>{R.classList.toggle('still',!on);R.classList.toggle('over',over);dispatchEvent(new Event('motion'))};
+ if(!on)R.classList.add('still');
+ return {get on(){return on},run:el=>on&&!(over&&!(el&&el.closest('.ws'))),
+  set(v){on=v;try{v?localStorage.removeItem(K):localStorage.setItem(K,'0')}catch(_){}tell()},
+  cover(v){if(v!==over){over=v;tell()}},
+  ready:()=>new Promise(r=>{const f=()=>{if(on){removeEventListener('motion',f);r()}};addEventListener('motion',f);f()})}})();
 const tgLink=u=>{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1')&&tg.openTelegramLink)tg.openTelegramLink(u);else window.open(u,'_blank')};
 const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me/Loot_RushBot/play'+(id?'?startapp='+id:'')};
 const shareInvite=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.'));
@@ -1640,7 +1654,7 @@ const playedToday=id=>!!games&&games.date===dayUTC(serverNow())&&games.played.in
 const idleText=c=>playedToday(c.id)?'Played today':c.idle;
 function renderGames(){for(const id in gameCards){const c=gameCards[id],state=!games?'load':c.busy?'busy':playedToday(id)?'wait':'play';
   if(state!==c.state){c.state=state;c.html=c.html||c.go.innerHTML;c.go.disabled=state!=='play';c.go.classList.toggle('wait',state==='wait'||state==='load');
-    c.go.innerHTML=state==='wait'?ICON_CLOCK+'<span>Next game in <span class="gm-in"></span></span>':state==='load'?'Loading…':c.html;if(state!=='busy'&&c.free())c.out.textContent=idleText(c)}
+    c.go.innerHTML=state==='wait'?ICON_CLOCK+'<span>Next game in <span class="gm-in"></span></span>':state==='load'?'Loading…':c.html;if(state!=='busy'&&c.free())c.out.textContent=idleText(c);c.kick?.()}
   if(state==='wait')c.go.querySelector('.gm-in').textContent=fmtT(Math.ceil((864e5-serverNow()%864e5)/1000))}}
 const setGames=d=>{const first=!games;games={...games,...d};if(first)for(const id in gameCards)gameCards[id].ready?.();renderGames()};
 /* asks for a game: {prize: place in the list, reward} or null. The balance is right at once, the top bar shows it with the
@@ -2202,7 +2216,7 @@ tkRefresh();
    const end=e=>{if(!drag){drag=null;return}drag=null;const v=dy/Math.max(1,e.timeStamp-t0);release(dy>90||(v>.6&&dy>30))};
    sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',()=>{if(drag){drag=null;release(false)}})});
  const v=x=>!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast(x));
- const sync=()=>{const open=sheets.some(w=>w.classList.contains('on'));
+ const sync=()=>{const open=sheets.some(w=>w.classList.contains('on'));Motion.cover(open);
    if(v('6.1'))open?tg.BackButton.show():tg.BackButton.hide();
    if(v('7.7'))open?tg.disableVerticalSwipes():tg.enableVerticalSwipes()};
  const mo=new MutationObserver(sync);sheets.forEach(w=>mo.observe(w,{attributes:true,attributeFilter:['class']}));
@@ -2482,17 +2496,20 @@ const VipFrame=(()=>{
      g.fillStyle=cg;g.fillRect(-a*K,-a*K,S,S);g.restore()}
    sp.forEach(([x,y,m],i)=>{const per=2.6+i*.37,v=((t+i*1.13)%per)/per,al=v<.3?Math.sin(v/.3*Math.PI):0;star(g,x,y,a*.16*m*(.6+.4*al),al)})}
 
+ const STILL=3; /* the second of the loop shown when nothing moves: no sweep */
  function attach(el,a){const cv=document.createElement('canvas');cv.className='vf-cv';cv.setAttribute('aria-hidden','true');el.classList.add('vf');el.appendChild(cv);
    let vis=false,raf=0,dpr=1,t0=performance.now();
    const fit=()=>{a=a||el.getBoundingClientRect().width/2;dpr=Math.min(3,Math.max(2,devicePixelRatio||1));const S=a*K*2;
      cv.style.width=cv.style.height=S+'px';cv.style.margin=-(S/2)+'px 0 0 '+-(S/2)+'px';cv.width=cv.height=Math.ceil(S*dpr)};
    const g=cv.getContext('2d');fit();
-   const loop=now=>{raf=0;if(!vis||document.hidden)return;frame(g,a,dpr,(now-t0)/1000);raf=requestAnimationFrame(loop)};
-   const kick=()=>{if(!raf&&vis&&!document.hidden)raf=requestAnimationFrame(loop)};
+   const live=()=>vis&&!document.hidden&&Motion.run(el);
+   const loop=now=>{raf=0;if(!live())return;frame(g,a,dpr,(now-t0)/1000);raf=requestAnimationFrame(loop)};
+   const kick=()=>{if(!raf&&live())raf=requestAnimationFrame(loop)};
    new IntersectionObserver(es=>{vis=es[es.length-1].isIntersecting;kick()}).observe(cv);
    document.addEventListener('visibilitychange',kick);
-   redrawn(cv,()=>{delete sprites[a+'@'+dpr];fit();frame(g,a,dpr,0)});
-   frame(g,a,dpr,0);return cv}
+   addEventListener('motion',()=>Motion.on?kick():frame(g,a,dpr,STILL));
+   redrawn(cv,()=>{delete sprites[a+'@'+dpr];fit();frame(g,a,dpr,STILL)});
+   frame(g,a,dpr,STILL);return cv}
  return {attach,frame,sprite,K}})();
 /* VIP page: preview of the frame under the Unlock button */
 VipFrame.attach($('#vipFrame'),35);
@@ -2725,10 +2742,12 @@ const VipChest=(()=>{
  function attach(cv){const g=cv.getContext('2d');let vis=false,raf=0,t0=performance.now();
    const dpr=Math.min(3,Math.max(2,devicePixelRatio||1));cv.width=Math.ceil(W*dpr);cv.height=Math.ceil(H*dpr);
    const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-   const loop=now=>{raf=0;if(!vis||document.hidden)return;frame(g,dpr,(now-t0)/1000);raf=requestAnimationFrame(loop)};
-   const kick=()=>{if(!still&&!raf&&vis&&!document.hidden)raf=requestAnimationFrame(loop)};
+   const live=()=>vis&&!document.hidden&&Motion.run(cv);
+   const loop=now=>{raf=0;if(!live())return;frame(g,dpr,(now-t0)/1000);raf=requestAnimationFrame(loop)};
+   const kick=()=>{if(!still&&!raf&&live())raf=requestAnimationFrame(loop)};
    new IntersectionObserver(es=>{vis=es[es.length-1].isIntersecting;kick()}).observe(cv);
    document.addEventListener('visibilitychange',kick);
+   addEventListener('motion',()=>Motion.on?kick():frame(g,dpr,1.3));
    redrawn(cv,()=>{for(const k in sprites)delete sprites[k];cv.width=cv.width;frame(g,dpr,1.3)});
    frame(g,dpr,1.3);return cv}
  return {attach,art:{body,lid,rr,lin,star}}})();
@@ -2958,7 +2977,7 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  $('#lgList').addEventListener('click',e=>{const r=e.target.closest('.lg-r');if(!r)return;const all=[...e.currentTarget.children];
   all.forEach(x=>x.setAttribute('aria-checked',x===r));$('#pfLangV').textContent=LANGS[all.indexOf(r)][1];
   try{if(tg&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.selectionChanged()}catch(_){}});
- $('#pfAnim').addEventListener('click',e=>{const b=e.currentTarget;b.setAttribute('aria-checked',b.getAttribute('aria-checked')==='true'?'false':'true')})}
+ $('#pfAnim').addEventListener('click',e=>{const b=e.currentTarget;Motion.set(!Motion.on);b.setAttribute('aria-checked',Motion.on)});$('#pfAnim').setAttribute('aria-checked',Motion.on)}
 /* ---------- Daily Lock (Canvas 2D): the dials. The server checks the code and pays (see "Daily Lock" above) ----------
    Icon: animated 🔐 (anim/icons/lock.tgs) — rests on its first frame, plays once (opens and closes) when the code is right.
    Dials: 3 steel cylinders with knurled (zigzag) rims, digits 0–9 around each. Drag a dial up/down (it follows the finger,
@@ -3090,15 +3109,15 @@ const GAMES=[
   bicon:'<rect x="4" y="4" width="16" height="16" rx="3.5" fill="#fff"/><g fill="#4f2a9c"><circle cx="8.6" cy="8.6" r="1.4"/><circle cx="15.4" cy="15.4" r="1.4"/><circle cx="12" cy="12" r="1.4"/></g>',
   res:{2:['You rolled 1','hit'],3:['You rolled 2','hit'],4:['You rolled 3','hit'],5:['You rolled 4','hit'],6:['You rolled 5','hit'],7:['Six!','win']},pz:[2,3,4,5,6,7]}];
 {const canPlay=LOTTIE_OK;
- const lib=()=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise((r,j)=>{addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true});
-   setTimeout(()=>j(new Error('player did not load')),8000)});
+ const lib=(ms=8e3)=>window.LRLottie?Promise.resolve(window.LRLottie):new Promise((r,j)=>{addEventListener('lottie-ready',()=>r(window.LRLottie),{once:true});
+   setTimeout(()=>j(new Error('player did not load')),ms)});
  const buzz=f=>{try{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1'))f(tg.HapticFeedback)}catch(_){}};
  const box=$('#games');
  for(const G of GAMES){const dir='anim/'+G.id+'/',file=n=>dir+n+'.tgs',res=G.res,keys=Object.keys(res).map(Number),c=G.colors;
   const card=document.createElement('div');card.className='gm-card';card.dataset.game=G.id;
   card.style.cssText=`--gl:${c.gl};--b1:${c.b1};--b2:${c.b2};--be:${c.be};--bt:${c.bt}`;
   card.innerHTML=`<svg class="gm-wm" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmW-${G.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.w1}"/><stop offset="1" stop-color="${c.w2}"/></linearGradient></defs>${G.icon.replace(/url\(#W\)/g,`url(#gmW-${G.id})`)}</svg>`+gmStamp(G.id,'Win Gold','WIN','GOLD')+
-   `<div class="gm-tt">${G.title}</div><p class="gm-p">${G.sub}</p><canvas class="gm-cv" data-lottie="${file(1)}" data-speed="${G.idleSpeed||1}" aria-hidden="true"></canvas>`+
+   `<div class="gm-tt">${G.title}</div><p class="gm-p">${G.sub}</p><canvas class="gm-cv" data-lottie="${file(1)}" data-ready="${dir}ready.webp" data-speed="${G.idleSpeed||1}" aria-hidden="true"></canvas>`+
    `<div class="gm-out" aria-live="polite">${G.idle}</div><button class="gm-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${G.bicon}</svg>${G.btn}</button>`;
   box.appendChild(card);
   const cv=card.querySelector('.gm-cv'),go=card.querySelector('.gm-btn'),out=card.querySelector('.gm-out');
@@ -3107,13 +3126,14 @@ const GAMES=[
   const finish=()=>{if(!busy)return;busy=false;shown=true;const [txt,k]=res[last];winLine(out,txt+' ','+'+won.reward,k);gameWon(G.id,won);
     buzz(h=>k==='win'?h.notificationOccurred('success'):h.impactOccurred('light'))};
   const me=gameCards[G.id]={id:G.id,go,out,idle:G.idle,free:()=>!busy&&!shown};
+  cv._keep=()=>busy||shown; /* a throw or its result is on it: never stopped */
   if(still){cv.removeAttribute('data-lottie');toStill()}
   const player=async()=>{const p=await (await lib()).mount(cv,file(1),{loop:true,speed:G.idleSpeed||1});
     if(!hooked){hooked=true;p.addEventListener('complete',()=>{if(busy&&performance.now()-t0>800)finish()});
       p.addEventListener('loadError',()=>toStill(new Error('animation failed to load')))}return p};
   /* fetch the results once the card nears the screen, so the first throw starts at once */
   new IntersectionObserver((es,o)=>{if(!es.some(e=>e.isIntersecting))return;o.disconnect();if(still)return;
-    lib().then(L=>{player().catch(toStill);if(!playedToday(G.id))keys.forEach(n=>L.load(file(n)).catch(()=>{}))},toStill)},{rootMargin:'300px'}).observe(cv);
+    lib(Motion.on?8e3:2e4).then(L=>{player().catch(toStill);if(!playedToday(G.id))keys.forEach(n=>L.load(file(n)).catch(()=>{}))},toStill)},{rootMargin:'300px'}).observe(cv);
   /* back to the looping ready pose once the card has been off screen */
   const idle=async()=>{out.textContent=idleText(me);out.className='gm-out';if(still)return;
     try{const L=await lib(),p=await player();await p.load({data:await L.load(file(1)),loop:true,autoplay:true,speed:G.idleSpeed||1})}catch(e){toStill(e)}};
@@ -3244,7 +3264,7 @@ const GAMES=[
   sparks=sparks.filter(p=>p.life>0);
   const flying=balls.some(b=>b.state==='fly'&&b.si===0&&b.st<.25);waitA=flying?0:Math.min(1,waitA+dt*3.5)};
 
- const draw=t=>{if(!W)return;const {pr,br,bw,bh,binTop,cx,sy,gap}=L,calm=still.matches;
+ const draw=t=>{if(!W)return;const {pr,br,bw,bh,binTop,cx,sy,gap}=L,calm=still.matches||!Motion.on;
   x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.drawImage(S.board,0,0,W,H);
   x.globalCompositeOperation='lighter';
   for(const p of pegs)if(p.glow>0){const s=gap*.95*(1.25-p.glow*.25);x.globalAlpha=p.glow;x.drawImage(S.pglow,p.x-s/2,p.y-s/2,s,s)}
@@ -3271,8 +3291,10 @@ const GAMES=[
    x.globalAlpha=.75;x.drawImage(S.bglow,b.x-br*3,b.y-br*3,br*6,br*6);x.globalAlpha=1;x.globalCompositeOperation='source-over';
    x.save();x.translate(b.x,b.y);x.scale(1+.17*b.sq,1-.17*b.sq);x.drawImage(S.ball,-br-1,-br-1+.17*b.sq*br,br*2+2,br*2+2);x.restore()}};
 
+ /* a ball falls or something still fades: goes on also when the decoration stands still */
+ const moving=()=>balls.length||sparks.length||waitA<1||pegs.some(p=>p.glow>0)||bins.some(n=>n.flash>0||Math.abs(n.dy)>.05||Math.abs(n.v)>1);
  const live=()=>vis&&cur==='earn'&&!document.hidden;
- const loop=t=>{raf=0;if(!live())return;const dt=tPrev?Math.min(.05,(t-tPrev)/1000):0;tPrev=t;step(dt);draw(t/1000);raf=requestAnimationFrame(loop)};
+ const loop=t=>{raf=0;if(!live())return;const dt=tPrev?Math.min(.05,(t-tPrev)/1000):0;tPrev=t;step(dt);draw(t/1000);if(Motion.run()||moving())raf=requestAnimationFrame(loop)};
  const kick=()=>{if(!raf&&live()){tPrev=0;raf=requestAnimationFrame(loop)}};
  if(layout())draw(0);
  redrawn(cv,()=>{W=0;if(layout())draw(performance.now()/1000)});
@@ -3285,7 +3307,8 @@ const GAMES=[
  go.addEventListener('click',async()=>{if(me.busy||!W&&!layout())return;out.textContent=P.busy;out.className='gm-out';buzz(h=>h.impactOccurred('light'));
   shown=true;const d=await playGame('plinko');shown=false;if(!d){out.textContent=idleText(me);return}
   won=d;const want=d.prize<4?'gold':'bonus',fit=BINS.map((k,i)=>i).filter(i=>BINS[i]===want),bin=fit[Math.random()*fit.length|0];
-  balls.push({segs:path(bin),si:0,st:0,x:L.cx,y:L.sy,vy:0,tr:[],sq:0,bin,state:'fly',sink:0});waitA=0;kick()})}
+  balls.push({segs:path(bin),si:0,st:0,x:L.cx,y:L.sy,vy:0,tr:[],sq:0,bin,state:'fly',sink:0});waitA=0;kick()});
+ me.kick=kick;addEventListener('motion',kick)}
 
 /* ---------- Earn: Lucky Wheel — drawn with Canvas 2D (no library); one spin a day, the server picks the prize ----------
    8 segments for the 6 prizes (SLOTS: the prize of each segment, clockwise; the two lowest are there twice). It opens with the highest one at the top.
@@ -3400,7 +3423,7 @@ const GAMES=[
   for(const k of coins){k.life-=dt/k.dur;k.vy+=L.R*4.2*dt;k.x+=k.vx*dt;k.y+=k.vy*dt;k.f+=k.fv*dt;k.vx*=Math.exp(-dt*.8)}
   coins=coins.filter(k=>k.life>0)};
 
- const bulbs=i=>{const calm=still.matches;
+ const bulbs=i=>{const calm=still.matches||!Motion.on;
   if(win>=0&&winT<1.8)return Math.floor(winT*7)%2===0;
   if(spin){const sp=Math.abs(vel);if(sp>.6)return (i+Math.floor(clock*Math.min(30,sp*2.2)))%4<2;return (i+Math.floor(clock*5))%2===0}
   if(calm)return i%2===0;return (i+Math.floor(clock/.6))%2===0};
@@ -3432,8 +3455,9 @@ const GAMES=[
     rot:(Math.random()-.5)*.8,r:s?3+Math.random()*3:4.5+Math.random()*2.5,s})}
   buzz(h=>h.notificationOccurred('success'))};
 
+ const moving=()=>spin||coins.length||win>=0&&winT<1.8||ptr>.001||Math.abs(ptrV)>.01;
  const live=()=>vis&&cur==='earn'&&!document.hidden;
- const loop=t=>{raf=0;if(!live())return;const dt=tPrev?Math.min(.05,(t-tPrev)/1000):0;tPrev=t;step(dt);draw();raf=requestAnimationFrame(loop)};
+ const loop=t=>{raf=0;if(!live())return;const dt=tPrev?Math.min(.05,(t-tPrev)/1000):0;tPrev=t;step(dt);draw();if(Motion.run()||moving())raf=requestAnimationFrame(loop)};
  const kick=()=>{if(!raf&&live()){tPrev=0;raf=requestAnimationFrame(loop)}};
  if(layout())draw();
  redrawn(cv,()=>{W=0;if(layout())draw()});
@@ -3446,7 +3470,8 @@ const GAMES=[
   shown=true;win=-1;const d=await playGame('wheel');shown=false;if(!d){out.textContent=idleText(me);return}
   won=d;const fit=SLOTS.map((p,i)=>i).filter(i=>SLOTS[i]===d.prize),i=last=fit[Math.random()*fit.length|0];coins=[];
   const T2=Math.PI*2,base=((-i*SEG-th)%T2+T2)%T2,jit=(Math.random()-.5)*SEG*.62,turns=still.matches?2:5+(Math.random()*2|0);
-  spin={t:0,T:still.matches?2.4:4.6+Math.random()*.8,a0:th,a1:th+turns*T2+base+jit,over:.03};kick()})}
+  spin={t:0,T:still.matches?2.4:4.6+Math.random()*.8,a0:th,a1:th+turns*T2+base+jit,over:.03};kick()});
+ me.kick=kick;addEventListener('motion',kick)}
 
 /* Weekly Rewards label: shine once per trophy loop, at the moment the trophy sparkles (frame 50 of 180) */
 {const c=$('#lbOpen canvas'),t=$('#lbOpen .lb-otx'),AT=50;
@@ -3458,7 +3483,7 @@ const GAMES=[
 const sky=$('#sky'),skyIn=$('#skyIn'),phone=$('#phone');
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 function meteor(){
-  if(cur!=='earn'||document.hidden||calm.matches||orb.classList.contains('paused'))return;
+  if(cur!=='earn'||document.hidden||calm.matches||!Motion.run()||orb.classList.contains('paused'))return;
   const P=phone.getBoundingClientRect(),S=orb.getBoundingClientRect();
   const a=(147+(Math.random()*6-3))*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
   /* aim through the upper half of the stage, then extend both ways until off-screen (+ tail) */
@@ -3471,6 +3496,7 @@ function meteor(){
   fly(sky,0,0);fly(skyIn,S.left-P.left,S.top-P.top);
 }
 setTimeout(function loop(){meteor();setTimeout(loop,3000+Math.random()*1200)},900);
+addEventListener('motion',()=>{if(!Motion.on){sky.replaceChildren();skyIn.replaceChildren()}});
 /* ---------- Earn button: Canvas 2D vault dial ----------
    Pre-rendered layers: fixed chrome bezel, screws and enamel plate; the numbered ring and the gold knob with the sapphire (turn together);
    the knob's cast shadow, the red index pointer, glass and highlights (fixed). The dial swings under the pointer like a combination being dialed and the sapphire glints only while Earn is the active section. */
@@ -3599,15 +3625,17 @@ function part(c,w){const r=R(5),X=50,Y=50,P=Math.PI;
  function frame(t){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,W);g.drawImage(LB,0,0);
   const a=ang(t),turn=L=>{g.save();g.translate(W/2,W/2);g.rotate(a);g.drawImage(L,-W/2,-W/2);g.restore()};turn(LD);g.drawImage(LS,0,0);turn(LK);g.drawImage(LT,0,0);
   const q=glint(t);g.setTransform(S,0,0,S,0,0);g.save();g.translate(45.3,44.6);g.rotate((q-1)*.6);sparkle(g,0,0,3*q);flare(g,0,0,7*q,.8);g.restore()}
- let raf=0,t0=0,stop=false;
- function loop(now){if(!t0)t0=now;const t=(now-t0)/1000;frame(t);
-  if(stop&&t%CYC>=4.5&&t%3>=.7){raf=0;frame(0);return}raf=requestAnimationFrame(loop)}
- /* runs only while Earn is active; on leaving, it finishes the swing back home before stopping */
- function sync(){const on=cur==='earn'&&!document.hidden&&!calm.matches;
-  if(on){stop=false;if(!raf){t0=0;raf=requestAnimationFrame(loop)}}
-  else if(raf){if(document.hidden||calm.matches){cancelAnimationFrame(raf);raf=0;frame(0)}else stop=true}}
+ let raf=0,t0=0,held=0,stop=false; /* held: the second it has got to */
+ function loop(now){if(!t0)t0=now-held*1000;const t=held=(now-t0)/1000;frame(t);
+  if(stop&&t%CYC>=4.5&&t%3>=.7){raf=held=0;frame(0);return}raf=requestAnimationFrame(loop)}
+ const halt=()=>{cancelAnimationFrame(raf);raf=t0=0},home=()=>{halt();held=0;frame(0)};
+ /* runs only while Earn is active; on leaving, it finishes the swing back home before stopping. Behind an open window it waits where it is */
+ function sync(){const on=cur==='earn'&&!document.hidden&&!calm.matches&&Motion.on;
+  if(on&&!Motion.run())halt();
+  else if(on){stop=false;if(!raf){t0=0;raf=requestAnimationFrame(loop)}}
+  else if(document.hidden||calm.matches||!Motion.on||!raf)home();else stop=true}
  redrawn(cv,()=>{parts();cv.width=W;frame(0)});
- frame(0);calm.addEventListener&&calm.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);sync();
+ frame(0);calm.addEventListener&&calm.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);addEventListener('motion',sync);sync();
  return {sync};
 })();
 })();
@@ -3627,6 +3655,16 @@ function part(c,w){const r=R(5),X=50,Y=50,P=Math.PI;
 const player=async n=>{const [m,w]=await Promise.all([import('./vendor/dotlottie/index.js'+(n?'?'+n:'')),
     fetch('vendor/dotlottie/dotlottie-player.wasm').then(r=>{if(!r.ok)throw new Error('wasm '+r.status);return r.arrayBuffer()})]);
   m.DotLottieWorker.setWasmUrl(URL.createObjectURL(new Blob([w],{type:'application/wasm'})));return m};
+/* Motion and these animations. The lock plays only when it opens and is left alone; a game's canvas says itself when it is in use (_keep). The others
+   stand still behind an open window, and with the switch off they show their still picture instead (a game: data-ready, until it is played) */
+const all=()=>document.querySelectorAll('canvas[data-lottie]'),lock=c=>c.dataset.loop==='0',decor=c=>c.dataset.still&&!lock(c),
+  waits=c=>!lock(c)&&!Motion.run(c)&&!(c._keep&&c._keep()),seen=c=>{const r=c.getBoundingClientRect();return r.width>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth};
+const obey=async c=>{const p=await c._lottie;if(!p)return;if(waits(c)){await p.freeze();still(c)}else if(seen(c))await p.unfreeze()};
+const still=c=>{c._off=!Motion.on&&waits(c);if(!c._off)return;c.style.background=`url(${c.dataset.still||c.dataset.ready}) center/contain no-repeat`;if(c._lottie)c.getContext('2d').clearRect(0,0,c.width,c.height)};
+addEventListener('motion',()=>all().forEach(c=>{still(c);obey(c).catch(()=>{})}));
+/* switched off when the bot opens: the still pictures, and nothing is downloaded until a game or the lock comes near, or it is switched on */
+if(!Motion.on){lottieStills();all().forEach(still);
+  await Promise.race([Motion.ready(),new Promise(r=>{const w=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){w.disconnect();r()}},{rootMargin:'300px'});all().forEach(c=>{if(!decor(c))w.observe(c)})})])}
 let tries=0;const {DotLottieWorker}=await keepTrying(()=>player(tries++).catch(e=>{lottieStills();throw e}));
 /* The library lets its worker draw straight into the page's canvas (OffscreenCanvas). In Telegram on Android that breaks once another page has been
    opened over the app and closed (a Tx page): the phone's browser fails to make such a canvas's pictures, the graphics memory of the whole app is
@@ -3648,7 +3686,8 @@ globalThis.__dotLottieWorkerStart=`(${()=>{
 }})();`;
 /* what the library calls to hand the canvas over: it gets the port the pictures come through */
 const screen=canvas=>{const {port1,port2}=new MessageChannel(),g=canvas.getContext('2d');
-  port1.onmessage=({data:[w,h,buf]})=>{if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  port1.onmessage=({data:[w,h,buf]})=>{if(canvas._off&&waits(canvas)){port1.postMessage(buf,[buf]);return}
+    if(canvas.style.background)canvas.style.background='';if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
     g.putImageData(new ImageData(new Uint8ClampedArray(buf),w,h),0,0);port1.postMessage(buf,[buf])};
   canvas.transferControlToOffscreen=()=>port2;
   canvas.addEventListener('contextrestored',async()=>{try{await (await canvas._lottie).resize()}catch(_){}})}; /* a stopped animation draws nothing by itself; this makes it draw its picture again */
@@ -3661,9 +3700,13 @@ const load=src=>{
     return r.arrayBuffer()})().catch(e=>{files.delete(src);throw e}));
   return files.get(src)};
 const mount=async(canvas,src,o={})=>{
+  if(decor(canvas))while(!Motion.on)await Motion.ready();
   if(canvas._lottie)return canvas._lottie;
-  canvas._lottie=(async()=>{const data=await load(src);if(canvas.dataset.still)canvas.style.background='';screen(canvas);return new DotLottieWorker({canvas,data,loop:o.loop!==false,autoplay:o.autoplay!==false,speed:o.speed||1,
-    workerId:'lr',renderConfig:{autoResize:true,freezeOnOffscreen:true}})})();
+  canvas._lottie=(async()=>{const data=await load(src);screen(canvas);const p=new DotLottieWorker({canvas,data,loop:o.loop!==false,autoplay:o.autoplay!==false,speed:o.speed||1,
+    workerId:'lr',renderConfig:{autoResize:true,freezeOnOffscreen:true}});
+    /* the player starts again by itself when its canvas comes into view, and with play() */
+    const go=p.unfreeze.bind(p),play=p.play.bind(p);p.unfreeze=async()=>{if(!waits(canvas))await go()};p.play=async()=>{await play();if(waits(canvas))await p.freeze()};
+    p.addEventListener('load',()=>obey(canvas).catch(()=>{}));return p})();
   canvas._lottie.catch(e=>{canvas._lottie=null;console.warn('[lottie]',e);if(canvas.dataset.still)canvas.style.background=`url(${canvas.dataset.still}) center/contain no-repeat`});
   return canvas._lottie};
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const c=e.target;io.unobserve(c);
