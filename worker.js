@@ -145,8 +145,8 @@ export default {
     }
 
     if (request.method === "GET") {
-      if (url.pathname === "/api/ads/reward") return handleAdsgramReward(url, env);
-      if (url.pathname === "/api/gigapub/postback") return handleGigapubPostback(url, env);
+      if (url.pathname === "/api/ads/reward") return handleAdsgramReward(url, env, ctx);
+      if (url.pathname === "/api/gigapub/postback") return handleGigapubPostback(url, env, ctx);
       if (url.pathname.startsWith("/api/promo/image/")) return handlePromoImage(url, env);
     }
 
@@ -718,22 +718,22 @@ async function handleTasksClaim(request, env, ctx) {
 }
 
 // /api/ads/reward: AdsGram's Reward URL, …?secret=…&userid=[userId] and, for its other blocks, &task=gate, bonus_ad or sponsored
-async function handleAdsgramReward(url, env) {
+async function handleAdsgramReward(url, env, ctx) {
   if (!env.ADSGRAM_REWARD_SECRET || url.searchParams.get("secret") !== env.ADSGRAM_REWARD_SECRET) return new Response("forbidden", { status: 403 });
   const task = url.searchParams.get("task") || "";
   const kind = { "": "adsgram", gate: "gate", bonus_ad: "bonus", sponsored: "sponsored" }[task];
-  return countAd(env, url.searchParams.get("userid"), kind);
+  return countAd(env, ctx, url.searchParams.get("userid"), kind);
 }
 
 // /api/gigapub/postback: GigaPub's postback, …?uid=…&tag=…&secret=…. The tag is gate for a gate ad
-async function handleGigapubPostback(url, env) {
+async function handleGigapubPostback(url, env, ctx) {
   if (!env.GIGAPUB_POSTBACK_SECRET || url.searchParams.get("secret") !== env.GIGAPUB_POSTBACK_SECRET) return new Response("forbidden", { status: 403 });
-  return countAd(env, url.searchParams.get("uid"), url.searchParams.get("tag") === "gate" ? "gate" : "gigapub");
+  return countAd(env, ctx, url.searchParams.get("uid"), url.searchParams.get("tag") === "gate" ? "gate" : "gigapub");
 }
 
 // One watched ad: the reward and all counters in one write, which refuses it past the day's limit, so nothing is read first.
 // Every ad moves ads_today_date, so the counts of all the tasks share that day and start again together with it
-async function countAd(env, userId, kind) {
+async function countAd(env, ctx, userId, kind) {
   if (!kind || !/^\d{1,15}$/.test(userId || "")) return new Response("bad request", { status: 200 });
   const telegramId = Number(userId);
   const ad = ADS[kind]; // a gate ad has none
@@ -761,21 +761,27 @@ async function countAd(env, userId, kind) {
   }
   const row = await env.DB.prepare(
     `UPDATE users SET ${set.join(", ")} WHERE telegram_id = ?1${where} AND ${CAN_PLAY}
-     RETURNING ads_watched, referred_by, joined_news_channel_at`
+     RETURNING ads_watched, referred_by, joined_news_channel_at, became_active_at`
   ).bind(...values).first();
   if (!row) return new Response("not counted", { status: 200 });
-  // A friend is active with FRIEND_ACTIVE_ADS ads and the news channel. One who joined it without the Check-in task: Telegram is
-  // asked once, at that very ad (the count goes up one at a time, so only one ad ever sees it). The moment is written on its own:
-  // named in the UPDATE above, its index would cost an active friend a second written row on every ad
-  if (row.referred_by && row.ads_watched === FRIEND_ACTIVE_ADS) {
-    const joined = row.joined_news_channel_at || (await fetchChatMemberOnce(env, CHECKIN_CHANNELS.news, telegramId)).state === "member";
-    if (joined) {
-      await env.DB.prepare(
-        "UPDATE users SET joined_news_channel_at = COALESCE(joined_news_channel_at, ?1), became_active_at = ?1 WHERE telegram_id = ?2 AND became_active_at IS NULL"
-      ).bind(Date.now(), telegramId).run();
-    }
+  // the network gets its answer at once: a late or failed one could make it report the same ad again
+  if (row.referred_by && row.ads_watched >= FRIEND_ACTIVE_ADS && !row.became_active_at) {
+    ctx.waitUntil(activateFriend(env, telegramId, row).catch((e) => console.error("friend not activated:", telegramId, e?.message || e)));
   }
   return new Response("OK", { status: 200 });
+}
+
+// A friend is active with FRIEND_ACTIVE_ADS ads and the news channel; this writes the moment, for Weekly Leaders. If the write
+// fails, the next ad tries again. One who joined the channel without the Check-in task: Telegram is asked at that very ad only (a
+// second time if it does not answer); after it, the Check-in task is the way. The moment is written on its own: named in countAd's
+// UPDATE, its index would cost an active friend a second written row on every ad
+async function activateFriend(env, telegramId, row) {
+  const joined = row.joined_news_channel_at || (row.ads_watched === FRIEND_ACTIVE_ADS &&
+    (await getTaskChannelMembership(env, CHECKIN_CHANNELS.news, telegramId)).state === "member");
+  if (!joined) return;
+  await env.DB.prepare(
+    "UPDATE users SET joined_news_channel_at = COALESCE(joined_news_channel_at, ?1), became_active_at = ?1 WHERE telegram_id = ?2 AND became_active_at IS NULL"
+  ).bind(Date.now(), telegramId).run();
 }
 
 // --- VIP ---
