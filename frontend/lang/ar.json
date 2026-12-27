@@ -114,6 +114,7 @@
 
 "Tasks":"المهام",
 "Friends":"أصدقاء",
+"Friends@frTtl":"الأصدقاء",
 "Earn":"اربح",
 "Wallet":"المحفظة",
 "Advertise":"أعلن",
@@ -445,6 +446,7 @@
 "HRS":"ساعة",
 "MIN":"دقيقة",
 "SEC":"ثانية",
+"Weekly Leaders":"متصدرو الأسبوع",
 "Last week's winners":"الفائزون الأسبوع الماضي",
 "Week {0} · {1} Gold paid":"الأسبوع {0} · دُفع {1} Gold",
 "Week {0} · No winners":"الأسبوع {0} · لا فائزين",

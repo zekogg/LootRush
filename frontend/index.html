@@ -45,7 +45,10 @@ html:is([data-lang=ar],[data-lang=fa]) :is(.lb-tm>span,.vp-ch .vp-up>span:first-
 html:is([data-lang=ar],[data-lang=fa]) :is(.tk-h .rs time,#vipUnit){order:-1}
 html:is([data-lang=ar],[data-lang=fa]) .tk-h .rs svg{order:-2}
 /* joined letters must not be pulled apart */
-html[data-lang=ar] body *:not(h1){letter-spacing:0!important}
+html[data-lang=ar] body *{letter-spacing:0!important}
+/* the neon headings: Monoton has Latin letters only, so a translated heading takes the font of its language and keeps the glow. VIP is the same everywhere */
+html[data-lang] .view:not([data-v=vip]) .ne-h h1{font:800 35px/44px var(--font)}
+html[data-lang] .lb-ttl{font:800 15px/1 var(--font)}
 /* a language is on its way: no English text on the maintenance screen meanwhile */
 .lw .maint__title,.lw .maint__text,.lw .maint__safe{visibility:hidden}
 /* Layout: Telegram mini-app — fixed top bar (avatar + Gold and USDT pills), one mining card (ring + coin slot, unclaimed, action button), "Daily Streak" section, floating tab bar with a raised Earn button. */
@@ -1239,7 +1242,7 @@ button.vp-act:active{transform:translateY(2px);box-shadow:none}
         </div>
       </div>
     </section>
-    <section class="view" data-v="friends"><div class="ne-h" style="--c:#5ec4f3"><h1>Friends</h1></div>
+    <section class="view" data-v="friends"><div class="ne-h" style="--c:#5ec4f3"><h1 id="frTtl">Friends</h1></div>
       <div class="sx-icon" id="friendsIcon" style="--g:#5ec4f3">
         <canvas data-lottie="anim/icons/masks.tgs" data-still="anim/icons/masks.webp" role="img" aria-label="Theater masks"></canvas>
       </div>

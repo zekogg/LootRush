@@ -20,8 +20,8 @@
    from right to left. */
 (function(){
 const L=window.LRLang,MIN=8,LOW=.66,RTL=/^(ar|fa)$/,AR=/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/,LAT=/[A-Za-z]/;
-/* never translated: what people wrote (names, tasks, addresses), the neon titles, the admin's pages */
-const SKIP='script,style,[translate=no],[dir=auto],bdi,.ws.ad,.ne-h h1,.lb-ttl,#tkEx .bd>b,#tkEx .bd>p,#tkPa .bd>b,#tkPa .bd>p,.fx-av,.fx-nm>b,.lb-av,.pp-av,.pp-ad,#pfName,#pfUser,#depAddr,#depMemo,#lgList';
+/* never translated: what people wrote (names, tasks, addresses), the admin's pages */
+const SKIP='script,style,[translate=no],[dir=auto],bdi,.ws.ad,#tkEx .bd>b,#tkEx .bd>p,#tkPa .bd>b,#tkPa .bd>p,.fx-av,.fx-nm>b,.lb-av,.pp-av,.pp-ad,#pfName,#pfUser,#depAddr,#depMemo,#lgList';
 /* boxes that never change with a text inside: nothing above them is measured */
 const STOP='.view,.ws-sheet,.phone,.scroll,.stw,#games,.tk-pan,.bk,.wg';
 let lang='en',rtl=false,exact=new Map(),ctx=new Map(),pats=[],shapes=new Map(),plural=null;
