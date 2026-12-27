@@ -885,12 +885,17 @@ async function handleVipFree(request, env) {
   return jsonResponse({ days: task.days, vip: vipView(row) });
 }
 
+// The name other players see: the first name, else the username. A name made only of invisible letters counts as no name
+function playerName(row) {
+  return [row.first_name, row.username].find((n) => n && /[^\s\p{C}\p{Z}\u115f\u1160\u3164\uffa0\u2800]/u.test(n)) || "Player";
+}
+
 // --- Weekly Leaders ---
 // The boards of the week that starts on week. The admin, banned and linked accounts are left out, and a friend who was banned
 // is not counted. Equal scores keep a fixed order, the older account id first
 async function weeklyBoards(env, week) {
   const next = shiftUTCDate(week, 7);
-  const player = `telegram_id AS id, COALESCE(username, first_name, 'Player') AS name, photo_url AS photo`;
+  const player = "telegram_id AS id, first_name, username, photo_url AS photo";
   const [ads, friends] = await env.DB.batch([
     env.DB.prepare(
       `SELECT ${player}, CASE ads_week_start WHEN ?1 THEN ads_this_week ELSE ads_last_week END AS score
@@ -907,7 +912,8 @@ async function weeklyBoards(env, week) {
        ORDER BY f.score DESC, telegram_id LIMIT ${WEEKLY_ROWS}`
     ).bind(Date.parse(week), Date.parse(next))
   ]);
-  return { ads: ads.results, friends: friends.results };
+  const named = ({ id, first_name, username, ...p }) => ({ id, name: playerName({ first_name, username }), ...p });
+  return { ads: ads.results.map(named), friends: friends.results.map(named) };
 }
 // Every day at 00:00 UTC (day = that new day): saves the boards of the week, so a player who opens them reads a ready row. On
 // Friday it first pays the week that ended; if that failed, the next days try again
@@ -1348,28 +1354,22 @@ async function handleHistory(request, env) {
   return jsonResponse({ items: items.sort((a, b) => b.at - a.at) });
 }
 
-// /api/payouts: the last successful withdrawals of all players. The names leave the server hidden
+// /api/payouts: the last successful withdrawals of all players
 async function handlePayouts(request, env) {
   const auth = await authenticateRequest(request, env);
   if (!auth.ok) return auth.response;
   const { results } = await env.DB.prepare(
-    `SELECT COALESCE(username, first_name, 'Player') AS name, net_usdt, address, tx_hash, resolved_at
+    `SELECT first_name, username, net_usdt, address, tx_hash, resolved_at
      FROM withdrawals WHERE status = 'approved' ORDER BY id DESC LIMIT ${PAYOUTS_ROWS}`
   ).all();
   return jsonResponse({
     items: results.sort((a, b) => b.resolved_at - a.resolved_at).map((w) => ({
-      name: hiddenName(w.name), usdt: w.net_usdt, address: shortAddress(w.address), tx: w.tx_hash, at: w.resolved_at
+      name: playerName(w), usdt: w.net_usdt, address: shortAddress(w.address), tx: w.tx_hash, at: w.resolved_at
     }))
   });
 }
 function shortAddress(address) {
   return address.slice(0, 4) + "…" + address.slice(-4);
-}
-// "zekogg" → "ze****"
-function hiddenName(name) {
-  const letters = Array.from(name);
-  const shown = letters.length > 3 ? 2 : 1;
-  return letters.slice(0, shown).join("") + "*".repeat(Math.min(Math.max(letters.length - shown, 2), 6));
 }
 
 // --- The withdrawal messages ---
