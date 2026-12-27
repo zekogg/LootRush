@@ -477,6 +477,7 @@ button.pf-row:active{background:rgba(255,255,255,.03)}
 .earn{position:absolute;left:50%;top:-25px;width:58px;height:58px;margin-left:-29px;border-radius:50%;overflow:visible;display:grid;place-items:center;z-index:2;padding:0;border:0;
   background:var(--bar);box-shadow:0 0 0 6px var(--bar),0 10px 22px 4px rgba(0,0,0,.35);transition:transform .45s cubic-bezier(.3,1.7,.5,1)}
 .earn:active{transform:translateY(2px) scale(.97)}
+.earn::after{content:"";position:absolute;left:-11px;top:25px;width:80px;height:72px} /* the word Earn under it is part of the button */
 .earn canvas{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;pointer-events:none}
 .ring{position:absolute;left:50%;top:-25px;width:58px;height:58px;margin-left:-29px;border-radius:50%;pointer-events:none;z-index:1}
 .ring{box-shadow:0 0 0 7.5px rgba(230,238,250,.14),0 0 20px 9px rgba(230,238,250,.2)} /* reaches past the 6px bar-colored seat so it stays visible */
