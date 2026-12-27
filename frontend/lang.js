@@ -99,7 +99,7 @@ const english=(m,on)=>{for(const el of m.ts){if(on){el._t.more.forEach(n=>n.remo
   for(const n of m.txt){const d=on?n._s:n._o;if(n.data!==d)n.data=d}};
 /* Arabic letters reach lower than Latin ones: a box that hides what sticks out, or paints its letters with its background, gets a little room inside, taken back from the margin, so the dots
    under a letter are not cut and the box stays as high as it was */
-const roomBelow=u=>{if(u._c)return;const c=getComputedStyle(u),fs=parseFloat(c.fontSize);if(c.overflowY==='visible'&&c.webkitBackgroundClip!=='text'||/^(auto|scroll)$/.test(c.overflowY)||parseFloat(c.paddingBottom)>=fs*.35)return;
+const roomBelow=u=>{if(u._c)return;const c=getComputedStyle(u),fs=parseFloat(c.fontSize);if(c.overflowY==='visible'&&!/text/.test(c.webkitBackgroundClip)||/^(auto|scroll)$/.test(c.overflowY)||parseFloat(c.paddingBottom)>=fs*.35)return;
   u._c=[u.style.paddingBottom,u.style.marginBottom];const h=u.offsetHeight,mb=parseFloat(c.marginBottom)||0,d=Math.ceil(fs*.35);u.style.paddingBottom=parseFloat(c.paddingBottom)+d+'px';const g=u.offsetHeight-h;if(g)u.style.marginBottom=mb-g+'px'};
 const rng=document.createRange();
 /* what must not get bigger: [height, how much its content sticks out] */
