@@ -106,7 +106,7 @@ const checkTask=()=>{const e=$('#pmE'),d=e.value.replace(/\D/g,'').slice(0,6);if
  $('[data-t="task"]').textContent=nok?usd(priceOf('task')):'—';return !!val('pmT')&&lok&&nok};
 const checkMsg=p=>{const t=val(p+'T'),x=val(p+'X'),b=val(p+'B'),l=val(p+'L'),lok=link(l),ok=!b&&!l||!!b&&lok;
  hint(p+'H',ok?TIP[p]:!b?'Add the button text too, or clear the link':!l?'Add the button link too, or clear the text':'Use a full link that starts with https://',!ok);
- [['T',t,'Your title'],['X',x,'Your text']].forEach(([k,s,ph])=>{const e=$('#'+p+'P'+k);e.textContent=s||ph;e.classList.toggle('ph',!s)});
+ [['T',t,'Your title'],['X',x,'Your text']].forEach(([k,s,ph])=>{const e=$('#'+p+'P'+k);e.textContent=s||LRLang.t(ph);e.classList.toggle('ph',!s)});
  const pb=$('#'+p+'PB');pb.hidden=!(b&&lok);pb.firstChild.textContent=b;return !!t&&!!x&&ok};
 const draw=()=>{const bal=balance(),ok={task:checkTask(),post:checkMsg('pmP'),broadcast:checkMsg('pmM')};
  all('[data-n]').forEach(i=>{const e=$('#'+i.dataset.n);i.textContent=e.value.length+'/'+e.maxLength});$('#pmBal').textContent=(Math.floor(bal*1e3+1e-6)/1e3).toFixed(3);
@@ -135,7 +135,7 @@ const ST={review:['Under review','#ffb84d'],active:['Active','#3ddc96'],complete
 const card=o=>{const [s,k]=ST[o.state],body=`<b dir="auto">${esc(o.title)}</b>${o.description?`<p dir="auto">${esc(o.description)}</p>`:''}`,run=/active|completed/.test(o.state);
  const left=o.type==='task'?run?`<b>${num(o.done)}</b> / ${num(o.executions)} executions`:`<b>${num(o.executions)}</b> executions`:o.type==='post'?o.post_url?`<button class="lk" type="button" data-a="view" data-k="${o.id}">View the post</button>`:NEWS:o.state==='sent'?`Delivered to <b>${num(o.delivered)}</b> players`:o.state==='approved'?'Waiting to be sent':'All players';
  return `<div class="pm-c pm-o"><div class="pm-ot"><span>#${o.id} · ${T[o.type].n} · ${new Date(o.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}</span><span class="pm-st" style="--k:${k}">${s}</span></div>`+
-  (o.image_url?`<div class="pm-op"><img src="${esc(o.image_url)}" alt="" loading="lazy"><div>${body}</div></div>`:body)+(o.type==='task'?`<div class="lk">${esc(o.link)}</div>`:o.button_text?`<div class="lk" dir="auto">Button: ${esc(o.button_text)}</div>`:'')+
+  (o.image_url?`<div class="pm-op"><img src="${esc(o.image_url)}" alt="" loading="lazy"><div>${body}</div></div>`:body)+(o.type==='task'?`<div class="lk">${esc(o.link)}</div>`:o.button_text?`<div class="lk">Button: <bdi>${esc(o.button_text)}</bdi></div>`:'')+
   (run?`<div class="pm-pr"><i style="width:${Math.min(100,o.done/o.executions*100).toFixed(1)}%"></i></div>`:'')+`<div class="pm-m"><span>${left}</span><span>${usd(o.price/1e6)}</span></div>`+
   (o.state==='rejected'?`<div class="pm-re">${o.reason?`Reason: ${esc(o.reason)}<br>`:''}${usd(o.price/1e6)} went back to your balance.</div>`:'')+'</div>'};
 const drawOrders=()=>{const none=t=>`<div class="em on" style="--c:#a98bff"><div class="em-i">${S('<path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.500 8.500h5M9.500 12.500h5"/>').replace('pm-s','em-s')}</div><b>${t}</b></div>`;
@@ -149,7 +149,7 @@ const ERR={insufficient_funds:'Not enough USDT',too_many_pending:'You already ha
  invalid_title:'Check the title',invalid_description:'Check the description',invalid_text:'Check the text',invalid_executions:'Check the number of executions',blocked:''};
 const submit=t=>{if(busy)return;const price=priceOf(t),p=t==='post'?'pmP':'pmM';
  const o=t==='task'?{title:val('pmT'),description:val('pmD'),link:val('pmL'),executions:execs()}:{title:val(p+'T'),text:val(p+'X'),button_text:val(p+'B'),button_url:val(p+'L')};o.type=t;
- const q=(t==='task'?`Pay ${usd(price)} for ${num(o.executions)} executions?`:t==='post'?`Pay ${usd(price)} to publish this post in ${NEWS}?`:`Pay ${usd(price)} to send this message to all players?`)+'\n\nThe admin reviews your order. If it is rejected, your USDT comes back to you.';
+ const q=LRLang.t(t==='task'?`Pay ${usd(price)} for ${num(o.executions)} executions?`:t==='post'?`Pay ${usd(price)} to publish this post in ${NEWS}?`:`Pay ${usd(price)} to send this message to all players?`)+'\n\n'+LRLang.t('The admin reviews your order. If it is rejected, your USDT comes back to you.');
  const go=async()=>{if(busy||hold)return;busy=true;draw();let data=o;
   if(t==='post'){data=new FormData();for(const k in o)data.append(k,o[k]);if(image)data.append('image',image.blob,'post.jpg')} /* the image goes as a file */
   try{const d=await waiting($('.pm-go[data-t2="'+t+'"]'),srv('promo/create',data));orders=cache.get()||orders;if(orders){orders.unshift(d.order);orders.splice(10);cache.keep()}
@@ -161,7 +161,7 @@ const A={news:()=>openUrl(news),tab:b=>setTab(b.dataset.k),type:b=>setType(b.dat
 w.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b)});
 w.addEventListener('input',e=>{if(e.target.matches('.pm-i'))draw()});
 $('#pmImF').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';pickImage(f)});
-setType(type);
+setType(type);addEventListener('lang',draw); /* the words of the preview */
 return {draw,setTab}};
 /* opens on the Add tab; what was typed stays until the bot is closed. draw: the balance changed (index.html calls it) */
 let page=null;
