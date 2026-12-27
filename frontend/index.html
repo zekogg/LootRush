@@ -39,8 +39,11 @@ window.LRLang=(function(){
 /* Arabic letters (Vazirmatn, SIL Open Font License, see vendor/fonts): only for the Arabic language; its line height is made the same as Inter's */
 @font-face{font-family:"LR Arabic";src:url(vendor/fonts/lr-arabic.woff2) format("woff2");font-weight:500 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200D,U+FB50-FDFF,U+FE70-FEFF}
 html[data-lang=ar]{--font:"LR Arabic",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-/* the word and its number are two elements here: in a right-to-left language the number comes after the word, at its left */
+/* a word and its number that are two elements: in a right-to-left language they change places, inside the same row */
 html:is([data-lang=ar],[data-lang=fa]) .wd-fl{direction:rtl;unicode-bidi:isolate}
+html:is([data-lang=ar],[data-lang=fa]) :is(.lb-tm>span,.vp-ch .vp-up>span:first-child){order:1}
+html:is([data-lang=ar],[data-lang=fa]) :is(.tk-h .rs time,#vipUnit){order:-1}
+html:is([data-lang=ar],[data-lang=fa]) .tk-h .rs svg{order:-2}
 /* joined letters must not be pulled apart */
 html[data-lang=ar] body *:not(h1){letter-spacing:0!important}
 /* a language is on its way: no English text on the maintenance screen meanwhile */
@@ -1855,7 +1858,7 @@ function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;
   const row={draw,tick(){if(wait>0&&!document.hidden)wait--;draw()}};taskRows.push(row);draw();return row}
 const tickTasks=()=>{if(cur==='tasks'){taskRows.forEach(r=>r.tick());drawReset()}};
 /* "Resets in", once the server's time is known */
-const tkReset=[...document.querySelectorAll('.tk-h .rs')],drawReset=()=>{if(!checkin)return;const t=new Date(864e5-serverNow()%864e5).toISOString().slice(11,19);tkReset.forEach(e=>{e.hidden=false;e.lastChild.textContent=t})};
+const tkReset=[...document.querySelectorAll('.tk-h .rs')],drawReset=()=>{if(!checkin)return;const t=new Date(864e5-serverNow()%864e5).toISOString().slice(11,19);tkReset.forEach(e=>{e.hidden=false;e.querySelector('time').textContent=t})};
 const goldTag=(card,n)=>{card.dataset.r=n;card.querySelector('.rw').innerHTML='<span class="goldCoin"></span>+'+n};
 
 /* Check-in: checkin = {date, done: [ids], story_at} as stored + rewards of every task, story_ms (time between two stories) */
