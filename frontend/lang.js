@@ -8,7 +8,8 @@
    Keys:  "Convert"                    the whole text of one place, spaces collapsed
           "Next in {0}"                {0} {1} = numbers, times, amounts: anything without Latin letters
           "Loading {a}" "{b}"          {a} {b} = any text, translated too when it is a key itself · {r} = a text written by a person, never translated
-          "{0} {m}"                    {m} = a short month (Jan … Dec); its name in the language comes from the phone
+          "{0} {m}"                    {m} = a short month (Jan … Dec); its name in the language comes from the phone,
+                                       or from the key "Jan Feb … Dec" (12 names) where phones do not know them
           "Send <0> only"              a sentence with elements inside: <0> is the first element. It moves to its place in the translation and its own
                                        text is another key; an icon at either end is not counted
           "Mining@stat"                only for the element with id="stat", when one English word has two meanings
@@ -31,7 +32,7 @@ const back=new Map(); /* our text → its English, for code that reads a text an
 const flat=s=>s.replace(/\s+/g,' ').trim();
 /* inside a right-to-left text every number and Latin word keeps its own order (Unicode isolates) */
 const RUN=/[A-Za-z0-9+\-−@$≈#][A-Za-z0-9 :.,%+\-−\/@_$]*(?:[A-Za-z0-9%]|:\/\/)|[A-Za-z0-9]/g,ltr=s=>s.replace(RUN,'\u2066$&\u2069');
-const MON='JanFebMarAprMayJunJulAugSepOctNovDec',month=x=>{try{return new Date(Date.UTC(2026,MON.indexOf(x.slice(0,3))/3,15)).toLocaleDateString(lang,{month:'short',timeZone:'UTC'})}catch(_){return x}};
+const MONTHS='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',MON=MONTHS.replace(/ /g,''),month=x=>{const i=MON.indexOf(x.slice(0,3))/3,own=exact.get(MONTHS);if(own)return own.v.split(' ')[i];try{return new Date(Date.UTC(2026,i,15)).toLocaleDateString(lang,{month:'short',timeZone:'UTC'})}catch(_){return x}};
 const build=(v,vals,plain)=>{
   if(typeof v==='object'){const n=parseFloat(String(Object.values(vals)[0]).replace(/[^\d.]/g,''));v=v[plural?plural.select(n):n===1?'one':'other']||v.other}
   const r=rtl&&!plain&&v[0]!=='\u200e'&&(AR.test(v)||/\{m\}/.test(v));
@@ -56,7 +57,7 @@ const learn=(code,dict)=>{lang=code;rtl=RTL.test(code);exact=new Map();ctx=new M
   ctx.forEach((c,k)=>{for(const id in c){c[id]=build(c[id],{});back.set(c[id],k)}})};
 
 /* ---------- replacing texts ---------- */
-const src=n=>{const d=n.data;if(n._o===d)return n._s;if(LAT.test(d))return d;const b=back.get(d.trim());return b===undefined?d:b};
+const src=n=>{const d=n.data;if(n._o===d)return n._s;const c=d.trim();if(exact.has(c))return d;const b=back.get(c);return b===undefined?d:b};
 const icon=n=>!!n&&n.nodeType===1&&n.matches('svg,i,button,.goldCoin,.usdtCoin');
 const put=(n,s,o)=>{n._s=s;n._o=o;if(n.data!==o)n.data=o};
 const arrange=(el,list)=>{let at=el.firstChild;while(icon(at))at=at.nextSibling;for(const n of list){if(n===at)at=at.nextSibling;else el.insertBefore(n,at)}};
