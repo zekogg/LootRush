@@ -485,7 +485,7 @@ async function newLockCode(env, day) {
   const { code } = await env.DB.prepare(
     "INSERT INTO daily_lock (date, code) VALUES (?, ?) ON CONFLICT (date) DO UPDATE SET code = code RETURNING code"
   ).bind(day.toISOString().slice(0, 10), String(1 + randomIndex(999)).padStart(3, "0")).first();
-  const text = `🔐 Daily Lock — ${day.toUTCString().slice(5, 11)}\n\nToday's code: <code>${code}</code>\n\n`
+  const text = `🔐 Daily Lock — ${day.toUTCString().slice(5, 11)}\n\nToday's code: <b>${code}</b>\n\n`
     + `🎁 Reward: ${LOCK_REWARD_GOLD} Gold\n👉 @Loot_RushBot`;
   try {
     const form = new FormData();
