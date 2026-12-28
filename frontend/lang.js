@@ -20,12 +20,12 @@
    MIN px). A box that is as wide as its text may grow while its row has room. Arabic and Persian keep the layout too: only the words run
    from right to left. */
 (function(){
-const L=window.LRLang,MIN=8,LOW=.66,RTL=/^(ar|fa)$/,AR=/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/,LAT=/[A-Za-z]/;
+const L=window.LRLang,MIN=8,LOW=.66,RTL=/^(ar|fa)$/,TALL=/^(hi|bn|th|my|zh)$/,AR=/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/,LAT=/[A-Za-z]/;
 /* never translated: what people wrote (names, tasks, addresses), the admin's pages */
 const SKIP='script,style,[translate=no],[dir=auto],bdi,.ws.ad,#tkEx .bd>b,#tkEx .bd>p,#tkPa .bd>b,#tkPa .bd>p,.fx-av,.fx-nm>b,.lb-av,.pp-av,.pp-ad,#pfName,#pfUser,#depAddr,#depMemo,#lgList';
 /* boxes that never change with a text inside: nothing above them is measured */
 const STOP='.view,.ws-sheet,.phone,.scroll,.stw,#games,.tk-pan,.bk,.wg';
-let lang='en',rtl=false,exact=new Map(),ctx=new Map(),pats=[],shapes=new Map(),plural=null;
+let lang='en',rtl=false,tall=false,exact=new Map(),ctx=new Map(),pats=[],shapes=new Map(),plural=null;
 const back=new Map(); /* our text → its English, for code that reads a text and writes it back */
 
 /* ---------- the dictionary ---------- */
@@ -45,7 +45,7 @@ const tr=(s,plain)=>{const e=exact.get(s);if(e!==undefined)return plain?build(e.
   const sh=s.replace(/\d+/g,'0');let p=shapes.get(sh),m=p&&p.re.exec(s);if(p===null)return null;
   if(!m){p=pats.find(q=>m=q.re.exec(s))||null;if(shapes.size>1500)shapes.clear();shapes.set(sh,p);if(!p)return null}
   const vals={};p.ks.forEach((k,i)=>{vals[k]=m[i+1]});return build(p.v,vals,plain)};
-const learn=(code,dict)=>{lang=code;rtl=RTL.test(code);exact=new Map();ctx=new Map();pats=[];shapes=new Map();
+const learn=(code,dict)=>{lang=code;rtl=RTL.test(code);tall=TALL.test(code);exact=new Map();ctx=new Map();pats=[];shapes=new Map();
   try{plural=new Intl.PluralRules(code)}catch(_){plural=null}
   for(const k in dict){const v=dict[k],at=/^(.+)@([a-zA-Z]\w*)$/.exec(k);
     if(at&&!/[ ]/.test(at[2])){const c=ctx.get(at[1])||{};c[at[2]]=v;ctx.set(at[1],c);continue}
@@ -99,10 +99,12 @@ const size=(m,k)=>{const u=m.u;if(u._f)restore(u);u._r=k;if(k>=1)return;u._f=[];
   for(const [e,fs,lh] of m.els){const was=[e.style.fontSize,e.style.lineHeight];e.style.lineHeight=lh+'px';e.style.fontSize=(fs*k).toFixed(2)+'px';u._f.push([e,e.style.fontSize,lh,was])}};
 const english=(m,on)=>{for(const el of m.ts){if(on){el._t.more.forEach(n=>n.remove());arrange(el,el._t.nodes)}else arrange(el,el._t.out)}
   for(const n of m.txt){const d=on?n._s:n._o;if(n.data!==d)n.data=d}};
-/* Arabic letters reach lower than Latin ones: a box that hides what sticks out, or paints its letters with its background, gets a little room inside, taken back from the margin, so the dots
+/* Arabic and Indian letters reach lower than Latin ones: a box that hides what sticks out, or paints its letters with its background, gets a little room inside, taken back from the margin, so the dots
    under a letter are not cut and the box stays as high as it was */
 const roomBelow=u=>{if(u._c)return;const c=getComputedStyle(u),fs=parseFloat(c.fontSize);if(c.overflowY==='visible'&&!/text/.test(c.webkitBackgroundClip)||/^(auto|scroll)$/.test(c.overflowY)||parseFloat(c.paddingBottom)>=fs*.35)return;
   u._c=[u.style.paddingBottom,u.style.marginBottom];const h=u.offsetHeight,mb=parseFloat(c.marginBottom)||0,d=Math.ceil(fs*.35);u.style.paddingBottom=parseFloat(c.paddingBottom)+d+'px';const g=u.offsetHeight-h;if(g)u.style.marginBottom=mb-g+'px'};
+/* the fonts of the phone for Hindi, Bengali, Thai, Burmese and Chinese have higher lines than Inter: a text without a line height of its own gets the one Inter gives it */
+const lines=e=>{if(e._h!==undefined)return;const c=getComputedStyle(e);if(c.lineHeight!=='normal')return;const fs=parseFloat(c.fontSize);e._h=e.style.lineHeight;e.style.lineHeight=(Math.round(fs*.96875)+Math.round(fs*.2412))/fs};
 const rng=document.createRange();
 /* what must not get bigger: [height, how much its content sticks out] */
 const box=(e,seen)=>{let b=seen.get(e);if(!b)seen.set(e,b=[e.offsetHeight||0,Math.max(0,e.scrollWidth-e.clientWidth)]);return b};
@@ -114,11 +116,11 @@ const over=(a,b)=>a[0]>b[0]||a[1]>b[1]+1,own=m=>over(m.now.own,m.en.own)||m.now.
 const readAll=ms=>{const seen=new Map();ms.forEach(m=>{m.now=read(m,seen)})};
 const fit=()=>{raf=0;changes(mo.takeRecords());if(!queue.size)return;const us=new Set(),ms=[];
   for(const e of queue){if(!e.isConnected)continue;if(!e.getClientRects().length){if(e.textContent)wait.add(e);continue}us.add(boxOf(e))}queue.clear();
-  if(rtl)us.forEach(roomBelow);
+  if(rtl||tall)us.forEach(roomBelow);
   for(const u of us){const key=gen+innerWidth+u.textContent.replace(/\d/g,'0');if(u._k===key&&!u._f?.some(([e,fs])=>e.style.fontSize!==fs))continue;u._k=key;if(u._f)restore(u);
     const w=document.createTreeWalker(u,4),els=new Set(),m={u,ts:[],txt:[],els:[],by:[]};let changed=false;
     while(w.nextNode()){const n=w.currentNode;if(n._o===undefined&&!n.data.trim())continue;const p=n.parentElement;if(p!==u&&boxOf(p)!==u)continue;els.add(p);if(n._o!==undefined&&n._o!==n._s){changed=true;m.txt.push(n)}if(p._t&&!m.ts.includes(p))m.ts.push(p)}
-    if(!changed)continue;els.add(u);const cu=getComputedStyle(u),f=k=>parseFloat(cu[k])||0;m.cut=rtl&&cu.textOverflow==='ellipsis';const p0=u.tagName==='BUTTON'?6:0;m.pad=[Math.max(p0,f('paddingLeft')+f('borderLeftWidth')),Math.max(p0,f('paddingRight')+f('borderRightWidth'))];
+    if(!changed)continue;els.add(u);if(tall)els.forEach(lines);const cu=getComputedStyle(u),f=k=>parseFloat(cu[k])||0;m.cut=rtl&&cu.textOverflow==='ellipsis';const p0=u.tagName==='BUTTON'?6:0;m.pad=[Math.max(p0,f('paddingLeft')+f('borderLeftWidth')),Math.max(p0,f('paddingRight')+f('borderRightWidth'))];
     for(const e of els){const c=getComputedStyle(e),fs=parseFloat(c.fontSize);m.els.push([e,fs,parseFloat(c.lineHeight)||Math.round(fs*121)/100])}
     m.lo=Math.min(1,Math.max(LOW,MIN/Math.min(...m.els.map(e=>e[1]))));
     for(let p=u,i=0;i<4&&!p.matches(STOP)&&(p=p.parentElement);i++){if(p.matches(STOP))break;m.by.push(p);const c=p.childElementCount<13&&getComputedStyle(p);if(c&&/flex|grid/.test(c.display)&&!/column/.test(c.flexDirection))for(const c of p.children)if(c!==u&&c.offsetHeight!==undefined&&!m.by.includes(c))m.by.push(c)}
@@ -146,7 +148,7 @@ let wide=innerWidth,ft=0;addEventListener('resize',()=>{if(innerWidth!==wide){wi
 document.fonts&&document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{clearTimeout(ft);ft=setTimeout(again,150)});
 /* back to the English page */
 const clear=()=>{mo.disconnect();wait.clear();queue.clear();const w=document.createTreeWalker(document.body,5),ts=[],txt=[];
-  while(w.nextNode()){const n=w.currentNode;if(n.nodeType===3){if(n._o!==undefined)txt.push(n)}else{if(n._f)restore(n);if(n._c){n.style.paddingBottom=n._c[0];n.style.marginBottom=n._c[1];n._c=null}n._k=n._bad=undefined;if(n._t)ts.push(n);if(n._po){n.setAttribute('placeholder',n._ps);n._po=n._ps=undefined}}}
+  while(w.nextNode()){const n=w.currentNode;if(n.nodeType===3){if(n._o!==undefined)txt.push(n)}else{if(n._f)restore(n);if(n._c){n.style.paddingBottom=n._c[0];n.style.marginBottom=n._c[1];n._c=null}if(n._h!==undefined){n.style.lineHeight=n._h;n._h=undefined}n._k=n._bad=undefined;if(n._t)ts.push(n);if(n._po){n.setAttribute('placeholder',n._ps);n._po=n._ps=undefined}}}
   ts.forEach(undo);txt.forEach(n=>{if(n.data===n._o&&n._s!==undefined)n.data=n._s;n._s=n._o=undefined})};
 /* the whole page at once. t = for texts outside the page: Telegram's windows, shared messages, drawings */
 L.use=(code,dict)=>{clear();if(code==='en'){lang='en';L.t=s=>s;return}
