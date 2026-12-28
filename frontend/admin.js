@@ -143,7 +143,7 @@ const lists={ban:['Banned Users','Hide Banned Users'],tasks:['Show Tasks','Hide 
 const listBtn=k=>btn('list',lists[k][0],'o',`data-k="${k}" id="adL-${k}" aria-expanded="false"`);
 $('#wsAd .ad-in').innerHTML=`
 <div id="adHome"><div class="ad-f">${inp('adFind','Find User: Telegram ID',NUM+' aria-label="Find User: Telegram ID"')}${btn('find','Search')}</div>
-${tiles('Manage',['cast','tasks','promo','link'],'w')}${tiles('Requests',['amb','orders','wd'])}${tiles('Players',['stats','ban','phone'])}</div>
+${tiles('Manage',['promo','tasks','cast','link'],'w')}${tiles('Requests',['amb','orders','wd'])}${tiles('Players',['stats','ban','phone'])}</div>
 <section class="ad-c" data-s="stats" hidden><div id="adS-stats"></div></section>
 <section class="ad-c" data-s="find" hidden><div id="adUl"></div>
  <div id="adRes" hidden><div class="ad-nm" id="adName">—</div>
