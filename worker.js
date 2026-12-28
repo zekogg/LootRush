@@ -304,11 +304,13 @@ async function handleGetUser(request, env, url, ctx) {
       },
       ambassador: {
         min: AMBASSADOR_MIN_GOLD, max: AMBASSADOR_MAX_GOLD, members: AMBASSADOR_MEMBERS,
-        min_hours: AMBASSADOR_MIN_AGE_MS / 3600000, max_days: AMBASSADOR_MAX_AGE_MS / 86400000,
-        // the number on the admin's icon: posts waiting for an answer. Only the admin's own account asks for it
-        waiting: telegramId === ADMIN_TELEGRAM_ID
-          ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM ambassador_requests WHERE status = 'review'").first()).n : undefined
+        min_hours: AMBASSADOR_MIN_AGE_MS / 3600000, max_days: AMBASSADOR_MAX_AGE_MS / 86400000
       },
+      // the numbers in the admin panel and on its icon: posts and orders waiting for an answer. Only the admin's own account asks for them
+      admin_waiting: telegramId === ADMIN_TELEGRAM_ID ? await env.DB.prepare(
+        `SELECT (SELECT COUNT(*) FROM ambassador_requests WHERE status = 'review') AS posts,
+                (SELECT COUNT(*) FROM promo_orders WHERE status IN ('pending', 'publishing')) AS orders`
+      ).first() : undefined,
       friends: {
         join: FRIEND_JOIN_GOLD, active: FRIEND_ACTIVE_GOLD, percent: FRIEND_TASKS_PERCENT, ads: FRIEND_ACTIVE_ADS, min: FRIENDS_MIN_CLAIM,
         // the app asks for the totals only when the ones it keeps are older than 10 minutes
