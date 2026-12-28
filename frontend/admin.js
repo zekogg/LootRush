@@ -32,7 +32,7 @@ const css=document.createElement('style');css.textContent=`
 .ad-h{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:800 15.5px var(--font)}
 .ad-h i{flex:none;width:32px;height:32px;border-radius:11px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 26%,transparent)}.ad-h svg{width:17px;height:17px}
 .ad svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.ad-c>.ad-l:first-child,.ad-c>.ad-b:first-child{margin-top:0!important}.ad-l{display:block;margin:12px 2px 6px;color:var(--hint);font:700 11.5px var(--font);letter-spacing:.02em}.ad-h+.ad-l,.ad-g .ad-l,.ad-f1{margin-top:0}
+.ad-c>.ad-l:first-child,.ad-c>.ad-b:first-child{margin-top:0!important}.ad-l{display:block;margin:12px 2px 6px;color:var(--hint);font:700 11.5px var(--font);letter-spacing:.02em}.ad-g .ad-l{margin-top:0}
 .ad-i{display:block;box-sizing:border-box;width:100%;height:44px;padding:0 12px;border:1px solid #2c3747;border-radius:13px;outline:0;background:#0f141b;color:#fff;font:600 14px var(--font);-webkit-appearance:none;appearance:none;transition:border-color .15s}
 .ad-i::placeholder{color:#5d6a7c}.ad-i:focus{border-color:#2f88e6}
 /* currency: the field itself drops down, its list joined under it and floating over what follows (nothing moves) */
