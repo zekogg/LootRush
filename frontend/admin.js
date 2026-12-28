@@ -53,6 +53,7 @@ const css=document.createElement('style');css.textContent=`
 .ad-p{padding:11px 12px 12px;border-radius:14px;background:#18212c;border:1px solid rgba(255,255,255,.05)}.ad-ph{display:flex;justify-content:space-between;gap:8px;color:var(--hint);font:600 11px var(--font)}.ad-ph span:last-child{text-align:right}
 .ad-p b.t{display:block;margin-top:7px;font:800 14px/1.3 var(--font);overflow-wrap:anywhere}.ad-p p{margin:3px 0 0;color:#aab5c4;font:500 12.5px/1.4 var(--font);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .ad-ln{display:block;margin-top:6px;color:#7fc4ff;font:600 12px/1.4 var(--font);overflow-wrap:anywhere;text-align:left}.ad-m{margin-top:7px;color:var(--hint);font:600 11.5px var(--font)}.ad-m b{color:#fff}.ad-im{display:block;max-width:100%;max-height:150px;margin-top:8px;border-radius:10px}
+.ad-gp{cursor:pointer}.ad-gp .ad-p{margin-top:12px;padding:11px 0 0;border:0;border-top:1px solid rgba(255,255,255,.09);border-radius:0;background:none;cursor:auto}.ad-gp .ad-fo .t{flex:1;min-width:0;margin:0}.ad-gp>.ad-u{margin-top:5px;font:600 12px var(--font)}.ad-gp .spin{margin:12px auto 2px}
 .ad-am{margin-top:8px;padding:1px 10px;border-radius:11px;background:#141c26}.ad-am .ad-r{padding:7px 0}.ad-p .ad-g{margin-top:11px}.ad-p .ad-i{margin-top:11px}.ad-p .ad-b{min-height:38px;font-size:13px}
 .ad-up{display:flex;align-items:center;gap:10px}.ad-pv{flex:none;width:56px;height:56px;border-radius:16px;border:1.5px dashed #3a4658;box-sizing:border-box;background:center/cover no-repeat;display:grid;place-items:center;color:#5d6a7c}.ad-pv svg{width:22px;height:22px}.ad-pv.has{border-style:solid}.ad-pv.has svg{display:none}.ad-up .ad-b{margin-top:0;cursor:pointer}
 .ad-bb{padding:10px;border-radius:14px;background:#18212c;margin-bottom:9px}.ad-bb>.ad-i{margin-top:8px}
@@ -211,7 +212,7 @@ async function link(a,b,from,tapped=now){const p=await api('linked/check',{a,b})
  ask(`Link these two accounts?\n\n✅ ${n(p.older)} is older and keeps playing\n⛔ ${n(p.newer)} can no longer enter`,async()=>{await api('linked/link',{a,b});if(!from){$('#adLkA').value='';$('#adLkB').value=''}await lkDone('Accounts linked',from)},tapped)}
 
 /* ---------- lists ---------- */
-const drawAmb=()=>{$('#adAmb').innerHTML=ambs.length?ambs.map(ambCard).join(''):none('No requests')},
+const drawAmb=()=>{const l=aTab==='paid'?ambU.map(ambUser):ambs.map(r=>ambCard(r));$('#adAmb').innerHTML=l.join('')||none('No requests')},
  drawOrders=()=>{$('#adOrders').innerHTML=orders.length?orders.map(orderCard).join(''):none('No orders')};
 /* ---------- Statistics: Section Cache (index.html), 10 minutes, also after the bot is closed and whatever is done meanwhile: each read
    goes over all the players ---------- */
@@ -244,7 +245,7 @@ const fill={
  async tasks(){const t=tTab,d=await list('tasks',{section:t});if(t!==tTab)return;const l=tasks=d.items;tabs('adTT',tTab);$('#adTasks').innerHTML=l.length?l.map(t=>`<div class="ad-t">${t.icon?`<img src="${esc(t.icon)}" alt="">`:`<i>${ic('tasks')}</i>`}<div><b>${esc(t.title)}</b><span>+${num(t.reward)} Gold · ${num(t.claims_count)}${t.max_claims?'/'+num(t.max_claims):''} claims</span></div><div class="ad-a"><button type="button" data-a="tpin" data-id="${t.id}" data-on="${t.pinned_at?'':1}" class="${t.pinned_at?'on':''}" aria-label="${t.pinned_at?'Unpin':'Pin to top'}">${ic('pin')}</button><button type="button" data-a="tedit" data-id="${t.id}" aria-label="Edit">${ic('edit')}</button><button type="button" class="x" data-a="tdel" data-id="${t.id}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No tasks yet')},
  async promo(){const l=(await list('promo')).items;$('#adS-promo').innerHTML=l.length?l.map(c=>`<div class="ad-t"><div><b>${esc(c.code)}</b><span>+${c.currency==='usdt'?usdt(c.reward):num(c.reward)+' Gold'} · ${num(c.uses_count)}${c.max_uses?'/'+num(c.max_uses):''} uses</span></div><div class="ad-a"><button type="button" class="x" data-a="pdel" data-id="${esc(c.code)}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No promo codes yet')},
  async links(){const l=(await list('links')).items;$('#adS-links').innerHTML=l.length?l.map(k=>`<div class="ad-t"><div><b>${esc(k.name)}</b><span class="ad-u" data-a="lcopy" data-id="${esc(k.code)}">${esc((TRK+k.code).slice(8))}</span><span>New Users: ${num(k.users)} · Active: ${num(k.active)}</span><span>Ads by Active: ${num(k.active_ads)} · Ads by Inactive: ${num(k.ads-k.active_ads)}</span><span>Total Ads: ${num(k.ads)} · ${day(k.created_at)}</span></div><div class="ad-a"><button type="button" data-a="lcopy" data-id="${esc(k.code)}" aria-label="Copy">${ic('copy')}</button><button type="button" class="x" data-a="ldel" data-id="${esc(k.code)}" aria-label="Delete">${ic('del')}</button></div></div>`).join(''):none('No tracking links yet')},
- async amb(){const t=aTab,d=await list('ambassador',{tab:t});if(t!==aTab)return;ambs=d.items;ambNow=d.now;if(t==='review')waiting(ambs.length);tabs('adAT',t);drawAmb()},
+ async amb(){const t=aTab,d=await list('ambassador',{tab:t});if(t!==aTab)return;ambs=t==='paid'?[]:d.items;ambU=t==='paid'?d.items.map(u=>({...u})):[];ambNow=d.now;if(t==='review')waiting(ambs.length);tabs('adAT',t);drawAmb()},
  async orders(){const t=oTab,d=await list('orders',{tab:t});if(t!==oTab)return;orders=d.items;tabs('adOT',t);drawOrders()},
  async bch(){const l=(await api('broadcast/history')).history;$('#adS-bch').innerHTML=l.length?l.map(h=>`<div class="ad-p"><div class="ad-ph"><span>#${h.seq} Broadcast · ${new Date(h.started_at).toISOString().slice(0,16).replace('T',' ')} UTC · ${mins(h.active_ms)}</span><span class="${h.result==='done'?'ad-ok':'ad-no'}">${h.result==='done'?'Done':'Cancelled'}</span></div><b class="t">${h.promo_id?'Paid ad #'+h.promo_id:KIND[h.kind]||'Message'}${h.excerpt?' · '+esc(h.excerpt):''}</b><div class="ad-m">Delivered ${num(h.sent)} · Blocked ${num(h.blocked)} · Failed ${num(h.failed)} · Uncertain ${num(h.uncertain)}${h.skipped?' · Skipped '+num(h.skipped):''}</div></div>`).join(''):none('No broadcasts yet')}};
 const tabs=(box,k)=>document.querySelectorAll('#'+box+' button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
@@ -255,18 +256,26 @@ const load=async k=>{const [b,t,tab]=BOX[k]||['#adS-'+k],box=$(b),at=t&&tab();bo
 const reShow=k=>{if(!$('#adS-'+k).hidden)return fill[k]()};
 
 /* ---------- The Ambassador ---------- */
-/* ambs: the list as loaded, ambNow: the server's time then; aAsk = {id, a:'ok'|'no', force}: the card whose amount or reason is being typed; force = pay although the post is gone */
-let ambs=[],ambNow=0,aTab='review',aAsk=null,waiting=()=>{};
+/* ambs: the requests as loaded, ambNow: the server's time then; ambU: the players of Approved, each with open and, once opened, list (its posts, also in ambs); aAsk = {id, a:'ok'|'no', force}: the card whose amount or reason is being typed; force = pay although the post is gone */
+let ambs=[],ambU=[],ambNow=0,aTab='review',aAsk=null,waiting=()=>{};
 const PLAT={telegram:'Telegram',x:'X',youtube:'YouTube'},GMIN=500,GMAX=2e5;
 const agoH=t=>{const h=Math.max(0,Math.floor((ambNow-t)/36e5));return h<24?h+'h ago':Math.floor(h/24)+'d '+h%24+'h ago'};
-function ambCard(r){const ask=aAsk&&aAsk.id===r.id?aAsk.a:'',row=(a,b,x='')=>`<div class="ad-r"><span>${a}</span><span class="${x}">${b}</span></div>`,know=n=>n==null?['Check it yourself','ad-wt']:[num(n)];
- return `<div class="ad-p"><div class="ad-ph"><span>#${r.id} · ${PLAT[r.platform]} · ${r.kind==='video'?'Video':'Post'} · ${day(r.created_at)}</span><button type="button" class="ad-u" data-a="finduser" data-id="${r.telegram_id}">${r.username?esc(r.username)+' · ':''}${r.telegram_id}</button></div><b class="t">${esc(r.channel||'Channel not known')}</b><button class="ad-ln" type="button" data-a="alink" data-id="${r.id}">${esc(r.link)}</button>`+
-  (r.status==='paid'?`<div class="ad-m">Paid <b>${num(r.reward_gold)}</b> Gold · ${usd(r.reward_gold*10)}</div>`:r.status==='rejected'?`<p class="ad-n ad-no">${r.reason?'Reason: '+esc(r.reason):'No reason given'}</p>`:
+/* who came from the post: counted from it until 7 days later or the player's next post (since, until); their ads go on being counted */
+const short=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+function ambCard(r,own){const ask=aAsk&&aAsk.id===r.id?aAsk.a:'',row=(a,b,x='')=>`<div class="ad-r"><span>${a}</span><span class="${x}">${b}</span></div>`,know=n=>n==null?['Check it yourself','ad-wt']:[num(n)],
+  came=()=>row('New friends from this post',num(r.friends))+row('Active',`<b class="ad-ok">${num(r.active)}</b> · ${num(r.active_ads)} ads`)+row('Not active',`${num(r.friends-r.active)} · ${num(r.ads-r.active_ads)} ads`)+row('Total ads',num(r.ads))+row('Counted',`${short(r.since)} → ${r.until>ambNow?'now':short(r.until)}`);
+ return `<div class="ad-p"><div class="ad-ph"><span>#${r.id} · ${PLAT[r.platform]} · ${r.kind==='video'?'Video':'Post'} · ${day(r.created_at)}</span>${own?'':ambWho(r)}</div><b class="t">${esc(r.channel||'Channel not known')}</b><button class="ad-ln" type="button" data-a="alink" data-id="${r.id}">${esc(r.link)}</button>`+
+  (r.status==='paid'?`<div class="ad-m">Paid <b>${num(r.reward_gold)}</b> Gold · ${usd(r.reward_gold*10)}</div><div class="ad-am">${came()}</div>`:r.status==='rejected'?`<p class="ad-n ad-no">${r.reason?'Reason: '+esc(r.reason):'No reason given'}</p>`:
   '<div class="ad-am">'+(r.platform==='telegram'?row('Members',...know(r.members))+(r.views==null?row('Views',...know(null)):row('Views',num(r.views)+(r.members?` · ${(r.views/r.members*100).toFixed(r.views/r.members<.1?1:0)}%`:''))):'')+
-   (r.posted_at?row('Posted',agoH(r.posted_at)):row('Posted',...know(null)))+row('Invite link',...(r.invite_found?['✓ In the post','ad-ok']:know(null)))+row('New friends since the post',`${num(r.friends)} · <b class="ad-ok">${num(r.active)} active</b>`)+
+   (r.posted_at?row('Posted',agoH(r.posted_at)):row('Posted',...know(null)))+row('Invite link',...(r.invite_found?['✓ In the post','ad-ok']:know(null)))+came()+
    row('Paid before',r.paid_count?`${num(r.paid_count)} ${r.paid_count===1?'request':'requests'} · ${num(r.paid_gold)} Gold`:'Never')+'</div>'+
   (ask==='ok'?`${inp('adPay','Gold: 500 to 200,000',NUM+' aria-label="Gold" maxlength="7"')}<p class="ad-n" id="adPayV">Type the amount</p><div class="ad-g">${btn('aoff','Cancel','o')}${btn('apay','Pay','g',`data-id="${r.id}" id="adPayB" disabled`)}</div>`:
    ask==='no'?`${inp('adANo','Reason (the player sees it)','maxlength="200" aria-label="Reason"')}<div class="ad-g">${btn('aoff','Cancel','o')}${btn('ano','Reject','r',`data-id="${r.id}"`)}</div>`:`<div class="ad-g">${btn('aokon','Approve','g',`data-id="${r.id}"`)}${btn('anoon','Reject','r',`data-id="${r.id}"`)}</div>`))+'</div>'}
+const ambWho=r=>`<button type="button" class="ad-u" data-a="finduser" data-id="${r.telegram_id}">${r.username?esc(r.username)+' · ':''}${r.telegram_id}</button>`;
+/* Approved: one card for each player; its posts are asked for when it is opened */
+function ambUser(u){const l=u.list,sum=k=>num(l.reduce((a,r)=>a+r[k],0));
+ return `<div class="ad-p ad-gp" data-a="afold" data-id="${u.telegram_id}"><button type="button" class="ad-fo" data-a="afold" data-id="${u.telegram_id}" aria-expanded="${!!u.open}"><b class="t">${esc(u.channel||'Channel not known')}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15l6-5.5"/></svg></button>${ambWho(u)}<div class="ad-m">${num(u.posts)} post${u.posts===1?'':'s'} · <b>${num(u.gold)}</b> Gold · last ${short(u.created_at)}</div>`+
+  (!u.open?'':!l?circle:(l.length>1?`<div class="ad-m">${l.length<u.posts?`Last ${l.length} posts`:'All posts'}: <b>${sum('friends')}</b> friends · <b class="ad-ok">${sum('active')}</b> active · <b>${sum('ads')}</b> ads</div>`:'')+`<div data-a="keep">${l.map(r=>ambCard(r,true)).join('')}</div>`)+'</div>'}
 /* the amount as it is typed: digits only, its value in USDT under it */
 const payGold=()=>+val('adPay').replace(/\D/g,'')||0;
 $('#wsAd').addEventListener('input',e=>{if(e.target.id!=='adPay')return;const n=payGold(),ok=n>=GMIN&&n<=GMAX;aAsk.force=false;set('adPayV',!n?'Type the amount':ok?`${num(n)} Gold = ${usd(n*10)}`:`From ${num(GMIN)} to ${num(GMAX)} Gold`);$('#adPayB').disabled=!ok;set('adPayB',ok?'Pay '+num(n):'Pay')});
@@ -358,6 +367,9 @@ const A={
  resend:async()=>{const r=await api('withdraw/resend');toast(r.found?`Sent ${r.sent} of ${r.found}`:'No stuck withdrawals')},
  otab:b=>{oTab=b.dataset.k;rejecting=null;return load('orders')},olink:b=>{const o=orders.find(x=>x.id===+b.dataset.id);openLink(o.type==='task'?o.link:o.button_url)},
  aokon:b=>{aAsk={id:+b.dataset.id,a:'ok'};drawAmb();$('#adPay').focus()},anoon:b=>{aAsk={id:+b.dataset.id,a:'no'};drawAmb();$('#adANo').focus()},aoff:()=>{aAsk=null;drawAmb()},
+ keep(){}, /* a tap inside an opened post does not close it */
+ afold:async b=>{const u=ambU.find(x=>x.telegram_id===+b.dataset.id);if(!u)return;u.open=!u.open;drawAmb();if(!u.open||u.list)return;
+  try{const d=await list('ambassador',{tab:'paid',user:u.telegram_id});u.list=d.items;ambs=ambs.concat(d.items)}catch(e){u.open=false;throw e}finally{if(ambU.includes(u))drawAmb()}},
  atab:b=>{aTab=b.dataset.k;aAsk=null;return load('amb')},alink:b=>openLink(ambs.find(x=>x.id===+b.dataset.id).link),
  apay:async b=>{const gold=payGold();try{await api('ambassador/resolve',{id:+b.dataset.id,action:'pay',gold,force:!!aAsk.force})}
   catch(e){if(e.message==='post_gone'){aAsk.force=true;set('adPayV','The post was deleted or the invite link was removed. Tap Pay again to pay anyway, or Cancel and Reject.')}throw e}

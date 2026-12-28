@@ -3310,6 +3310,7 @@ const AMBASSADOR_MEMBERS = 1000; // more than
 const AMBASSADOR_MIN_AGE_MS = 8 * 60 * 60 * 1000;
 const AMBASSADOR_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 const AMBASSADOR_EVERY_MS = 72 * 60 * 60 * 1000; // for the player and for the channel; a rejected request does not count
+const AMBASSADOR_COUNT_MS = 7 * 24 * 60 * 60 * 1000; // the admin sees the friends who came this long after the post
 const AMBASSADOR_LIST = 10; // the player's newest requests
 const AMBASSADOR_PAGE_TIMEOUT_MS = 8000;
 
@@ -3471,20 +3472,41 @@ async function handleAmbassadorSend(request, env, send) {
   return jsonResponse(await ambassadorMine(env, telegramId));
 }
 
-// ambassador {tab}: review (oldest first), paid or rejected. friends: the players who came by this player's invite link since the
-// post (or in the 72 hours before the request, when its time is not known), active: how many of them are active
+// ambassador {tab: 'paid'}: the players whose posts were paid, the last paid post first, without friends: those are counted only for
+// the player who is opened, {tab: 'paid', user}: that player's posts, the newest first
+// ambassador {tab: 'review'} (oldest first) or 'rejected'. Posts in review and paid ones with friends: the players who came by this player's invite
+// link from the post (or from 72 hours before the request, when its time is not known) until AMBASSADOR_COUNT_MS later or the
+// player's next post that was not rejected; active: how many of them are active; ads: all their ads until now, active_ads: of the active ones
 async function adminAmbassadorList(env, body) {
   const tab = body.tab === "paid" || body.tab === "rejected" ? body.tab : "review";
-  const since = `COALESCE(r.posted_at, r.created_at - ${AMBASSADOR_EVERY_MS})`;
-  const friends = `FROM users f WHERE f.referred_by = r.telegram_id AND f.linked_to IS NULL AND f.created_at >= ${since}`;
-  const result = await env.DB.prepare(
-    `SELECT r.*, u.username${tab === "review" ? `, (SELECT COUNT(*) ${friends}) AS friends,
-            (SELECT COALESCE(SUM${FRIEND_ACTIVE}, 0) ${friends}) AS active,
-            (SELECT COUNT(*) FROM ambassador_requests p WHERE p.telegram_id = r.telegram_id AND p.status = 'paid') AS paid_count,
-            (SELECT COALESCE(SUM(p.reward_gold), 0) FROM ambassador_requests p WHERE p.telegram_id = r.telegram_id AND p.status = 'paid') AS paid_gold` : ""}
-     FROM ambassador_requests r LEFT JOIN users u ON u.telegram_id = r.telegram_id
-     WHERE r.status = ? ORDER BY r.id ${tab === "review" ? "ASC" : "DESC"} LIMIT 30`
-  ).bind(tab).all();
+  const since = (r) => `COALESCE(${r}.posted_at, ${r}.created_at - ${AMBASSADOR_EVERY_MS})`;
+  const order = tab === "review" ? "ASC" : "DESC";
+  if (tab === "paid" && !isId(body.user)) {
+    // channel and created_at: SQLite takes them from the row of MAX(id)
+    const { results } = await env.DB.prepare(
+      `SELECT g.*, u.username FROM (
+         SELECT telegram_id, COUNT(*) AS posts, SUM(reward_gold) AS gold, MAX(id) AS last_id, channel, created_at
+         FROM ambassador_requests WHERE status = 'paid' GROUP BY telegram_id ORDER BY last_id DESC LIMIT 30
+       ) g LEFT JOIN users u ON u.telegram_id = g.telegram_id ORDER BY g.last_id DESC`
+    ).all();
+    return jsonResponse({ items: results, now: Date.now() });
+  }
+  const list = `FROM ambassador_requests r LEFT JOIN users u ON u.telegram_id = r.telegram_id
+       WHERE ${tab === "paid" ? "+r.status = ?1 AND r.telegram_id = ?2" : "r.status = ?1"} ORDER BY r.id ${order} LIMIT 30`;
+  const result = await env.DB.prepare(tab === "rejected" ? `SELECT r.*, u.username ${list}` :
+    `WITH l AS (
+       SELECT r.*, u.username, ${since("r")} AS since,
+         MIN(${since("r")} + ${AMBASSADOR_COUNT_MS}, COALESCE((SELECT ${since("n")} FROM ambassador_requests n
+           WHERE n.telegram_id = r.telegram_id AND n.id > r.id AND n.status != 'rejected' ORDER BY n.id LIMIT 1), ${Number.MAX_SAFE_INTEGER})) AS until
+         ${tab === "review" ? `, (SELECT COUNT(*) FROM ambassador_requests p WHERE p.telegram_id = r.telegram_id AND p.status = 'paid') AS paid_count,
+         (SELECT COALESCE(SUM(p.reward_gold), 0) FROM ambassador_requests p WHERE p.telegram_id = r.telegram_id AND p.status = 'paid') AS paid_gold` : ""}
+       ${list})
+     SELECT l.*, COUNT(f.telegram_id) AS friends, COALESCE(SUM(f.active), 0) AS active,
+       COALESCE(SUM(f.ads_watched), 0) AS ads, COALESCE(SUM(f.ads_watched * f.active), 0) AS active_ads
+     FROM l LEFT JOIN (SELECT telegram_id, referred_by, created_at, ads_watched, ${FRIEND_ACTIVE} AS active FROM users WHERE linked_to IS NULL) f
+       ON f.referred_by = l.telegram_id AND f.created_at >= l.since AND f.created_at < l.until
+     GROUP BY l.id ORDER BY l.id ${order}`
+  ).bind(...(tab === "paid" ? [tab, body.user] : [tab])).all();
   return jsonResponse({ items: result.results, now: Date.now() });
 }
 // ambassador/resolve {id, action: 'pay', gold, force} or {id, action: 'reject', reason}. Before it is paid, a Telegram post is read
