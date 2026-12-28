@@ -135,15 +135,16 @@ const fail=e=>toast(e&&(e.message==='telegram'?'Telegram refused: '+(e.data.desc
 
 /* ---------- the panel ---------- */
 const CUR={gold:'<span class="goldCoin"></span>Gold',usdt:'<span class="usdtCoin"></span>USDT'};
-/* sections: their color and name. Those of OPEN show their list at once, the others have a button for it; Broadcast is a page of its own */
-const SEC={cast:['#c026d3','Broadcast'],tasks:['#a98bff','Tasks'],promo:['#ffcf4a','Promo Codes'],link:['#3dc9ff','Tracking Links'],amb:['#ff8fc4','The Ambassador'],orders:['#5b8cff','Users Promo Orders'],wd:['#cfd8e3','Stuck Withdrawals'],
+/* sections: their color and name (and the icon's own color, where it is lighter than its box). Those of OPEN show their list at once, the others have a button for it; Broadcast is a page of its own */
+const SEC={cast:['#c026d3','Broadcast','#d04be0'],tasks:['#a98bff','Tasks'],promo:['#ffcf4a','Promo Codes'],link:['#3dc9ff','Tracking Links'],amb:['#ff8fc4','The Ambassador'],orders:['#5b8cff','Users Promo Orders'],wd:['#cfd8e3','Stuck Withdrawals'],
  stats:['#3ddc96','Statistics'],ban:['#ff5a6a','Ban User'],phone:['#ffa24a','Linked Accounts'],find:['#5ec4f3','Find User']},OPEN=['amb','orders','stats'];
-const tiles=(t,l,w='')=>`<div class="ah-l">${t}</div><div class="ah-g ${w}">${l.map(k=>`<button class="ah-t" type="button" data-a="go" data-k="${k}" style="--c:${SEC[k][0]}"><i>${ic(k)}</i><span>${SEC[k][1]}</span></button>`).join('')}</div>`;
+const box=k=>`<i style="--c:${SEC[k][0]}${SEC[k][2]?';color:'+SEC[k][2]:''}">${ic(k)}</i>`;
+const tiles=(t,l,w='')=>`<div class="ah-l">${t}</div><div class="ah-g ${w}">${l.map(k=>`<button class="ah-t" type="button" data-a="go" data-k="${k}">${box(k)}<span>${SEC[k][1]}</span></button>`).join('')}</div>`;
 const lists={ban:['Banned Users','Hide Banned Users'],tasks:['Show Tasks','Hide Tasks'],promo:['Show History','Hide History'],links:['Show Links','Hide Links'],bch:['Show History','Hide History'],linked:['Show Linked Accounts','Hide Linked Accounts']};
 const listBtn=k=>btn('list',lists[k][0],'o',`data-k="${k}" id="adL-${k}" aria-expanded="false"`);
 $('#wsAd .ad-in').innerHTML=`
 <div id="adHome"><div class="ad-f">${inp('adFind','Find User: Telegram ID',NUM+' aria-label="Find User: Telegram ID"')}${btn('find','Search')}</div>
-${tiles('Manage',['promo','tasks','cast','link'],'w')}${tiles('Requests',['amb','orders','wd'])}${tiles('Players',['stats','ban','phone'])}</div>
+${tiles('Manage',['promo','tasks','link','cast'],'w')}${tiles('Requests',['amb','orders','wd'])}${tiles('Players',['stats','ban','phone'])}</div>
 <section class="ad-c" data-s="stats" hidden><div id="adS-stats"></div></section>
 <section class="ad-c" data-s="find" hidden><div id="adUl"></div>
  <div id="adRes" hidden><div class="ad-nm" id="adName">—</div>
@@ -191,7 +192,7 @@ $('#wsAb .ad-in').innerHTML=`
 const pn=$('#wsAd'),sheet=pn.querySelector('.ws-sheet'),GRID='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7.2" height="7.2" rx="2.2"/><rect x="13.3" y="3.5" width="7.2" height="7.2" rx="2.2"/><rect x="3.5" y="13.3" width="7.2" height="7.2" rx="2.2"/><rect x="13.3" y="13.3" width="7.2" height="7.2" rx="2.2"/></svg>';
 let path=[],homeTop=0;const here=()=>path[path.length-1];
 for(const w of [pn,$('#wsAb')])w.querySelector('.ws-hd').insertAdjacentHTML('beforeend',`<button class="ad-gd" type="button" data-a="home" aria-label="All sections">${GRID}</button>`);
-const title=(w,k)=>{w.querySelector('.ws-ht').innerHTML=k?`<i style="--c:${SEC[k][0]}">${ic(k)}</i><b>${SEC[k][1]}</b>`:'<b>Admin</b>'};title($('#wsAb'),'cast');
+const title=(w,k)=>{w.querySelector('.ws-ht').innerHTML=k?`${box(k)}<b>${SEC[k][1]}</b>`:'<b>Admin</b>'};title($('#wsAb'),'cast');
 function page(top=0){const p=here(),k=p&&p.k;show('adHome',!p);pn.querySelectorAll('[data-s]').forEach(s=>{s.hidden=s.dataset.s!==k});pn.querySelector('.ad-gd').hidden=!p;pn.classList.toggle('ad-hm',!p);p?pn.dataset.step='2':delete pn.dataset.step;
  title(pn,k);sheet.setAttribute('aria-label',p?SEC[k][1]:'Admin');if(!p)numbers();if(k!=='find')found=null;sheet.scrollTop=top}
 const keepTop=()=>{const p=here();if(p){p.top=sheet.scrollTop;p.u=found}else homeTop=sheet.scrollTop};
