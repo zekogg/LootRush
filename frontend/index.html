@@ -702,7 +702,7 @@ box-shadow:0 0 0 4px var(--bg),0 4px 12px color-mix(in srgb,var(--i) 45%,transpa
 .vf-n{margin:9px 0 0;color:var(--hint);font:500 12px/1.45 var(--font);overflow-wrap:anywhere}.vf-n.er{padding:8px 11px;border-radius:12px;background:rgba(255,90,106,.09);color:#ffb0b7}.vf-t .vf-c{display:block;margin-top:10px}
 .vk-f{margin-bottom:12px}.vk-f>div{display:flex;justify-content:space-between;margin:0 2px 6px;color:#cfd8e3;font:700 12.5px var(--font)}.vk-f em,.vk-f i{color:#7d8ea4;font-style:normal;font-weight:600}.vk-f i{font-variant-numeric:tabular-nums}.vk-f .ws-in{margin:0;height:46px;padding:0 13px}.vk-f p{margin:6px 2px 0;color:var(--hint);font:500 11.5px/1.4 var(--font)}.vk-f p.er{color:#ff8e98}
 #wsVk .vb-h{margin-bottom:12px}.vk-h{width:64px;height:64px;border-radius:21px}.vk-h svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#wsVk .vb-l b .goldCoin{width:18px;height:18px}
-/* the admin's icon: posts of The Ambassador waiting for an answer */
+/* the admin's icon: posts of The Ambassador and promo orders waiting for an answer */
 .adm-n[hidden]{display:none}.adm-n{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;box-sizing:border-box;padding:0 4px;border-radius:9px;background:#ff3b4e;color:#fff;font:800 10.5px/17px var(--font);text-align:center;box-shadow:0 0 0 2px #18212c}
 /* Unlock VIP sheet: paid from the USDT balance (prefix vb-); .low = the balance is too small */
 .vb-h{position:relative;display:flex;flex-direction:column;align-items:center;margin:10px 0 16px;text-align:center}.vb-h::before{content:"";position:absolute;top:-34px;width:230px;height:170px;background:radial-gradient(closest-side,rgba(255,190,40,.28),transparent);pointer-events:none}.vb-h>*{position:relative}
@@ -1827,9 +1827,10 @@ tkCats.forEach(c=>{c.addEventListener('click',()=>tkShow(c.dataset.p));
   c.addEventListener('pointerdown',()=>{t0=performance.now();c.classList.add('press')});['pointerup','pointercancel','pointerleave'].forEach(e=>c.addEventListener(e,up))});
 /* Advertise (icon, Exclusive card, VIP free task): the Advertise page, its code (promo.js) is loaded on the first tap. promo = the prices and
    limits, from /api/user */
-/* The Ambassador: its page (#wsAm) is loaded on the first tap; amb = its limits from the server, waiting (the admin only) = posts to answer */
+/* The Ambassador: its page (#wsAm) is loaded on the first tap; amb = its limits from the server */
 let amb=null;const openAmb=()=>LRAmb.open({srv,waiting,circle:CIRCLE,cache:section('ambassador'),say:t=>Toast.say(t),link:openTask,now:serverNow,conf:amb});
-const adminWaiting=n=>{const b=$('.adm-n');if(b){b.hidden=!n;b.textContent=n>99?'99+':n}};
+/* the admin only: {posts, orders} waiting for an answer, all or one of them; gives back both. The icon shows their sum */
+const waitNow={posts:0,orders:0},adminWaiting=d=>{Object.assign(waitNow,d);const n=waitNow.posts+waitNow.orders,b=$('.adm-n');if(b){b.hidden=!n;b.textContent=n>99?'99+':n}return waitNow};
 $('#amOpen').addEventListener('click',()=>{if(!amb)return;if(window.LRAmb)return openAmb();if($('#amJs'))return;const s=document.createElement('script');s.id='amJs';s.src='ambassador.js';s.onload=openAmb;s.onerror=()=>s.remove();document.head.appendChild(s)});
 let promo=null;const openPromo=()=>LRPromo.open({srv,waiting,circle:CIRCLE,news:LINKS.news,cache:section('orders'),stored,say:t=>Toast.say(t),link:openTask,conf:promo,balance:()=>st.usdtBal});
 document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',()=>{if(!promo)return;if(window.LRPromo)return openPromo();if($('#pmJs'))return;const s=document.createElement('script');s.id='pmJs';s.src='promo.js';s.onload=openPromo;s.onerror=()=>s.remove();document.head.appendChild(s)}));
@@ -2328,7 +2329,7 @@ const loadUser=async(n=0)=>{let d;
   if(d.phone_only)return blockedScreen('phone');
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
   if(d.linked)return blockedScreen('link',{account:d.linked.account});
-  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);promo=d.user.promo;amb=d.user.ambassador;adminWaiting(amb.waiting);setVip(d.user.vip);prof=d.user.profile;drawProfile();setAds(d.user.ads);
+  setBalance(d.user);setMining(d.user.mining);setStreak(d.user.streak);setGames(d.user.games);setLock(d.user.lock);setCheckin(d.user.checkin);setFriends(d.user.friends);setMoney(d.user);promo=d.user.promo;amb=d.user.ambassador;adminWaiting(d.user.admin_waiting);setVip(d.user.vip);prof=d.user.profile;drawProfile();setAds(d.user.ads);
   if(d.user.gift){window.LR_GIFT={gold:d.user.gift,collect:()=>{const take=n=>srv('gift').then(setBalance,e=>{if(e.message==='not_available')loadUser();else if(n)setTimeout(()=>take(n-1),3000)});take(2);askMessages();setTimeout(arrive,350)}};
     const s=document.createElement('script');s.src='welcome.js';s.onload=s.onerror=()=>loadingStep('user');document.head.appendChild(s);return}
   loadingStep('user');
