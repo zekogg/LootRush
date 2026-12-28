@@ -123,8 +123,11 @@ CREATE TABLE tasks (
   reward INTEGER NOT NULL CHECK (reward > 0),
   max_claims INTEGER,                                 -- NULL = no limit
   claims_count INTEGER NOT NULL DEFAULT 0,
-  pinned_at INTEGER
+  pinned_at INTEGER,
+  completed_at INTEGER                                -- when claims_count reached max_claims; NULL = open
 );
+-- the open tasks only: the players' list never reads the completed ones
+CREATE INDEX tasks_open ON tasks (completed_at) WHERE completed_at IS NULL;
 CREATE TABLE task_claims (
   telegram_id INTEGER NOT NULL,
   task_id INTEGER NOT NULL,

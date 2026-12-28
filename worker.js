@@ -658,13 +658,14 @@ async function getPlayerChat(env, telegramId) {
 }
 
 // /api/tasks: the Exclusive and Partner tasks this player can still do. Pinned ones first, then Exclusive from the
-// oldest and Partner from the newest
+// oldest and Partner from the newest. The index tasks_open holds only the tasks without completed_at, so full ones are not read;
+// the limit is still checked, for a task whose completed_at could not be written
 async function handleTasksList(request, env) {
   const auth = await authenticateRequest(request, env);
   if (!auth.ok) return auth.response;
   const { results } = await env.DB.prepare(
     `SELECT id, section, title, description, icon, link, reward FROM tasks t
-     WHERE (max_claims IS NULL OR claims_count < max_claims)
+     WHERE completed_at IS NULL AND (max_claims IS NULL OR claims_count < max_claims)
        AND NOT EXISTS (SELECT 1 FROM task_claims WHERE telegram_id = ? AND task_id = t.id)
      ORDER BY pinned_at IS NULL, pinned_at, CASE section WHEN 'partner' THEN -id ELSE id END`
   ).bind(auth.telegramId).all();
@@ -714,9 +715,9 @@ async function handleTasksClaim(request, env, ctx) {
     ).bind(telegramId, task.id).first();
     return refused(env, telegramId, claimed ? "already_claimed" : "task_full");
   }
-  // this claim was the task's last one: an advertised task's order is completed and its owner told
+  // this claim was the task's last one
   const counted = results[1].results[0];
-  if (counted.max_claims != null && counted.claims_count === counted.max_claims) await completePromoTask(env, ctx, task.id);
+  if (counted.max_claims != null && counted.claims_count === counted.max_claims) await completeTask(env, ctx, task.id);
   return jsonResponse({ gold: row.gold, reward: task.reward });
 }
 
@@ -2910,19 +2911,23 @@ async function rejectPromoOrder(env, orderId, reason, messageId) {
   ]);
   return order;
 }
-// the last execution of a promo task: the order is marked completed (once) and its owner told
-async function completePromoTask(env, ctx, taskId) {
+// a task reached its limit: it leaves the players' list, and if it was advertised its order is marked completed (once) and its owner told
+async function completeTask(env, ctx, taskId) {
   try {
-    const row = await env.DB.prepare(
-      "UPDATE promo_orders SET status = 'completed' WHERE task_id = ? AND status = 'approved' RETURNING id, telegram_id, title, executions"
-    ).bind(taskId).first();
+    const results = await env.DB.batch([
+      env.DB.prepare("UPDATE tasks SET completed_at = ? WHERE id = ? AND claims_count >= max_claims").bind(Date.now(), taskId),
+      env.DB.prepare(
+        "UPDATE promo_orders SET status = 'completed' WHERE task_id = ? AND status = 'approved' RETURNING id, telegram_id, title, executions"
+      ).bind(taskId)
+    ]);
+    const row = results[1].results[0];
     if (!row) return;
     ctx.waitUntil(sendMessage(env, row.telegram_id, {
       text: `🎉 Promo Order #${row.id} completed\n\nYour task "${row.title}" reached ${promoNumber(row.executions)} / ${promoNumber(row.executions)} executions.`,
       link_preview_options: { is_disabled: true }
     }));
   } catch (e) {
-    console.error("promo task complete failed:", e?.message || e);
+    console.error("task complete failed:", e?.message || e);
   }
 }
 
@@ -3786,7 +3791,8 @@ async function adminTasksList(env, body) {
   ).bind(section).all();
   return jsonResponse({ items: results });
 }
-// tasks/save {id?, section, title, description, link, reward, max_claims, icon}: a new task, or the changes of one (its claims and pin stay)
+// tasks/save {id?, section, title, description, link, reward, max_claims, icon}: a new task, or the changes of one (its claims and pin stay;
+// a new limit opens a full task again, or completes it)
 async function adminTaskSave(env, body) {
   const title = cleanText(body.title, 60);
   const link = typeof body.link === "string" ? body.link.trim() : "";
@@ -3801,8 +3807,9 @@ async function adminTaskSave(env, body) {
   const values = [body.section, title, cleanText(body.description, 120), icon, link, body.reward, max];
   const row = await (body.id != null
     ? env.DB.prepare(
-        "UPDATE tasks SET section = ?, title = ?, description = ?, icon = ?, link = ?, reward = ?, max_claims = ? WHERE id = ? RETURNING id"
-      ).bind(...values, body.id)
+        `UPDATE tasks SET section = ?1, title = ?2, description = ?3, icon = ?4, link = ?5, reward = ?6, max_claims = ?7,
+           completed_at = CASE WHEN claims_count >= ?7 THEN COALESCE(completed_at, ?8) END WHERE id = ?9 RETURNING id`
+      ).bind(...values, Date.now(), body.id)
     : env.DB.prepare("INSERT INTO tasks (section, title, description, icon, link, reward, max_claims) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id").bind(...values)
   ).first();
   return row ? jsonResponse(row) : jsonResponse({ error: "task_not_found" }, 404);
