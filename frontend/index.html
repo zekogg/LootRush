@@ -1542,14 +1542,18 @@ const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me
 const shareLink=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 '+LRLang.t('Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.')));
 /* The invite: a message of the bot with a picture and a Play button (/api/invite), sent with Telegram's own window, which says whether it was sent.
    Older Telegram, or no message from the server: the plain share window with the link, which says nothing.
+   A message that was not sent is kept until Telegram drops it, so the next tap needs no request.
    → 'sent', false = closed without sending, null = refused and told, undefined = not known */
+let invMsg=null; /* {id, until, lang} */
 const shareInvite=async b=>{if(!(tg&&tg.shareMessage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('8.0')))return shareLink();
   let why='';const failed=e=>{why=e?.error||''};
-  try{const {id}=await waiting(b,srv('invite',{lang:LRLang.code}));tg.onEvent('shareMessageFailed',failed);
+  try{const lang=LRLang.code;if(!invMsg||invMsg.lang!==lang||invMsg.until-serverNow()<6e4)invMsg={...await waiting(b,srv('invite',{lang})),lang};
+    const {id}=invMsg;tg.onEvent('shareMessageFailed',failed);
     /* the answer comes just before the event with the reason */
-    if(await new Promise(r=>tg.shareMessage(id,ok=>setTimeout(r,0,ok))))return 'sent';
+    if(await new Promise(r=>tg.shareMessage(id,ok=>setTimeout(r,0,ok)))){invMsg=null;return 'sent'}
+    if(why&&why!=='USER_DECLINED')invMsg=null;
     return /^(UNSUPPORTED|MESSAGE_EXPIRED|UNKNOWN_ERROR)$/.test(why)?shareLink():false}
-  catch(e){return e.message==='blocked'?null:shareLink()}
+  catch(e){invMsg=null;return e.message==='blocked'?null:shareLink()}
   finally{tg.offEvent('shareMessageFailed',failed)}};
 /* Post A Story: Telegram's story editor with our picture and the user's invite link in the caption (200 characters at most without Premium);
    a link button on the picture is allowed for Premium users only. Telegram does not say whether the story was posted */

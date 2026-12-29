@@ -1106,7 +1106,7 @@ async function handleInvite(request, env, url) {
       signal: AbortSignal.timeout(TASK_VERIFY_TIMEOUT_MS)
     });
     const data = await res.json();
-    if (data.ok && data.result?.id) return jsonResponse({ id: data.result.id });
+    if (data.ok && data.result?.id) return jsonResponse({ id: data.result.id, until: (data.result.expiration_date || 0) * 1000 });
     console.error("invite:", data.description);
   } catch (e) {
     console.error("invite:", e?.message || e);
