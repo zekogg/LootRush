@@ -1574,11 +1574,11 @@ function buildAdminWithdrawText(status, row, { info = null, note = null, reason 
     : status === "sending" ? `⏳ ${name} Sending`
     : `🆕 ${name}`;
   const footer = status === "approved" ? "\n↩️ Reply with a new TxID to correct it"
-    : status === "pending" ? "\n↩️ Reply with the TxID to approve\n↩️ Reply with reject to reject"
+    : status === "pending" ? "\n↩️ Reply with the TxID to approve"
     : "";
   return (
     `${title}\n` +
-    `👤 ${row.username ? "@" + escapeHtml(row.username) : row.first_name ? escapeHtml(row.first_name) : `ID: ${row.telegram_id}`}\n` +
+    `👤 ${row.username ? "@" + escapeHtml(row.username) : `<a href="tg://user?id=${row.telegram_id}">${escapeHtml(row.first_name || `ID: ${row.telegram_id}`)}</a>`}\n` +
     `🆔 <code>${row.telegram_id}</code>\n` +
     `💵 Amount: ${usdtText(row.net_usdt)} USDT\n\n` +
     `📍 Address:\n<code>${escapeHtml(row.address)}</code>` +
@@ -1608,8 +1608,8 @@ function withdrawAdminNotice(env, row, text) {
   if (row.admin_message_id) payload.reply_parameters = { message_id: row.admin_message_id, allow_sending_without_reply: true };
   return sendMessage(env, ADMIN_TELEGRAM_ID, payload);
 }
-// Lines on the admin's copy, from what the database already holds: when the account registered; its ads; its friends
-// (active / invited) and all the ads of the active ones; who invited it (or its ad link) and how many accounts are linked to
+// Lines on the admin's copy, from what the database already holds: when the account registered; its ads; its friends,
+// the active ones and all the ads of these; who invited it (or its ad link) and how many accounts are linked to
 // it. Null when it can't be read (the request is shown without them)
 async function withdrawAdminInfo(env, telegramId) {
   try {
@@ -1628,7 +1628,7 @@ async function withdrawAdminInfo(env, telegramId) {
     return (
       `🕒 Registered: ${formatDateTimeUTC(u.created_at)} (${daysAgoText(u.created_at)})\n` +
       `📺 Ads: ${u.ads_watched}\n` +
-      (invited ? `👥 Friends: ${active} active / ${invited} · 📺 ${ads}` : "👥 Friends: 0") + "\n" +
+      (invited ? `👥 Friends: ${invited} · Active: ${active} (📺 ${ads})` : "👥 Friends: 0") + "\n" +
       `🔗 Invited by: ${source ? `<code>${source}</code>` : "none"} · 📱 Linked Accounts: ${linkedRes.results[0].n}`
     );
   } catch (e) {
