@@ -120,6 +120,7 @@ export default {
         if (url.pathname === "/api/tasks") return await handleTasksList(request, env);
         if (url.pathname === "/api/tasks/claim") return await handleTasksClaim(request, env, ctx);
         if (url.pathname === "/api/friends") return await handleFriends(request, env);
+        if (url.pathname === "/api/invite") return await handleInvite(request, env, url);
         if (url.pathname === "/api/friends/claim") return await handleFriendsClaim(request, env);
         if (url.pathname === "/api/convert") return await handleConvert(request, env);
         if (url.pathname === "/api/deposit/check") return await handleDepositCheck(request, env);
@@ -618,8 +619,8 @@ async function handlePromoRedeem(request, env) {
   return jsonResponse({ gold: row.gold, usdt: row.usdt, reward: promo.reward, currency: usdt ? "usdt" : "gold" });
 }
 
-// /api/checkin/claim {task}: checks the task with Telegram and pays it. Telegram cannot tell whether a link was shared or a
-// story was posted, so those two are paid without a check
+// /api/checkin/claim {task}: checks the task with Telegram and pays it. Telegram does not tell the server whether the
+// invite was sent or a story was posted, so those two are paid without a check (the app offers the invite's Claim once it was sent)
 async function handleCheckinClaim(request, env) {
   let body;
   try {
@@ -1051,6 +1052,67 @@ async function handleFriends(request, env) {
     if (row) answer.totals = await friendsTotals(env, telegramId, row.gold_from_friends);
   }
   return jsonResponse(answer);
+}
+
+// /api/invite {lang}: the invite as a message of the bot, with a picture and a Play button, that the player then sends to a chat with
+// Telegram's own window (shareMessage, Telegram 8.0). It needs no database. The texts are those of the app, in the player's language
+const INVITE_TEXT = "Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.";
+const INVITE_BUTTON = "Play Loot Rush";
+const inviteTexts = new Map(); // language → [text, button], kept in memory while this instance lives
+async function inviteTextsOf(env, lang) {
+  if (typeof lang !== "string" || !/^[a-z]{2,3}$/.test(lang) || lang === "en") return [INVITE_TEXT, INVITE_BUTTON];
+  if (!inviteTexts.has(lang)) {
+    const res = await env.ASSETS.fetch(`https://assets/lang/${lang}.json`);
+    if (!res.ok) return [INVITE_TEXT, INVITE_BUTTON];
+    const dict = await res.json();
+    inviteTexts.set(lang, [dict[INVITE_TEXT] || INVITE_TEXT, dict[INVITE_BUTTON] || INVITE_BUTTON]);
+  }
+  return inviteTexts.get(lang);
+}
+async function handleInvite(request, env, url) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  try {
+    const [text, button] = await inviteTextsOf(env, body.lang);
+    const photo = `${url.origin}/img/invite.jpg`;
+    // the first sentence is bold, the rest is on the next line
+    const [, first, rest] = text.match(/^(.*?[!！])\s*(.*)$/) || [null, text, ""];
+    const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/savePreparedInlineMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: auth.telegramId,
+        result: {
+          type: "photo",
+          id: "invite",
+          photo_url: photo,
+          thumbnail_url: photo,
+          photo_width: 1280,
+          photo_height: 800,
+          caption: `🎁 <b>${escapeHtml(first)}</b>\n${escapeHtml(rest)}`.trim(),
+          parse_mode: "HTML",
+          reply_markup: { inline_keyboard: [[{ text: `🎮 ${button}`, url: `${PLAY_LINK}?startapp=${auth.telegramId}` }]] }
+        },
+        allow_user_chats: true,
+        allow_group_chats: true,
+        allow_channel_chats: true
+      }),
+      signal: AbortSignal.timeout(TASK_VERIFY_TIMEOUT_MS)
+    });
+    const data = await res.json();
+    if (data.ok && data.result?.id) return jsonResponse({ id: data.result.id });
+    console.error("invite:", data.description);
+  } catch (e) {
+    console.error("invite:", e?.message || e);
+  }
+  // the app opens Telegram's plain share window instead
+  return jsonResponse({ error: "invite_failed" }, 502);
 }
 
 // /api/friends/claim: pays what the friends brought and was not collected yet, from FRIENDS_MIN_CLAIM on. The UPDATE goes through only if

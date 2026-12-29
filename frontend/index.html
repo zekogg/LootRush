@@ -1521,7 +1521,7 @@ var MAINTENANCE_ADMIN_ID = 1018495986;
 const $=s=>document.querySelector(s);
 document.addEventListener('touchstart',()=>{},{passive:true}); /* lets :active press styles fire on iOS */
 const tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand()}
-/* our Telegram links: [data-tg="news"] opens one of them, [data-share] opens Telegram's "send to a friend" with the user's invite link */
+/* our Telegram links: [data-tg="news"] opens one of them, [data-share] sends the user's invite to a friend */
 const LINKS={news:'https://t.me/LootRushNews',support:'https://t.me/Player_HelpBot',partner:'https://t.me/XTreasuryX',next:'https://t.me/NextCryptoEarn'};
 /* a phone can throw the app's drawings out of graphics memory while another page or app is in front; the canvas comes back empty then,
    and this draws it again */
@@ -1538,7 +1538,18 @@ const Motion=window.Motion=(()=>{const K='lr_anim',R=document.documentElement;le
   ready:()=>new Promise(r=>{const f=()=>{if(on){removeEventListener('motion',f);r()}};addEventListener('motion',f);f()})}})();
 const tgLink=u=>{if(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1')&&tg.openTelegramLink)tg.openTelegramLink(u);else window.open(u,'_blank')};
 const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me/Loot_RushBot/play'+(id?'?startapp='+id:'')};
-const shareInvite=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 '+LRLang.t('Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.')));
+const shareLink=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 '+LRLang.t('Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.')));
+/* The invite: a message of the bot with a picture and a Play button (/api/invite), sent with Telegram's own window, which says whether it was sent.
+   Older Telegram, or no message from the server: the plain share window with the link, which says nothing.
+   → 'sent', false = closed without sending, null = refused and told, undefined = not known */
+const shareInvite=async b=>{if(!(tg&&tg.shareMessage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('8.0')))return shareLink();
+  let why='';const failed=e=>{why=e?.error||''};
+  try{const {id}=await waiting(b,srv('invite',{lang:LRLang.code}));tg.onEvent('shareMessageFailed',failed);
+    /* the answer comes just before the event with the reason */
+    if(await new Promise(r=>tg.shareMessage(id,ok=>setTimeout(r,0,ok))))return 'sent';
+    return /^(UNSUPPORTED|MESSAGE_EXPIRED|UNKNOWN_ERROR)$/.test(why)?shareLink():false}
+  catch(e){return e.message==='blocked'?null:shareLink()}
+  finally{tg.offEvent('shareMessageFailed',failed)}};
 /* Post A Story: Telegram's story editor with our picture and the user's invite link in the caption (200 characters at most without Premium);
    a link button on the picture is allowed for Premium users only. Telegram does not say whether the story was posted */
 const shareStory=()=>{if(!(tg&&tg.shareToStory&&tg.isVersionAtLeast&&tg.isVersionAtLeast('7.8'))){const m=LRLang.t('To post a story, open Loot Rush in the latest Telegram app on your phone.');try{tg.showAlert(m)}catch(_){alert(m)}return false}
@@ -1550,7 +1561,7 @@ const copyText=async t=>{try{await navigator.clipboard.writeText(t);return true}
   let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok};
 const buzzOk=()=>{try{if(tg?.isVersionAtLeast?.('6.1'))tg.HapticFeedback.notificationOccurred('success')}catch(_){}};
 window.openSupport=()=>tgLink(LINKS.support);
-document.addEventListener('click',e=>{const b=e.target.closest('[data-tg],[data-share]');if(!b||b.disabled)return;b.dataset.tg?tgLink(LINKS[b.dataset.tg]):shareInvite()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tg],[data-share]');if(!b||b.disabled)return;b.dataset.tg?tgLink(LINKS[b.dataset.tg]):shareInvite(b)});
 /* ---------- Gold coin (Canvas 2D), the coin of the bot's logo: thick polished rim, sunken amber face, raised crown with
    three balls ----------
    Coin.draw(g, cx, cy, R) paints it into any canvas (fine lines are left out when it is small); every .goldCoin in the
@@ -1843,7 +1854,7 @@ document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',
 $('#frCopy').addEventListener('click',async e=>{const b=e.currentTarget,s=b.querySelector('svg');b._i=b._i||s.innerHTML;if(!await copyText(inviteLink()))return;
   buzzOk();b.classList.add('ok');s.innerHTML='<path d="m5 12.5 4.5 4.5L19 7.5"/>';clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');s.innerHTML=b._i},1500)});
 /* ---------- Check-in, Exclusive and Partner: one button that steps Go / Copy / Start → 5 s → Check (the server checks and pays) → Done.
-   Share and the story cannot be checked: 5 s, then Claim. The seconds count only while the app is on the screen, so they wait for the
+   The story cannot be checked: 5 s, then Claim. The invite's Claim comes once it was sent (5 s when Telegram does not say it). The seconds count only while the app is on the screen, so they wait for the
    player to come back. The step is kept on the phone (lr_step_…), since Telegram may reload the app meanwhile; Check-in starts over every UTC day.
    A task whose channel was not joined goes back to Start, from the second time on after 60 s; when Telegram cannot say
    it (the bot is no admin there, no answer) it is the first step again at once, or after the wait that Telegram asks for ---------- */
@@ -1856,7 +1867,7 @@ function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;
   const draw=()=>{const [k,t]=view(),off=k==='off';if(b.textContent!==String(t))b.textContent=t;for(const c of ['off','num','join','claim'])b.classList.toggle(c,c===k);
     b.disabled=busy||off||k==='num'||!o.ready();if(card.classList.contains('done')!==off){card.classList.toggle('done',off);tkRefresh()}};
   b.addEventListener('click',async()=>{const t=view()[1];if(busy||!o.ready())return;
-    if(t===o.first){if(await o.act()===false)return;if(t==='Copy')buzzOk();wait=5;save({...s,day:day()});return draw()}
+    if(t===o.first){const r=await o.act(b);if(r===null)return;if(r===false)return o.miss&&Toast.say(o.miss);if(t==='Copy')buzzOk();wait=r==='sent'?0:5;save({...s,day:day()});return draw()}
     if(t!=='Check'&&t!=='Claim')return;busy=true;draw();
     try{const d=await waiting(b,srv(o.path,o.data));save({});o.paid(d);setBalance(d);Toast.show('+'+d.reward)}
     catch(e){const d=e.data||{},m=e.message;stored(d);
@@ -1874,7 +1885,7 @@ const goldTag=(card,n)=>{card.dataset.r=n;card.querySelector('.rw').innerHTML='<
 
 /* Check-in: checkin = {date, done: [ids], story_at} as stored + rewards of every task, story_ms (time between two stories) */
 let checkin=null;const CK_JOIN='Join the channel first, then try again';
-const CK={news:{act:()=>tgLink(LINKS.news),why:CK_JOIN},share:{act:shareInvite,free:true},partner:{act:()=>tgLink(LINKS.partner),why:CK_JOIN},next:{act:()=>tgLink(LINKS.next),why:CK_JOIN},
+const CK={news:{act:()=>tgLink(LINKS.news),why:CK_JOIN},share:{act:shareInvite,free:true,miss:'Not sent yet. Choose a friend and send it'},partner:{act:()=>tgLink(LINKS.partner),why:CK_JOIN},next:{act:()=>tgLink(LINKS.next),why:CK_JOIN},
   name:{first:'Copy',act:()=>copyText('@Loot_RushBot'),why:'Add @Loot_RushBot to your Telegram name first'},bio:{first:'Copy',act:()=>copyText(inviteLink()),why:'Put your invite link in your Telegram bio first'},story:{act:shareStory,free:true}};
 const ckDone=id=>{if(!checkin)return '';if(id!=='story')return checkin.date===dayUTC(serverNow())&&checkin.done.includes(id)?'Done':'';
   const m=checkin.story_at?Math.ceil((checkin.story_at+checkin.story_ms-serverNow())/6e4):0;return m<=0?'':m>60?'In '+Math.ceil(m/60)+'h':'In '+m+'m'};
@@ -2299,7 +2310,7 @@ const LIMIT=2e4,LONG=45e3;
 const srv=async(path,data)=>{const t=Date.now(),form=data instanceof FormData;let res,d,timer,late=false;if(form)data.append('initData',tg?.initData||''); /* a form carries an image */
   try{const go=async()=>{res=await fetch('/api/'+path,{method:'POST',...form?{body:data}:{headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',...data}),keepalive:true}});syncClock(res,t);d=await res.json()};
     await Promise.race([go(),new Promise((_,no)=>{timer=setTimeout(()=>{late=true;no()},/^(promo\/create|admin\/)/.test(path)?LONG:LIMIT)})])}
-  catch(_){if(path==='convert'||late&&!/^(user$|gift$|admin\/)/.test(path))loadUser();throw new Error('network')}finally{clearTimeout(timer)}
+  catch(_){if(path==='convert'||late&&!/^(user$|gift$|invite$|admin\/)/.test(path))loadUser();throw new Error('network')}finally{clearTimeout(timer)}
   if(res.ok)return d;
   /* the app stayed open for more than a day: Telegram signs new data only when it is opened again */
   if(d.error==='expired'&&!oldTold){oldTold=true;const m=LRLang.t('Loot Rush has been open for a long time. Please close it and open it again.');try{tg.showAlert(m)}catch(_){alert(m)}}
