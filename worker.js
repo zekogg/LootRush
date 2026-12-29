@@ -3,7 +3,7 @@ const WELCOME_GIFT_GOLD = 500;
 // Mining: the player starts the first cycle of the day; collecting a finished one starts the next. Everything restarts at
 // 00:00 UTC, and a cycle that was not collected by then is lost
 const MINING_CYCLE_MS = 10 * 60 * 1000;
-const MINING_REWARD_GOLD = 50;
+const MINING_REWARD_GOLD = 40;
 const MINING_DAILY_LIMIT = 5;
 // the app's clock may be a little ahead of the server's
 const MINING_EARLY_MS = 2000;
@@ -15,7 +15,7 @@ const STREAK_REWARDS = [25, 40, 60, 80, 100, 125, 250];
 const GAME_PRIZES = [15, 20, 25, 30, 35, 40];
 const GAMES = ["bowling", "football", "basketball", "darts", "dice", "plinko", "wheel"];
 // Daily Lock: a new 3-digit code every day (chosen by the cron at 00:00 UTC and sent to the admin), one try a day
-const LOCK_REWARD_GOLD = 200;
+const LOCK_REWARD_GOLD = 100;
 const ADMIN_TELEGRAM_ID = 1018495986;
 // Check-in: every task once a UTC day, the story every 72 hours. A daily task's place in CHECKIN_DAILY is its bit in
 // users.checkin_mask: add new ones at the end, never move one. The bot must be an admin of the three channels
