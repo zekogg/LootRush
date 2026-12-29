@@ -114,7 +114,7 @@ export default {
         if (url.pathname === "/api/mine/claim") return await handleMineClaim(request, env);
         if (url.pathname === "/api/streak/claim") return await handleStreakClaim(request, env);
         if (url.pathname === "/api/game/play") return await handleGamePlay(request, env);
-        if (url.pathname === "/api/lock/open") return await handleLockOpen(request, env);
+        if (url.pathname === "/api/lock/open") return await handleLockOpen(request, env, ctx);
         if (url.pathname === "/api/promo/redeem") return await handlePromoRedeem(request, env);
         if (url.pathname === "/api/checkin/claim") return await handleCheckinClaim(request, env);
         if (url.pathname === "/api/tasks") return await handleTasksList(request, env);
@@ -137,7 +137,7 @@ export default {
         if (url.pathname === "/api/ambassador") return await handleAmbassador(request, env);
         if (url.pathname === "/api/ambassador/check") return await handleAmbassadorSend(request, env, false);
         if (url.pathname === "/api/ambassador/send") return await handleAmbassadorSend(request, env, true);
-        if (url.pathname.startsWith("/api/admin/")) return await handleAdmin(request, env, url.pathname.slice(11));
+        if (url.pathname.startsWith("/api/admin/")) return await handleAdmin(request, env, url.pathname.slice(11), ctx);
       } catch (e) {
         console.error(e);
         return jsonResponse({ error: "server_error" }, 500);
@@ -456,7 +456,7 @@ async function handleGamePlay(request, env) {
 }
 
 // /api/lock/open {code}: one try a day, right or wrong. 000, where the dials rest, is never the code and costs no try
-async function handleLockOpen(request, env) {
+async function handleLockOpen(request, env, ctx) {
   let body;
   try {
     body = await request.json();
@@ -470,7 +470,11 @@ async function handleLockOpen(request, env) {
   }
   const today = todayUTC();
   const lock = await env.DB.prepare("SELECT code FROM daily_lock WHERE date = ?").bind(today).first();
-  if (!lock) return jsonResponse({ error: "not_ready" }, 409);
+  if (!lock) {
+    // the cron and its second try both failed: the code is made now. This player keeps the try, as nobody knows the code yet
+    if (Date.now() % 86400000 > LOCK_LATE_MS) ctx.waitUntil(lateLockCode(env).catch((e) => console.error("late lock code:", e?.message || e)));
+    return jsonResponse({ error: "not_ready" }, 409);
+  }
   const solved = body.code === lock.code;
   const row = await env.DB.prepare(
     `UPDATE users SET gold = gold + ?1, gold_earned = gold_earned + ?1, lock_date = ?2, lock_solved = ?3
@@ -481,12 +485,35 @@ async function handleLockOpen(request, env) {
   return jsonResponse({ gold: row.gold, reward: solved ? LOCK_REWARD_GOLD : 0, lock: lockView(row) });
 }
 
-// Chooses the day's code (001 to 999) and sends it to the admin as a picture, or as text if the picture fails. If the
-// cron ever runs twice on a day, the code already saved stays
+// The day's code at 00:00 UTC. If it could not be saved, or did not reach the admin, one more try a minute later; a code already
+// saved stays the same
+const LOCK_RETRY_MS = 60 * 1000;
+const LOCK_LATE_MS = 5 * 60 * 1000; // from then on the first player who opens the lock without a code makes it (lateLockCode)
+const newLockNumber = () => String(1 + randomIndex(999)).padStart(3, "0"); // 001 to 999
 async function newLockCode(env, day) {
+  try {
+    await makeLockCode(env, day);
+  } catch (e) {
+    console.error("daily lock, first try:", e?.message || e);
+    await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
+    await makeLockCode(env, day);
+  }
+}
+async function makeLockCode(env, day) {
   const { code } = await env.DB.prepare(
     "INSERT INTO daily_lock (date, code) VALUES (?, ?) ON CONFLICT (date) DO UPDATE SET code = code RETURNING code"
-  ).bind(day.toISOString().slice(0, 10), String(1 + randomIndex(999)).padStart(3, "0")).first();
+  ).bind(day.toISOString().slice(0, 10), newLockNumber()).first();
+  await sendLockCode(env, day, code);
+}
+// only the request that saved the code sends it, however many players come at once
+async function lateLockCode(env) {
+  const day = new Date();
+  const row = await env.DB.prepare("INSERT INTO daily_lock (date, code) VALUES (?, ?) ON CONFLICT (date) DO NOTHING RETURNING code")
+    .bind(day.toISOString().slice(0, 10), newLockNumber()).first();
+  if (row) await sendLockCode(env, day, row.code);
+}
+// to the admin as a picture, or as text if the picture fails
+async function sendLockCode(env, day, code) {
   const text = `🔐 Daily Lock — ${day.toUTCString().slice(5, 11)}\n\nToday's code: <b>${code}</b>\n\n`
     + `🎁 Reward: ${LOCK_REWARD_GOLD} Gold\n👉 @Loot_RushBot`;
   try {
@@ -502,7 +529,7 @@ async function newLockCode(env, day) {
     console.error("daily lock photo:", e);
   }
   const res = await tg(env, "sendMessage", { chat_id: ADMIN_TELEGRAM_ID, text, parse_mode: "HTML" });
-  if (!res.ok) console.error("daily lock message:", await res.text());
+  if (!res.ok) throw new Error("daily lock message: " + await res.text());
 }
 
 // The picture of a code, joined from the ready pictures frontend/img/lock/0.jpg to 9.jpg without decoding them. Picture n
@@ -1055,11 +1082,13 @@ async function handleConvert(request, env) {
   const auth = await authenticateRequest(request, env, body);
   if (!auth.ok) return auth.response;
   if (!Number.isSafeInteger(body.gold) || body.gold < CONVERT_MIN_GOLD) return jsonResponse({ error: "below_minimum" }, 400);
+  // gold_shown: the balance the player saw. Less Gold than that means an earlier convert went through and its answer was lost
+  const shown = Number.isSafeInteger(body.gold_shown) ? body.gold_shown : 0;
   const row = await env.DB.prepare(
     `UPDATE users SET gold = gold - ?1, usdt = usdt + ?1 * ${CONVERT_USDT_PER_GOLD}
-     WHERE telegram_id = ?2 AND gold >= ?1 AND ${CAN_PLAY} RETURNING gold, usdt`
-  ).bind(body.gold, auth.telegramId).first();
-  if (!row) return refused(env, auth.telegramId, "not_enough_gold");
+     WHERE telegram_id = ?2 AND gold >= ?1 AND gold >= ?3 AND ${CAN_PLAY} RETURNING gold, usdt`
+  ).bind(body.gold, auth.telegramId, shown).first();
+  if (!row) return refused(env, auth.telegramId, shown >= body.gold ? "balance_changed" : "not_enough_gold");
   return jsonResponse({ gold: row.gold, usdt: row.usdt, received: body.gold * CONVERT_USDT_PER_GOLD });
 }
 
@@ -1542,6 +1571,14 @@ function parseTxHash(text) {
 // --- Approve and reject ---
 const WITHDRAW_REJECT_REASON_MAX = 200;
 const WITHDRAW_REASON_PROMPT_PATTERN = /^✍️ Reply with the reason to reject Withdrawal #(\d+)/;
+// The number in the question "Reply with the reason to reject …" is a link that only the bot can make: a player's own text (a promo
+// post's preview is a bot message too) shows as typed, so it can never pass for the question
+const reasonPromptNumber = (what, id) => `<a href="https://t.me/Loot_RushBot?reject=${id}">${what} #${id}</a>`;
+function isReasonPrompt(message, match) {
+  const start = message.text.indexOf("#" + match[1]);
+  return (message.entities || []).some((e) => e.type === "text_link" && e.offset < start &&
+    e.offset + e.length === start + 1 + match[1].length && String(e.url).endsWith(`?reject=${match[1]}`));
+}
 const WITHDRAW_SENDING_TEXT = "⏳ This withdrawal is being sent by the Accept button right now. Wait for the result.";
 function withdrawNotPendingText(row) {
   return !row ? "⚠️ Withdrawal not found."
@@ -1561,6 +1598,10 @@ async function handleWithdrawReply(message, env) {
   const asReason = (s) => Array.from(s.trim()).slice(0, WITHDRAW_REJECT_REASON_MAX).join("").trim();
   try {
     const prompt = replied.text.match(WITHDRAW_REASON_PROMPT_PATTERN);
+    const promoPrompt = replied.text.match(PROMO_REASON_PROMPT_PATTERN);
+    if ((prompt || promoPrompt) && !isReasonPrompt(replied, prompt || promoPrompt)) {
+      return void await answer("⚠️ Nothing was done: this is not the bot's question. Press Reject on the request again.");
+    }
     if (prompt) {
       const id = Number(prompt[1]);
       if (!text) return void await answer("⚠️ Send the reason as text, as a reply to the question.");
@@ -1569,11 +1610,14 @@ async function handleWithdrawReply(message, env) {
       }
       return;
     }
-    const promoPrompt = replied.text.match(PROMO_REASON_PROMPT_PATTERN);
     if (promoPrompt) return void await handlePromoReasonReply(message, env, Number(promoPrompt[1]), answer);
     const request = replied.text.match(/^[^\n]*Withdrawal #(\d+)/);
     if (!request) return;
     const id = Number(request[1]);
+    const row = await env.DB.prepare("SELECT admin_message_id FROM withdrawals WHERE id = ?").bind(id).first();
+    if (!row || row.admin_message_id !== replied.message_id) {
+      return void await answer(`⚠️ Nothing was done: this is not the message of Withdrawal #${id}. If it is, press one of its buttons once, then reply again.`);
+    }
     const reject = text.match(/^reject(?:\s+([\s\S]*))?$/i);
     if (reject) return void await rejectAndTell(env, id, asReason(reject[1] || "") || null, replied.message_id, answer);
     const txHash = parseTxHash(text);
@@ -1708,7 +1752,9 @@ async function handleWithdrawButton(cbq, env) {
     const amount = usdtText(row.net_usdt);
     if (action === "rj") {
       await sendMessage(env, ADMIN_TELEGRAM_ID, {
-        text: `✍️ Reply with the reason to reject Withdrawal #${id}\n\n💵 ${amount} USDT · 🆔 ${row.telegram_id}\nThe user gets the reason and the refund.`,
+        text: `✍️ Reply with the reason to reject ${reasonPromptNumber("Withdrawal", id)}\n\n💵 ${amount} USDT · 🆔 ${row.telegram_id}\nThe user gets the reason and the refund.`,
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
         reply_parameters: { message_id: messageId, allow_sending_without_reply: true },
         reply_markup: { force_reply: true, input_field_placeholder: "Reason" }
       });
@@ -2563,10 +2609,13 @@ function promoOrderView(o) {
     : o.type === "broadcast" ? (o.status === "sending" || o.status === "sent" ? o.status : "approved")
     : o.status === "completed" ? "completed" : "active";
   let done = 0;
-  if (state === "completed") done = o.executions || 0;
+  // a task closed early by a lower limit has fewer executions than were ordered; they are kept in delivered
+  if (state === "completed") done = o.delivered ?? (o.executions || 0);
   if (state === "active") {
     if (o.live_task_id == null) state = "ended";
     else done = Math.min(o.claims_count || 0, o.executions || 0);
+    // full, but its order could not be marked completed
+    if (o.max_claims != null && o.claims_count >= o.max_claims) state = "completed";
   }
   return {
     id: o.id,
@@ -2680,7 +2729,7 @@ async function handlePromoImage(url, env) {
   }
 }
 const PROMO_ORDER_VIEW_SELECT =
-  `SELECT o.*, t.id AS live_task_id, t.claims_count
+  `SELECT o.*, t.id AS live_task_id, t.claims_count, t.max_claims
    FROM promo_orders o LEFT JOIN tasks t ON t.id = o.task_id`;
 
 // the admin's bot message for an order: the task as it shows in Tasks → Exclusive, then the order and who made it
@@ -2886,12 +2935,14 @@ async function approvePromoTask(env, orderId, messageId) {
   return order;
 }
 // reject: the order turns rejected and the whole price goes back (the part that came from locked_usdt back to it) in one batch,
-// only while it is still pending, so it is refunded once
+// only while it is still pending, so it is refunded once. A post Telegram never answered for (publishing) can be rejected too, after
+// PROMO_PUBLISH_RETRY_MS: the admin has looked in the channel by then
 async function rejectPromoOrder(env, orderId, reason, messageId) {
   const [orderResult] = await env.DB.batch([
     env.DB.prepare(
-      "UPDATE promo_orders SET status = 'rejected', reason = ?, resolved_at = ? WHERE id = ? AND status = 'pending' RETURNING *"
-    ).bind(reason || null, Date.now(), orderId),
+      `UPDATE promo_orders SET status = 'rejected', reason = ?1, resolved_at = ?2
+       WHERE id = ?3 AND (status = 'pending' OR (status = 'publishing' AND resolved_at < ?4)) RETURNING *`
+    ).bind(reason || null, Date.now(), orderId, Date.now() - PROMO_PUBLISH_RETRY_MS),
     env.DB.prepare(
       `UPDATE users SET usdt = usdt + (SELECT price_usdt FROM promo_orders WHERE id = ?),
                         locked_usdt = locked_usdt + (SELECT locked_usdt FROM promo_orders WHERE id = ?)
@@ -2911,19 +2962,21 @@ async function rejectPromoOrder(env, orderId, reason, messageId) {
   ]);
   return order;
 }
-// a task reached its limit: it leaves the players' list, and if it was advertised its order is marked completed (once) and its owner told
+// a task reached its limit, or the admin lowered the limit to what it has: it leaves the players' list, and if it was advertised its
+// order is marked completed (once, with its real number of executions) and its owner told
 async function completeTask(env, ctx, taskId) {
   try {
     const results = await env.DB.batch([
-      env.DB.prepare("UPDATE tasks SET completed_at = ? WHERE id = ? AND claims_count >= max_claims").bind(Date.now(), taskId),
+      env.DB.prepare("UPDATE tasks SET completed_at = COALESCE(completed_at, ?) WHERE id = ? AND claims_count >= max_claims").bind(Date.now(), taskId),
       env.DB.prepare(
-        "UPDATE promo_orders SET status = 'completed' WHERE task_id = ? AND status = 'approved' RETURNING id, telegram_id, title, executions"
+        `UPDATE promo_orders SET status = 'completed', delivered = (SELECT MIN(claims_count, promo_orders.executions) FROM tasks WHERE id = ?1)
+         WHERE task_id = ?1 AND status = 'approved' RETURNING id, telegram_id, title, executions, delivered`
       ).bind(taskId)
     ]);
     const row = results[1].results[0];
     if (!row) return;
     ctx.waitUntil(sendMessage(env, row.telegram_id, {
-      text: `🎉 Promo Order #${row.id} completed\n\nYour task "${row.title}" reached ${promoNumber(row.executions)} / ${promoNumber(row.executions)} executions.`,
+      text: `🎉 Promo Order #${row.id} completed\n\nYour task "${row.title}" ${row.delivered < row.executions ? "was closed with" : "reached"} ${promoNumber(row.delivered)} / ${promoNumber(row.executions)} executions.`,
       link_preview_options: { is_disabled: true }
     }));
   } catch (e) {
@@ -3123,7 +3176,7 @@ async function adminOrdersList(env, body) {
     : tab === "approved" ? "o.status IN ('approved', 'completed', 'sending', 'sent') ORDER BY o.id DESC"
     : "o.status = 'rejected' ORDER BY o.id DESC";
   const result = await env.DB.prepare(
-    `SELECT o.*, t.id AS live_task_id, t.claims_count, u.username
+    `SELECT o.*, t.id AS live_task_id, t.claims_count, t.max_claims, u.username
      FROM promo_orders o LEFT JOIN tasks t ON t.id = o.task_id LEFT JOIN users u ON u.telegram_id = o.telegram_id
      WHERE ${where} LIMIT 50`
   ).all();
@@ -3175,9 +3228,9 @@ async function handlePromoCallback(cbq, env) {
       await answerButton(env, cbq.id, "⚠️ Order not found");
       return;
     }
-    // a post being published (or one Telegram did not answer for) can't be rejected; Approve decides when it can go again
-    if (order.status === "publishing" && action === "rj") {
-      await answerButton(env, cbq.id, "⏳ This post is being published");
+    // a post being published (or one Telegram did not answer for) can be rejected after a while; Approve decides when it can go again
+    if (order.status === "publishing" && action === "rj" && order.resolved_at >= Date.now() - PROMO_PUBLISH_RETRY_MS) {
+      await answerButton(env, cbq.id, "⏳ This post is being published. Try again in 2 minutes");
       return;
     }
     if (order.status !== "pending" && order.status !== "publishing") {
@@ -3205,7 +3258,9 @@ async function handlePromoCallback(cbq, env) {
     }
     if (action === "rj") {
       await sendMessage(env, ADMIN_TELEGRAM_ID, {
-        text: `✍️ Reply with the reason to reject Promo Order #${orderId}\n\n${order.vip_free_task_date ? "👑 VIP free task" : `💰 ${usdtExactText(order.price_usdt)} USDT`} · 🆔 ${order.telegram_id}\nThe user gets the reason${order.vip_free_task_date ? "" : " and the refund"}.`,
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
+        text: `✍️ Reply with the reason to reject ${reasonPromptNumber("Promo Order", orderId)}\n\n${order.vip_free_task_date ? "👑 VIP free task" : `💰 ${usdtExactText(order.price_usdt)} USDT`} · 🆔 ${order.telegram_id}\nThe user gets the reason${order.vip_free_task_date ? "" : " and the refund"}.`,
         reply_parameters: { message_id: messageId, allow_sending_without_reply: true },
         reply_markup: { force_reply: true, input_field_placeholder: "Reason" }
       });
@@ -3224,7 +3279,7 @@ async function handlePromoCallback(cbq, env) {
       await sendMessage(env, ADMIN_TELEGRAM_ID, {
         text: approved.error === "publish_failed"
           ? `⚠️ Promo Order #${orderId} was not published.\nTelegram: ${approved.detail || "no reason given"}\n\nThe order is still pending: approve it again, or reject it.`
-          : `⚠️ Telegram did not answer while publishing Promo Order #${orderId}.\nCheck the channel: if the post is not there, approve it again in 2 minutes.`,
+          : `⚠️ Telegram did not answer while publishing Promo Order #${orderId}.\nCheck the channel: if the post is not there, approve it again or reject it in 2 minutes.`,
         reply_parameters: { message_id: messageId, allow_sending_without_reply: true },
         link_preview_options: { is_disabled: true }
       });
@@ -3252,6 +3307,7 @@ async function handlePromoReasonReply(message, env, orderId, answer) {
       const current = await env.DB.prepare("SELECT status FROM promo_orders WHERE id = ?").bind(orderId).first();
       await answer(!current ? "⚠️ Order not found."
         : current.status === "rejected" ? "⚠️ This order was already rejected."
+        : current.status === "publishing" ? "⏳ This post is being published. Try again in 2 minutes."
         : "⚠️ This order was already approved, it can't be rejected.");
       return;
     }
@@ -3294,7 +3350,8 @@ async function handleVipTask(request, env, ctx) {
      SELECT telegram_id, 'task', 'pending', ?2, ?3, ?4, ?5, 0, 0, ?6, vip_paid_date FROM users u
      WHERE telegram_id = ?1 AND ${CAN_PLAY} AND vip_paid_date > ?7
        AND NOT EXISTS (SELECT 1 FROM promo_orders o WHERE o.telegram_id = ?1 AND o.vip_free_task_date IS NOT NULL
-         AND (o.status = 'pending' OR (o.status = 'approved' AND EXISTS (SELECT 1 FROM tasks WHERE id = o.task_id))))
+         AND (o.status = 'pending' OR (o.status = 'approved' AND EXISTS (SELECT 1 FROM tasks WHERE id = o.task_id
+           AND (max_claims IS NULL OR claims_count < max_claims)))))
      ON CONFLICT (telegram_id, vip_free_task_date) WHERE vip_free_task_date IS NOT NULL DO UPDATE
        SET status = 'pending', title = excluded.title, description = excluded.description, link = excluded.link,
            created_at = excluded.created_at, reason = NULL, resolved_at = NULL, admin_message_id = NULL
@@ -3583,7 +3640,7 @@ const ADMIN_ACTIONS = {
   "withdraw/resend": adminWithdrawResend, "orders": adminOrdersList, "orders/resolve": adminOrdersResolve,
   "ambassador": adminAmbassadorList, "ambassador/resolve": adminAmbassadorResolve
 };
-async function handleAdmin(request, env, path) {
+async function handleAdmin(request, env, path, ctx) {
   let body;
   try {
     body = await request.json();
@@ -3595,7 +3652,7 @@ async function handleAdmin(request, env, path) {
   if (auth.telegramId !== ADMIN_TELEGRAM_ID) return jsonResponse({ error: "forbidden" }, 403);
   if (path.startsWith("broadcast/") && BROADCAST_ACTIONS.includes(path.slice(10))) return adminBroadcast(env, path.slice(10), body, new URL(request.url).origin);
   if (!Object.hasOwn(ADMIN_ACTIONS, path)) return jsonResponse({ error: "not_found" }, 404);
-  return ADMIN_ACTIONS[path](env, body);
+  return ADMIN_ACTIONS[path](env, body, ctx);
 }
 const isId = (n) => Number.isSafeInteger(n) && n > 0;
 const isAmount = (n) => Number.isSafeInteger(n) && n >= 0 && n <= ADMIN_MAX_AMOUNT;
@@ -3792,8 +3849,9 @@ async function adminTasksList(env, body) {
   return jsonResponse({ items: results });
 }
 // tasks/save {id?, section, title, description, link, reward, max_claims, icon}: a new task, or the changes of one (its claims and pin stay;
-// a new limit opens a full task again, or completes it)
-async function adminTaskSave(env, body) {
+// a new limit opens a full task again, or completes it, and its order with it). A limit that would close a paid order before all its
+// executions is refused with paid_order until the admin confirms it (close: true)
+async function adminTaskSave(env, body, ctx) {
   const title = cleanText(body.title, 60);
   const link = typeof body.link === "string" ? body.link.trim() : "";
   const icon = body.icon || null;
@@ -3804,15 +3862,29 @@ async function adminTaskSave(env, body) {
   if (max !== null && (!Number.isInteger(max) || max < 1 || max > 1e9)) return jsonResponse({ error: "invalid_limit" }, 400);
   if (icon !== null && (typeof icon !== "string" || icon.length > ADMIN_ICON_MAX || !ADMIN_ICON_PATTERN.test(icon))) return jsonResponse({ error: "invalid_image" }, 400);
   if (body.id != null && !isId(body.id)) return jsonResponse({ error: "invalid_id" }, 400);
+  if (body.id != null && max !== null && body.close !== true) {
+    const order = await env.DB.prepare(
+      `SELECT o.id, o.executions, t.claims_count AS done FROM promo_orders o JOIN tasks t ON t.id = o.task_id
+       WHERE o.task_id = ?1 AND o.status = 'approved' AND o.price_usdt > 0 AND t.claims_count >= ?2 AND t.claims_count < o.executions`
+    ).bind(body.id, max).first();
+    if (order) return jsonResponse({ error: "paid_order", order }, 409);
+  }
   const values = [body.section, title, cleanText(body.description, 120), icon, link, body.reward, max];
   const row = await (body.id != null
     ? env.DB.prepare(
         `UPDATE tasks SET section = ?1, title = ?2, description = ?3, icon = ?4, link = ?5, reward = ?6, max_claims = ?7,
-           completed_at = CASE WHEN claims_count >= ?7 THEN COALESCE(completed_at, ?8) END WHERE id = ?9 RETURNING id`
+           completed_at = CASE WHEN claims_count >= ?7 THEN COALESCE(completed_at, ?8) END WHERE id = ?9 RETURNING id, completed_at`
       ).bind(...values, Date.now(), body.id)
     : env.DB.prepare("INSERT INTO tasks (section, title, description, icon, link, reward, max_claims) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id").bind(...values)
   ).first();
-  return row ? jsonResponse(row) : jsonResponse({ error: "task_not_found" }, 404);
+  if (!row) return jsonResponse({ error: "task_not_found" }, 404);
+  if (row.completed_at) await completeTask(env, ctx, row.id);
+  else if (body.id != null) {
+    // open again: an order that was closed early goes on
+    await env.DB.prepare("UPDATE promo_orders SET status = 'approved', delivered = NULL WHERE task_id = ? AND status = 'completed' AND delivered < executions")
+      .bind(row.id).run();
+  }
+  return jsonResponse({ id: row.id });
 }
 async function adminTaskPin(env, body) {
   if (!isId(body.id)) return jsonResponse({ error: "invalid_id" }, 400);

@@ -325,6 +325,7 @@ const linkLine=(o,a)=>o.button_text&&o.button_url?`<button class="ad-ln" type="b
 function orderCard(o){const st=o.state!=='review'?' · '+STATE[o.state]:'',task=o.type==='task';
  return `<div class="ad-p"><div class="ad-ph"><span>#${o.id} · ${o.vip_free_task_date?'<span class="ad-wt">VIP free task</span>':TYPE[o.type]} · ${day(o.created_at)}</span><button type="button" class="ad-u" data-a="finduser" data-id="${o.telegram_id}">${o.username?esc(o.username)+' · ':''}${o.telegram_id}</button></div>${o.image_url?`<img class="ad-im" src="${esc(o.image_url)}" alt="" loading="lazy">`:''}<b class="t">${esc(o.title)}</b><p>${esc(o.description)}</p>`+
   (task?`<button class="ad-ln" type="button" data-a="olink" data-id="${o.id}">${esc(o.link)}</button><div class="ad-m">${/active|completed/.test(o.state)?`<b>${num(o.done)}</b> / ${num(o.executions)}`:`<b>${num(o.executions)}</b>`} executions · ${o.vip_free_task_date?'Free':usd(o.price)}${st}</div>`:linkLine(o,'olink')+`<div class="ad-m">${usd(o.price)}${st}${o.state==='sent'?` · delivered to <b>${num(o.delivered)}</b>`:''}</div>${o.post_url?`<button class="ad-ln" type="button" data-a="opost" data-id="${o.id}">View the post</button>`:''}`)+
+  (o.status==='publishing'?'<p class="ad-n ad-wt">Telegram did not answer. Check the channel: Approve posts it again, Reject refunds it.</p>':'')+
   (o.type==='broadcast'&&o.state==='approved'?'<p class="ad-n ad-wt">Send it from Broadcast → Paid ads.</p>':'')+
   (o.state==='rejected'?`<p class="ad-n ad-no">${o.reason?'Reason: '+esc(o.reason):'No reason given'}${o.vip_free_task_date?'':' · refunded'}</p>`:'')+
   (o.state!=='review'?'':rejecting===o.id?`${inp('adWhy','Reason (the user sees it)','maxlength="200" aria-label="Reason"')}<div class="ad-g">${btn('orejoff','Cancel','o')}${btn('orej',o.vip_free_task_date?'Reject':'Reject &amp; Refund','r',`data-id="${o.id}"`)}</div>`:`<div class="ad-g">${btn('ook','Approve','g',`data-id="${o.id}"`)}${btn('orejon','Reject','r',`data-id="${o.id}"`)}</div>`)+'</div>'}
@@ -345,7 +346,8 @@ $('#atF').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;c
 async function saveTask(){const title=val('atT'),link=val('atL'),reward=+val('atR'),m=val('atM');
  if(!title||!link||!Number.isInteger(reward)||reward<=0){toast('Fill title, link and a valid reward');return}
  if(m&&!(+m>0&&Number.isInteger(+m))){toast(ERR.invalid_limit);return}
- await api('tasks/save',{id:editing?editing.id:null,section:tSec,title,description:val('atD'),link,reward,max_claims:m?+m:null,icon:tImg});toast(editing?'Task updated':'Task created');closeWs($('#wsAt'));return reShow('tasks')}
+ const what={id:editing?editing.id:null,section:tSec,title,description:val('atD'),link,reward,max_claims:m?+m:null,icon:tImg},send=async close=>{await api('tasks/save',{...what,close});toast(editing?'Task updated':'Task created');closeWs($('#wsAt'));return reShow('tasks')};
+ try{await send()}catch(e){if(e.message!=='paid_order')throw e;const o=e.data.order;ask(`Promo Order #${o.id} is paid and has ${num(o.done)} of ${num(o.executions)} executions. Close it now?`,()=>send(true))}}
 
 /* ---------- broadcast (as in MinerX-Realm) ----------
    The message is made in the bot (reply /broadcast to it). The state is read when the page opens, then only by Refresh or a button */

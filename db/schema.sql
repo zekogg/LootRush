@@ -212,7 +212,7 @@ CREATE TABLE promo_orders (
   reason TEXT,                                        -- why it was rejected
   task_id INTEGER,                                    -- its row in tasks, once approved
   channel_message_id INTEGER,                         -- the post in the news channel
-  delivered INTEGER,                                  -- message: how many players got it
+  delivered INTEGER,                                  -- message: how many players got it; completed task: its executions
   admin_message_id INTEGER,                           -- the admin's copy in the bot
   created_at INTEGER NOT NULL,
   resolved_at INTEGER                                 -- approved, rejected, published or sent

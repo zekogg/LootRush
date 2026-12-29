@@ -110,7 +110,7 @@ const checkMsg=p=>{const t=val(p+'T'),x=val(p+'X'),b=val(p+'B'),l=val(p+'L'),lok
  const pb=$('#'+p+'PB');pb.hidden=!(b&&lok);pb.firstChild.textContent=b;return !!t&&!!x&&ok};
 const draw=()=>{const bal=balance(),ok={task:checkTask(),post:checkMsg('pmP'),broadcast:checkMsg('pmM')};
  all('[data-n]').forEach(i=>{const e=$('#'+i.dataset.n);i.textContent=e.value.length+'/'+e.maxLength});$('#pmBal').textContent=(Math.floor(bal*1e3+1e-6)/1e3).toFixed(3);
- all('.pm-go').forEach(b=>{const t=b.dataset.t2,low=ok[t]&&priceOf(t)>bal+1e-7;b.disabled=!ok[t]||busy||hold>0&&!low;b.classList.toggle('dep',low);b.dataset.a=low?'dep':'pay';b.textContent=low?'Not enough USDT · Deposit':hold||'Pay & Submit'})};
+ all('.pm-go').forEach(b=>{const t=b.dataset.t2,low=ok[t]&&priceOf(t)>bal+1e-7;const wait=picking&&t==='post'&&!low;b.disabled=!ok[t]||busy||wait||hold>0&&!low;b.classList.toggle('dep',low);b.dataset.a=low?'dep':'pay';b.textContent=low?'Not enough USDT · Deposit':hold||(wait?'Preparing the image…':'Pay & Submit')})};
 /* an order that was refused: the button counts 5 s down before the next try */
 let hold=0;const pause=async()=>{for(hold=5;hold;hold--){draw();await new Promise(r=>setTimeout(r,1000))}draw()};
 const setType=t=>{type=t;all('.pm-ty button').forEach(b=>{const on=b.dataset.k===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});all('[data-f]').forEach(f=>f.hidden=f.dataset.f!==t)};
@@ -127,8 +127,8 @@ const compress=file=>new Promise((yes,no)=>{const u=URL.createObjectURL(file),im
  im.onerror=()=>{URL.revokeObjectURL(u);end('read')};im.src=u});
 let picking=false;const pickImage=async f=>{const er=t=>{$('#pmImH').textContent=t;$('#pmImH').hidden=!t},label=$('#pmImAdd span');if(!f||picking||busy)return;
  if(!/^image\/(jpeg|png)$/i.test(f.type)&&!/\.(jpe?g|png)$/i.test(f.name||''))return er('Use a JPG or PNG image');if(f.size>25*1048576)return er('This image is too big, choose another one');
- picking=true;er('');const was=label.textContent;label.textContent='Preparing the image…';
- try{setImage(await compress(f))}catch(e){er(e.message==='ratio'?'This image is too long or too narrow':'This image can’t be used, choose another one')}label.textContent=was;picking=false};
+ picking=true;draw();er('');const was=label.textContent;label.textContent='Preparing the image…';
+ try{setImage(await compress(f))}catch(e){er(e.message==='ratio'?'This image is too long or too narrow':'This image can’t be used, choose another one')}label.textContent=was;picking=false;draw()};
 
 /* My Orders */
 const ST={review:['Under review','#ffb84d'],active:['Active','#3ddc96'],completed:['Completed','#5ec4f3'],published:['Published','#3ddc96'],approved:['Approved','#5ec4f3'],sending:['Sending','#5ec4f3'],sent:['Sent','#3ddc96'],rejected:['Rejected','#ff7b88'],ended:['Ended','#9aa6b6']};
@@ -147,10 +147,10 @@ let asking=false;const loadOrders=async()=>{failed=false;const kept=cache.get();
 const ERR={insufficient_funds:'Not enough USDT',too_many_pending:'You already have 3 orders under review',invalid_link:'Use a full link that starts with https://',invalid_button_link:'Telegram does not accept this button link',
  invalid_button_text:'Add both the button text and its link',invalid_image:'This image can’t be used, choose another one',send_failed:'Could not send your order, nothing was paid. Try again',
  invalid_title:'Check the title',invalid_description:'Check the description',invalid_text:'Check the text',invalid_executions:'Check the number of executions',blocked:''};
-const submit=t=>{if(busy)return;const price=priceOf(t),p=t==='post'?'pmP':'pmM';
+const submit=t=>{if(busy||picking&&t==='post')return;const price=priceOf(t),p=t==='post'?'pmP':'pmM';
  const o=t==='task'?{title:val('pmT'),description:val('pmD'),link:val('pmL'),executions:execs()}:{title:val(p+'T'),text:val(p+'X'),button_text:val(p+'B'),button_url:val(p+'L')};o.type=t;
  const q=LRLang.t(t==='task'?`Pay ${usd(price)} for ${num(o.executions)} executions?`:t==='post'?`Pay ${usd(price)} to publish this post in ${NEWS}?`:`Pay ${usd(price)} to send this message to all players?`)+'\n\n'+LRLang.t('The admin reviews your order. If it is rejected, your USDT comes back to you.');
- const go=async()=>{if(busy||hold)return;busy=true;draw();let data=o;
+ const go=async()=>{if(busy||hold||picking&&t==='post')return;busy=true;draw();let data=o;
   if(t==='post'){data=new FormData();for(const k in o)data.append(k,o[k]);if(image)data.append('image',image.blob,'post.jpg')} /* the image goes as a file */
   try{const d=await waiting($('.pm-go[data-t2="'+t+'"]'),srv('promo/create',data));orders=cache.get()||orders;if(orders){orders.unshift(d.order);orders.splice(10);cache.keep()}
    (t==='task'?['pmT','pmD','pmL']:['T','X','B','L'].map(k=>p+k)).forEach(i=>$('#'+i).value='');if(t==='task')$('#pmE').value=MIN;if(t==='post')setImage(null);
