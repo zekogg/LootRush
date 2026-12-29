@@ -1609,8 +1609,8 @@ function withdrawAdminNotice(env, row, text) {
   return sendMessage(env, ADMIN_TELEGRAM_ID, payload);
 }
 // Lines on the admin's copy, from what the database already holds: when the account registered; its ads; its friends,
-// the active ones and all the ads of these; who invited it (or its ad link) and how many accounts are linked to
-// it. Null when it can't be read (the request is shown without them)
+// the active ones and all the ads of these; who invited it (or its ad link) and, from two on, how many
+// accounts are linked to it. Null when it can't be read (the request is shown without them)
 async function withdrawAdminInfo(env, telegramId) {
   try {
     const [userRes, countRes, linkedRes] = await env.DB.batch([
@@ -1624,12 +1624,13 @@ async function withdrawAdminInfo(env, telegramId) {
     const u = userRes.results[0];
     if (!u) return null;
     const { invited, active, ads } = countRes.results[0];
+    const linked = linkedRes.results[0].n;
     const source = u.referred_by || (u.tracking_code ? `trk_${u.tracking_code}` : null);
     return (
       `🕒 Registered: ${formatDateTimeUTC(u.created_at)} (${daysAgoText(u.created_at)})\n` +
       `📺 Ads: ${u.ads_watched}\n` +
       (invited ? `👥 Friends: ${invited} · Active: ${active} (📺 ${ads})` : "👥 Friends: 0") + "\n" +
-      `🔗 Invited by: ${source ? `<code>${source}</code>` : "none"} · 📱 Linked Accounts: ${linkedRes.results[0].n}`
+      `🔗 Invited by: ${source ? `<code>${source}</code>` : "none"}` + (linked > 1 ? ` · 📱 Linked Accounts: ${linked}` : "")
     );
   } catch (e) {
     console.error("withdraw admin info failed:", e?.message || e);
