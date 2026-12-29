@@ -690,6 +690,7 @@ async function handleCheckinClaim(request, env) {
     if (task !== "name" || !hasName({ first_name: auth.firstName, last_name: auth.lastName })) {
       const chat = await getPlayerChat(env, telegramId);
       if (!chat) return jsonResponse({ error: "verify_failed" }, 503);
+      if (chat === "unknown") return jsonResponse({ error: "bot_unknown" }, 409); // the app asks to allow messages, then checks again
       const done = task === "name" ? hasName(chat) : new RegExp(`loot_rushbot/play\\?startapp=${telegramId}(?!\\d)`, "i").test(chat.bio || "");
       if (!done) return jsonResponse({ error: "not_verified" }, 400);
     }
@@ -711,12 +712,13 @@ async function handleCheckinClaim(request, env) {
   return jsonResponse({ gold: row.gold, reward, checkin: checkinView(row) });
 }
 
-// the player as Telegram knows them now (name and bio), null when Telegram does not say
+// the player as Telegram knows them now (name and bio), null when Telegram does not say, "unknown" when the player and the bot
+// never met (came from a link, no Start, messages not allowed)
 async function getPlayerChat(env, telegramId) {
   try {
     const res = await fetch(telegramApiUrl(env, "getChat", { chat_id: telegramId }), { signal: AbortSignal.timeout(TASK_VERIFY_TIMEOUT_MS) });
     const data = await res.json();
-    return data.ok ? data.result : null;
+    return data.ok ? data.result : data.error_code === 400 ? "unknown" : null;
   } catch (e) {
     console.error("getChat failed:", e?.message || e);
     return null;
@@ -1470,7 +1472,7 @@ async function sendWithdrawRequest(env, row) {
     text:
       `📨 Withdrawal Request Created\n\n` +
       `Your request for ${usdtText(row.net_usdt)} USDT has been received and is being processed.\n\n` +
-      `⏱ This usually takes a few minutes, but can sometimes take up to 24 hours.`
+      `⏱ Withdrawals are reviewed and sent within 24 hours.`
   });
 }
 
