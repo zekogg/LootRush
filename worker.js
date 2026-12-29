@@ -26,6 +26,7 @@ const STORY_EVERY_MS = 72 * 60 * 60 * 1000;
 // The story's text names the bot, so Telegram itself tells the bot of it once it is posted ("You mentioned Loot Rush in a story") and it
 // is paid there (handleStory)
 const STORY_JUST_PAID_MS = 60 * 60 * 1000;
+const STORY_WAIT_MS = 2500;
 // Friends: what an inviter gets for a friend: Gold when the friend joins, more when the friend is active, and a share of
 // the Gold the friend earns from Check-in, Exclusive and Partner tasks (not from ads)
 const FRIEND_JOIN_GOLD = 50;
@@ -645,12 +646,18 @@ async function handleStory(msg, env, origin) {
   const res = await tg(env, "sendPhoto", { ...answer, photo: `${origin}/img/story-posted.jpg`, caption: text });
   if (!res.ok) await tg(env, "sendMessage", { ...answer, text });
 }
-// the app's Check: was the story paid just now?
+// the app's Check: was the story paid just now? Telegram's message may be on its way, so one that is not there is looked for once more
 async function claimStory(env, telegramId) {
-  const row = await env.DB.prepare(`SELECT gold, checkin_date, checkin_mask, story_at FROM users WHERE telegram_id = ? AND ${CAN_PLAY}`)
+  const read = () => env.DB.prepare(`SELECT gold, checkin_date, checkin_mask, story_at FROM users WHERE telegram_id = ? AND ${CAN_PLAY}`)
     .bind(telegramId).first();
+  const ageOf = (row) => Date.now() - (row.story_at || 0);
+  let row = await read();
+  if (row && ageOf(row) >= STORY_EVERY_MS - 2000) {
+    await new Promise((resolve) => setTimeout(resolve, STORY_WAIT_MS));
+    row = await read();
+  }
   if (!row) return jsonResponse({ error: "blocked" }, 403);
-  const age = Date.now() - (row.story_at || 0);
+  const age = ageOf(row);
   if (age < STORY_JUST_PAID_MS) return jsonResponse({ gold: row.gold, reward: CHECKIN_REWARDS.story, checkin: checkinView(row) });
   if (age >= STORY_EVERY_MS - 2000) return jsonResponse({ error: "not_verified" }, 400);
   return refused(env, telegramId, "already_claimed");
