@@ -1878,12 +1878,14 @@ function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;
   b.addEventListener('click',async()=>{const t=view()[1];if(busy||!o.ready())return;
     if(t===o.first){const r=await o.act(b);if(r===null)return;if(r===false)return o.miss&&Toast.say(o.miss);if(t==='Copy')buzzOk();wait=r==='sent'?0:5;save({...s,day:day()});return draw()}
     if(t!=='Check'&&t!=='Claim')return;busy=true;draw();
-    try{const d=await waiting(b,srv(o.path,o.data));save({});o.paid(d);setBalance(d);Toast.show('+'+d.reward)}
+    let ok=false;const ask=()=>waiting(b,srv(o.path,o.data));
+    try{const d=await ask().catch(async e=>{if(e.message!=='bot_unknown'||!(ok=await allowMessages()))throw e;return ask()});save({});o.paid(d);setBalance(d);Toast.show('+'+d.reward)}
     catch(e){const d=e.data||{},m=e.message;stored(d);
       if(m==='already_claimed'){save({});o.paid(d)}
       else if(m==='task_full'){save({});o.gone();Toast.say('This task is no longer available')}
       else if(m==='not_verified'){const n=(s.rejects||0)+1;save(o.daily&&!o.hold?{}:{rejects:n,until:n>1?Date.now()+6e4:0});Toast.say(o.why)}
-      else if(m==='verify_failed'){const n=d.retry_after||0;save({...s,day:'',until:n?Date.now()+n*1e3:0});Toast.say('We couldn’t check. '+(n?`Try again in ${n} seconds`:'Please try again'))}
+      else if(m==='bot_unknown'&&!ok)Toast.say('Allow the bot to message you first');
+      else if(m==='verify_failed'||m==='bot_unknown'){const n=d.retry_after||0;save({...s,day:'',until:n?Date.now()+n*1e3:0});Toast.say('We couldn’t check. '+(n?`Try again in ${n} seconds`:'Please try again'))}
       else if(m!=='blocked')Toast.say(m==='network'?'No connection. Please try again':'Something went wrong')}
     busy=false;draw()});
   const row={draw,tick(){if(wait>0&&!document.hidden)wait--;draw()}};taskRows.push(row);draw();return row}
@@ -2345,6 +2347,8 @@ let askSet=false;
 const askMessages=()=>{const K='lr_write_asked',day=()=>new Date(serverNow()).toISOString().slice(0,10),asked=()=>{try{return localStorage.getItem(K)===day()}catch(_){return false}};
   if(!tg?.requestWriteAccess||!tg.isVersionAtLeast('6.9')||tg.initDataUnsafe?.user?.allows_write_to_pm||askSet||asked())return;
   askSet=true;setTimeout(()=>{if(asked())return;try{localStorage.setItem(K,day())}catch(_){}try{tg.requestWriteAccess()}catch(_){}},3000)};
+/* the same window, for a task that Telegram answers only once the player and the bot know each other. → true = allowed */
+const allowMessages=()=>new Promise(r=>{setTimeout(r,6e4,false);try{if(tg.isVersionAtLeast('6.9'))tg.requestWriteAccess(ok=>setTimeout(r,ok?1000:0,!!ok));else r(false)}catch(_){r(false)}});
 /* the direct link with ?startapp=payouts opens Payout proof in the Wallet: once, when the loading screen and the welcome gift are gone and the
    player has not opened anything */
 let startTo=tg?.initDataUnsafe?.start_param;
@@ -3037,11 +3041,10 @@ window.Toast=Toast;window.VipFrame=VipFrame;
  ava.addEventListener('click',open);ava.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
  const shut=()=>w.querySelector('[data-ws-close]').click();
  const flash=(el,cls)=>{el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),1400)};
- const copy=t=>{try{navigator.clipboard.writeText(t)}catch(_){}};
  /* the bot's direct link with the user's ID; worker.js reads it when a new account is made */
- $('#pfInv').addEventListener('click',e=>{const b=e.currentTarget;copy(inviteLink());b.lastChild.textContent='Copied';b.classList.add('ok');
+ $('#pfInv').addEventListener('click',async e=>{const b=e.currentTarget;if(!await copyText(inviteLink()))return;b.lastChild.textContent='Copied';b.classList.add('ok');
    setTimeout(()=>{b.lastChild.textContent='Copy';b.classList.remove('ok')},1400)});
- $('#pfId').addEventListener('click',e=>{if(u.id){copy(String(u.id));flash(e.currentTarget,'ok')}});
+ $('#pfId').addEventListener('click',async e=>{const b=e.currentTarget;if(u.id&&await copyText(String(u.id)))flash(b,'ok')});
  $('#pfBecome').addEventListener('click',()=>{shut();go('vip')});
  /* Payout proof opened from here gets a back button, and closing it in any way (back, ✕, swipe, Telegram Back) returns to the profile */
  const pp=$('#wsPp');let fromPf=false;
