@@ -485,9 +485,9 @@ async function handleLockOpen(request, env, ctx) {
   return jsonResponse({ gold: row.gold, reward: solved ? LOCK_REWARD_GOLD : 0, lock: lockView(row) });
 }
 
-// The day's code at 00:00 UTC. If it could not be saved, or did not reach the admin, one more try a minute later; a code already
+// The day's code at 00:00 UTC. If it could not be saved, or did not reach the admin, one more try 3 minutes later; a code already
 // saved stays the same
-const LOCK_RETRY_MS = 60 * 1000;
+const LOCK_RETRY_MS = 3 * 60 * 1000;
 const LOCK_LATE_MS = 5 * 60 * 1000; // from then on the first player who opens the lock without a code makes it (lateLockCode)
 const newLockNumber = () => String(1 + randomIndex(999)).padStart(3, "0"); // 001 to 999
 async function newLockCode(env, day) {
