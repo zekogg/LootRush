@@ -1859,8 +1859,7 @@ document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',
 $('#frCopy').addEventListener('click',async e=>{const b=e.currentTarget,s=b.querySelector('svg');b._i=b._i||s.innerHTML;if(!await copyText(inviteLink()))return;
   buzzOk();b.classList.add('ok');s.innerHTML='<path d="m5 12.5 4.5 4.5L19 7.5"/>';clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');s.innerHTML=b._i},1500)});
 /* ---------- Check-in, Exclusive and Partner: one button that steps Go / Copy / Start → 5 s → Check (the server checks and pays) → Done.
-   The story: Check, or Claim for an account whose story cannot be checked (story_check). The news of it may come late, so the first Check that
-   does not find it can be pressed again; the second one goes back to Go, after 60 s. The invite's Claim comes once it was sent (5 s when Telegram does not say it). The seconds count only while the app is on the screen, so they wait for the
+   The news of a story may come late, so the first Check that does not find it can be pressed again; the second one goes back to Go, after 60 s. The invite's Claim comes once it was sent (5 s when Telegram does not say it). The seconds count only while the app is on the screen, so they wait for the
    player to come back. The step is kept on the phone (lr_step_…), since Telegram may reload the app meanwhile; Check-in starts over every UTC day.
    A task whose channel was not joined goes back to Start, from the second time on after 60 s; when Telegram cannot say
    it (the bot is no admin there, no answer) it is the first step again at once, or after the wait that Telegram asks for ---------- */
@@ -1869,7 +1868,7 @@ function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;
   try{s=JSON.parse(localStorage.getItem(K))||{}}catch(_){}
   const save=v=>{s=v;try{Object.keys(v).length?localStorage.setItem(K,JSON.stringify(v)):localStorage.removeItem(K)}catch(_){}},day=()=>dayUTC(serverNow());
   const view=()=>{const done=o.done(),left=Math.ceil(((s.until||0)-Date.now())/1000),on=s.day&&(!o.daily||s.day===day());
-    return done?['off',done]:left>0?['num',left]:!on?[o.first==='Copy'?'join':'',o.first]:wait>0?['num',wait]:(typeof o.free==='function'?o.free():o.free)?['claim','Claim']:['','Check']};
+    return done?['off',done]:left>0?['num',left]:!on?[o.first==='Copy'?'join':'',o.first]:wait>0?['num',wait]:o.free?['claim','Claim']:['','Check']};
   const draw=()=>{const [k,t]=view(),off=k==='off';if(b.textContent!==String(t))b.textContent=t;for(const c of ['off','num','join','claim'])b.classList.toggle(c,c===k);
     b.disabled=busy||off||k==='num'||!o.ready();if(card.classList.contains('done')!==off){card.classList.toggle('done',off);tkRefresh()}};
   b.addEventListener('click',async()=>{const t=view()[1];if(busy||!o.ready())return;
@@ -1892,7 +1891,7 @@ const goldTag=(card,n)=>{card.dataset.r=n;card.querySelector('.rw').innerHTML='<
 /* Check-in: checkin = {date, done: [ids], story_at} as stored + rewards of every task, story_ms (time between two stories) */
 let checkin=null;const CK_JOIN='Join the channel first, then try again';
 const CK={news:{act:()=>tgLink(LINKS.news),why:CK_JOIN},share:{act:shareInvite,free:true,miss:'Not sent yet. Choose a friend and send it'},partner:{act:()=>tgLink(LINKS.partner),why:CK_JOIN},next:{act:()=>tgLink(LINKS.next),why:CK_JOIN},
-  name:{first:'Copy',act:()=>copyText('@Loot_RushBot'),why:'Add @Loot_RushBot to your Telegram name first'},bio:{first:'Copy',act:()=>copyText(inviteLink()),why:'Put your invite link in your Telegram bio first'},story:{act:shareStory,free:()=>!checkin.story_check,slow:true,why:'Story not found yet. Post it and keep @Loot_RushBot in its text'}};
+  name:{first:'Copy',act:()=>copyText('@Loot_RushBot'),why:'Add @Loot_RushBot to your Telegram name first'},bio:{first:'Copy',act:()=>copyText(inviteLink()),why:'Put your invite link in your Telegram bio first'},story:{act:shareStory,slow:true,why:'Story not found yet. Post it and keep @Loot_RushBot in its text'}};
 const ckDone=id=>{if(!checkin)return '';if(id!=='story')return checkin.date===dayUTC(serverNow())&&checkin.done.includes(id)?'Done':'';
   const m=checkin.story_at?Math.ceil((checkin.story_at+checkin.story_ms-serverNow())/6e4):0;return m<=0?'':m>60?'In '+Math.ceil(m/60)+'h':'In '+m+'m'};
 const ckCards=[...document.querySelectorAll('.tk[data-ck]')],ckRows=ckCards.map(c=>{const id=c.dataset.ck;
