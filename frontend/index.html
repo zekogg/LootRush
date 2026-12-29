@@ -1541,19 +1541,23 @@ const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me
 const shareLink=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 '+LRLang.t('Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.')));
 /* Check-in's invite: a message of the bot with a picture and a Play button (/api/invite), sent with Telegram's own window, which says whether it was sent.
    Older Telegram, or no message from the server: the plain share window with the link, which says nothing.
-   A message that was not sent is kept until Telegram drops it, so the next tap needs no request.
-   → 'sent', false = closed without sending, null = refused and told, undefined = not known */
-let invMsg=null; /* {id, until, lang} */
+   Some Telegram apps close the window without a word: the player's first touch after it means it is closed, and 1.2 s later it counts as not known.
+   → 'sent', false = closed without sending, null = nothing to do, undefined = not known */
+let invOpen=false,invBusy=false; /* invOpen: Telegram's script still waits for an answer and would refuse the next window */
 const shareInvite=async b=>{if(!(tg&&tg.shareMessage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('8.0')))return shareLink();
-  let why='';const failed=e=>{why=e?.error||''};
-  try{const lang=LRLang.code;if(!invMsg||invMsg.lang!==lang||invMsg.until-serverNow()<6e4)invMsg={...await waiting(b,srv('invite',{lang})),lang};
-    const {id}=invMsg;tg.onEvent('shareMessageFailed',failed);
-    /* the answer comes just before the event with the reason */
-    if(await new Promise(r=>tg.shareMessage(id,ok=>setTimeout(r,0,ok)))){invMsg=null;return 'sent'}
-    if(why&&why!=='USER_DECLINED')invMsg=null;
-    return /^(UNSUPPORTED|MESSAGE_EXPIRED|UNKNOWN_ERROR)$/.test(why)?shareLink():false}
-  catch(e){invMsg=null;return e.message==='blocked'?null:shareLink()}
-  finally{tg.offEvent('shareMessageFailed',failed)}};
+  if(invBusy)return null;invBusy=true;
+  let why='',tm=0,back=null;const failed=e=>{why=e?.error||''};
+  try{const {id}=await waiting(b,srv('invite',{lang:LRLang.code}));
+    if(invOpen)Telegram.WebView.receiveEvent('prepared_message_failed',{error:'USER_DECLINED'});
+    tg.onEvent('shareMessageFailed',failed);
+    const got=await new Promise(r=>{back=()=>setTimeout(r,1200,'none');
+      /* the answer comes just before the event with the reason */
+      tg.shareMessage(id,ok=>{invOpen=false;setTimeout(()=>r(ok?'sent':why||'closed'),0)});invOpen=true;
+      tm=setTimeout(()=>addEventListener('pointerdown',back,{capture:true,once:true}),700)});
+    if(got==='sent')return got;if(got==='none')return;
+    return /^(UNSUPPORTED|MESSAGE_EXPIRED|UNKNOWN_ERROR)$/.test(got)?shareLink():false}
+  catch(e){return e.message==='blocked'?null:shareLink()}
+  finally{invBusy=false;clearTimeout(tm);removeEventListener('pointerdown',back,true);tg.offEvent('shareMessageFailed',failed)}};
 /* Post A Story: Telegram's story editor with our picture and the user's invite link in the caption (200 characters at most without Premium);
    a link button on the picture is allowed for Premium users only. The bot's name in the caption makes Telegram tell the bot once the story is
    posted (handleStory in worker.js); the app itself is told nothing */
@@ -1859,7 +1863,7 @@ document.querySelectorAll('[data-promo]').forEach(b=>b.addEventListener('click',
 $('#frCopy').addEventListener('click',async e=>{const b=e.currentTarget,s=b.querySelector('svg');b._i=b._i||s.innerHTML;if(!await copyText(inviteLink()))return;
   buzzOk();b.classList.add('ok');s.innerHTML='<path d="m5 12.5 4.5 4.5L19 7.5"/>';clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');s.innerHTML=b._i},1500)});
 /* ---------- Check-in, Exclusive and Partner: one button that steps Go / Copy / Start → 5 s → Check (the server checks and pays) → Done.
-   The news of a story may come late, so the first Check that does not find it can be pressed again; the second one goes back to Go, after 60 s. The invite's Claim comes once it was sent (5 s when Telegram does not say it). The seconds count only while the app is on the screen, so they wait for the
+   A story that is not found goes back to Go, from the second time on after 60 s. The invite's Claim comes once it was sent (5 s when Telegram does not say it). The seconds count only while the app is on the screen, so they wait for the
    player to come back. The step is kept on the phone (lr_step_…), since Telegram may reload the app meanwhile; Check-in starts over every UTC day.
    A task whose channel was not joined goes back to Start, from the second time on after 60 s; when Telegram cannot say
    it (the bot is no admin there, no answer) it is the first step again at once, or after the wait that Telegram asks for ---------- */
@@ -1878,7 +1882,7 @@ function taskRow(id,card,o){const b=card.querySelector('.tbtn'),K='lr_step_'+id;
     catch(e){const d=e.data||{},m=e.message;stored(d);
       if(m==='already_claimed'){save({});o.paid(d)}
       else if(m==='task_full'){save({});o.gone();Toast.say('This task is no longer available')}
-      else if(m==='not_verified'){const n=(s.rejects||0)+1;save(o.slow&&n<2?{...s,rejects:n}:o.daily&&!o.slow?{}:{rejects:o.slow?0:n,until:n>1?Date.now()+6e4:0});Toast.say(o.why)}
+      else if(m==='not_verified'){const n=(s.rejects||0)+1;save(o.daily&&!o.hold?{}:{rejects:n,until:n>1?Date.now()+6e4:0});Toast.say(o.why)}
       else if(m==='verify_failed'){const n=d.retry_after||0;save({...s,day:'',until:n?Date.now()+n*1e3:0});Toast.say('We couldn’t check. '+(n?`Try again in ${n} seconds`:'Please try again'))}
       else if(m!=='blocked')Toast.say(m==='network'?'No connection. Please try again':'Something went wrong')}
     busy=false;draw()});
@@ -1891,7 +1895,7 @@ const goldTag=(card,n)=>{card.dataset.r=n;card.querySelector('.rw').innerHTML='<
 /* Check-in: checkin = {date, done: [ids], story_at} as stored + rewards of every task, story_ms (time between two stories) */
 let checkin=null;const CK_JOIN='Join the channel first, then try again';
 const CK={news:{act:()=>tgLink(LINKS.news),why:CK_JOIN},share:{act:shareInvite,free:true,miss:'Not sent yet. Choose a friend and send it'},partner:{act:()=>tgLink(LINKS.partner),why:CK_JOIN},next:{act:()=>tgLink(LINKS.next),why:CK_JOIN},
-  name:{first:'Copy',act:()=>copyText('@Loot_RushBot'),why:'Add @Loot_RushBot to your Telegram name first'},bio:{first:'Copy',act:()=>copyText(inviteLink()),why:'Put your invite link in your Telegram bio first'},story:{act:shareStory,slow:true,why:'Story not found yet. Post it and keep @Loot_RushBot in its text'}};
+  name:{first:'Copy',act:()=>copyText('@Loot_RushBot'),why:'Add @Loot_RushBot to your Telegram name first'},bio:{first:'Copy',act:()=>copyText(inviteLink()),why:'Put your invite link in your Telegram bio first'},story:{act:shareStory,hold:true,why:'Story not found yet. Post it and keep @Loot_RushBot in its text'}};
 const ckDone=id=>{if(!checkin)return '';if(id!=='story')return checkin.date===dayUTC(serverNow())&&checkin.done.includes(id)?'Done':'';
   const m=checkin.story_at?Math.ceil((checkin.story_at+checkin.story_ms-serverNow())/6e4):0;return m<=0?'':m>60?'In '+Math.ceil(m/60)+'h':'In '+m+'m'};
 const ckCards=[...document.querySelectorAll('.tk[data-ck]')],ckRows=ckCards.map(c=>{const id=c.dataset.ck;
