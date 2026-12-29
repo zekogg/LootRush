@@ -1541,19 +1541,23 @@ const inviteLink=()=>{const id=tg?.initDataUnsafe?.user?.id;return 'https://t.me
 const shareLink=()=>tgLink('https://t.me/share/url?url='+encodeURIComponent(inviteLink())+'&text='+encodeURIComponent('🎁 '+LRLang.t('Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.')));
 /* Check-in's invite: a message of the bot with a picture and a Play button (/api/invite), sent with Telegram's own window, which says whether it was sent.
    Older Telegram, or no message from the server: the plain share window with the link, which says nothing.
-   A message that was not sent is kept until Telegram drops it, so the next tap needs no request.
-   → 'sent', false = closed without sending, null = refused and told, undefined = not known */
-let invMsg=null; /* {id, until, lang} */
+   Some Telegram apps close the window without a word: the player's first touch after it means it is closed, and 1.2 s later it counts as not known.
+   → 'sent', false = closed without sending, null = nothing to do, undefined = not known */
+let invOpen=false,invBusy=false; /* invOpen: Telegram's script still waits for an answer and would refuse the next window */
 const shareInvite=async b=>{if(!(tg&&tg.shareMessage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('8.0')))return shareLink();
-  let why='';const failed=e=>{why=e?.error||''};
-  try{const lang=LRLang.code;if(!invMsg||invMsg.lang!==lang||invMsg.until-serverNow()<6e4)invMsg={...await waiting(b,srv('invite',{lang})),lang};
-    const {id}=invMsg;tg.onEvent('shareMessageFailed',failed);
-    /* the answer comes just before the event with the reason */
-    if(await new Promise(r=>tg.shareMessage(id,ok=>setTimeout(r,0,ok)))){invMsg=null;return 'sent'}
-    if(why&&why!=='USER_DECLINED')invMsg=null;
-    return /^(UNSUPPORTED|MESSAGE_EXPIRED|UNKNOWN_ERROR)$/.test(why)?shareLink():false}
-  catch(e){invMsg=null;return e.message==='blocked'?null:shareLink()}
-  finally{tg.offEvent('shareMessageFailed',failed)}};
+  if(invBusy)return null;invBusy=true;
+  let why='',tm=0,back=null;const failed=e=>{why=e?.error||''};
+  try{const {id}=await waiting(b,srv('invite',{lang:LRLang.code}));
+    if(invOpen)Telegram.WebView.receiveEvent('prepared_message_failed',{error:'USER_DECLINED'});
+    tg.onEvent('shareMessageFailed',failed);
+    const got=await new Promise(r=>{back=()=>setTimeout(r,1200,'none');
+      /* the answer comes just before the event with the reason */
+      tg.shareMessage(id,ok=>{invOpen=false;setTimeout(()=>r(ok?'sent':why||'closed'),0)});invOpen=true;
+      tm=setTimeout(()=>addEventListener('pointerdown',back,{capture:true,once:true}),700)});
+    if(got==='sent')return got;if(got==='none')return;
+    return /^(UNSUPPORTED|MESSAGE_EXPIRED|UNKNOWN_ERROR)$/.test(got)?shareLink():false}
+  catch(e){return e.message==='blocked'?null:shareLink()}
+  finally{invBusy=false;clearTimeout(tm);removeEventListener('pointerdown',back,true);tg.offEvent('shareMessageFailed',failed)}};
 /* Post A Story: Telegram's story editor with our picture and the user's invite link in the caption (200 characters at most without Premium);
    a link button on the picture is allowed for Premium users only. The bot's name in the caption makes Telegram tell the bot once the story is
    posted (handleStory in worker.js); the app itself is told nothing */
