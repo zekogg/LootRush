@@ -4595,12 +4595,14 @@ export class BroadcastSender {
     };
     const history = (await this.state.storage.get("bc_hist")) || [];
     history.unshift(entry);
+    const ad = run.promoId ? await this.adEnd(run, result) : null;
     this.st.run = null;
     this.st.draft = null;
     this.st.pendingStart = null;
-    await this.state.storage.put({ bc_hist: history.slice(0, BROADCAST_HISTORY_MAX), bc: this.st });
+    // one write, all or nothing: a run that ended always leaves how far its paid ad got, so a full send is never repeated
+    await this.state.storage.put({ bc_hist: history.slice(0, BROADCAST_HISTORY_MAX), bc: this.st, ...(ad ? { bc_ads: ad.kept } : {}) });
     await this.state.storage.deleteAlarm();
-    const adLine = run.promoId ? await this.finishAd(run.promoId, run, result) : "";
+    const adLine = ad ? await this.finishAd(run.promoId, ad.total, result) : "";
     // Reach: delivered out of everyone it was tried on, rounded down (never shows more than it was)
     const n = (x) => x.toLocaleString("en-US");
     const attempted = entry.sent + entry.blocked + entry.failed + entry.uncertain;
@@ -4617,17 +4619,21 @@ export class BroadcastSender {
       `⏱ Time: ${broadcastDuration(entry.active_ms)}`
     );
   }
-  // a paid ad's send ended: how far it got is kept first (so a full send is never repeated), then its order turns sent
-  // (and its owner is told how many players got it) or, after a Cancel, approved again. Returns the report's line
-  async finishAd(id, run, result) {
-    const n = (x) => Number(x || 0).toLocaleString("en-US");
+  // how far a paid ad got: total = delivered in all its runs, kept = bc_ads as finish saves it
+  async adEnd(run, result) {
+    const id = run.promoId;
     const ads = await this.adsProgress();
     const total = ((ads[id] && ads[id].sent) || 0) + run.sent;
     ads[id] = { cursor: run.cursor, sent: total, done: result === "done", at: Date.now() };
     const keep = Object.keys(ads).sort((a, b) => (ads[b].at || 0) - (ads[a].at || 0)).slice(0, BROADCAST_ADS_KEPT);
     const kept = {};
     for (const k of keep) kept[k] = ads[k];
-    await this.state.storage.put("bc_ads", kept);
+    return { total, kept };
+  }
+  // a paid ad's send ended and that is saved: its order turns sent (and its owner is told how many players got it) or, after
+  // a Cancel, approved again. Returns the report's line
+  async finishAd(id, total, result) {
+    const n = (x) => Number(x || 0).toLocaleString("en-US");
     try {
       if (result === "done") {
         const order = await this.env.DB.prepare(
