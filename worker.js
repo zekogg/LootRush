@@ -23,6 +23,11 @@ const CHECKIN_DAILY = ["news", "share", "partner", "next", "name", "bio"];
 const CHECKIN_CHANNELS = { news: "@LootRushNews", partner: "@XTreasuryX", next: "@NextCryptoEarn" };
 const CHECKIN_REWARDS = { news: 5, share: 5, partner: 5, next: 5, name: 20, bio: 20, story: 30 };
 const STORY_EVERY_MS = 72 * 60 * 60 * 1000;
+// The story's text names the bot, so Telegram itself tells the bot of it once it is posted ("You mentioned Loot Rush in a story") and it
+// is paid there (handleStory). Until it is known that Telegram does so for accounts without Premium too, those can still claim without it
+const STORY_CHECK_ALL = false;
+const storyChecked = (auth) => STORY_CHECK_ALL || auth.isPremium;
+const STORY_JUST_PAID_MS = 60 * 60 * 1000;
 // Friends: what an inviter gets for a friend: Gold when the friend joins, more when the friend is active, and a share of
 // the Gold the friend earns from Check-in, Exclusive and Partner tasks (not from ads)
 const FRIEND_JOIN_GOLD = 50;
@@ -287,7 +292,7 @@ async function handleGetUser(request, env, url, ctx) {
       streak: { ...streakView(user), rewards: STREAK_REWARDS },
       games: { ...gamesView(user), prizes: GAME_PRIZES },
       lock: { ...lockView(user), reward: LOCK_REWARD_GOLD },
-      checkin: { ...checkinView(user), rewards: CHECKIN_REWARDS, story_ms: STORY_EVERY_MS },
+      checkin: { ...checkinView(user), rewards: CHECKIN_REWARDS, story_ms: STORY_EVERY_MS, story_check: storyChecked(auth) },
       ads: {
         date: user.ads_today_date, bonus_at: user.bonus_ad_at,
         done: { adsgram: user.adsgram_ads_today, gigapub: user.gigapub_ads_today, bonus: user.bonus_ads_today, sponsored: user.sponsored_tasks_today },
@@ -619,8 +624,43 @@ async function handlePromoRedeem(request, env) {
   return jsonResponse({ gold: row.gold, usdt: row.usdt, reward: promo.reward, currency: usdt ? "usdt" : "gold" });
 }
 
+const CHECKIN_PAID = "gold = gold + ?1, gold_earned = gold_earned + ?1, gold_from_tasks = gold_from_tasks + ?1, tasks_done = tasks_done + 1";
+// pays the story, once in STORY_EVERY_MS however many are posted; nothing is written otherwise
+function payStory(env, telegramId) {
+  const now = Date.now();
+  return env.DB.prepare(
+    `UPDATE users SET ${CHECKIN_PAID}, story_at = ?2
+     WHERE telegram_id = ?3 AND ${CAN_PLAY} AND (story_at IS NULL OR story_at <= ?4) RETURNING gold, checkin_date, checkin_mask, story_at`
+  ).bind(CHECKIN_REWARDS.story, now, telegramId, now - STORY_EVERY_MS + 2000).first();
+}
+// Telegram's message about a player's own story that names the bot: paid at once, and answered only when it was paid
+async function handleStory(msg, env, origin) {
+  if (!(await payStory(env, msg.from.id))) return;
+  const days = STORY_EVERY_MS / 86400000;
+  const answer = {
+    chat_id: msg.chat.id,
+    parse_mode: "HTML",
+    reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
+    reply_markup: { inline_keyboard: [[{ text: "🎮 Open App", web_app: { url: origin } }]] }
+  };
+  const text = `✅ <b>Story received!</b>\n+${CHECKIN_REWARDS.story} Gold added to your balance. Come back in ${days} days for the next one.`;
+  const res = await tg(env, "sendPhoto", { ...answer, photo: `${origin}/img/story-posted.jpg`, caption: text });
+  if (!res.ok) await tg(env, "sendMessage", { ...answer, text });
+}
+// the app's Check: was the story paid just now? An account whose story cannot be checked yet is paid here
+async function claimStory(env, auth) {
+  const { telegramId } = auth, checked = storyChecked(auth);
+  const row = (!checked && await payStory(env, telegramId)) ||
+    await env.DB.prepare(`SELECT gold, checkin_date, checkin_mask, story_at FROM users WHERE telegram_id = ? AND ${CAN_PLAY}`).bind(telegramId).first();
+  if (!row) return jsonResponse({ error: "blocked" }, 403);
+  const age = Date.now() - (row.story_at || 0);
+  if (age < STORY_JUST_PAID_MS) return jsonResponse({ gold: row.gold, reward: CHECKIN_REWARDS.story, checkin: checkinView(row) });
+  if (checked && age >= STORY_EVERY_MS - 2000) return jsonResponse({ error: "not_verified" }, 400);
+  return refused(env, telegramId, "already_claimed");
+}
+
 // /api/checkin/claim {task}: checks the task with Telegram and pays it. Telegram does not tell the server whether the
-// invite was sent or a story was posted, so those two are paid without a check (the app offers the invite's Claim once it was sent)
+// invite was sent, so it is paid without a check (the app offers its Claim once it was sent). The story: see claimStory
 async function handleCheckinClaim(request, env) {
   let body;
   try {
@@ -633,7 +673,8 @@ async function handleCheckinClaim(request, env) {
   const { telegramId } = auth;
   const { task } = body;
   const bit = 1 << CHECKIN_DAILY.indexOf(task);
-  if (task !== "story" && !CHECKIN_DAILY.includes(task)) return jsonResponse({ error: "invalid_task" }, 400);
+  if (task === "story") return claimStory(env, auth);
+  if (!CHECKIN_DAILY.includes(task)) return jsonResponse({ error: "invalid_task" }, 400);
   if (CHECKIN_CHANNELS[task]) {
     const membership = await getTaskChannelMembership(env, CHECKIN_CHANNELS[task], telegramId);
     if (membership.state === "unverifiable") console.error("the bot is not an admin of " + CHECKIN_CHANNELS[task]);
@@ -651,21 +692,14 @@ async function handleCheckinClaim(request, env) {
   }
   const reward = CHECKIN_REWARDS[task];
   const now = Date.now();
-  const paid = "gold = gold + ?1, gold_earned = gold_earned + ?1, gold_from_tasks = gold_from_tasks + ?1, tasks_done = tasks_done + 1";
-  const back = "RETURNING gold, checkin_date, checkin_mask, story_at, joined_news_channel_at, ads_watched, referred_by";
   // joined_news_channel_at: the first time the news channel task was done (a condition for an active friend); with enough ads
   // watched before it, that is also the moment the player becomes active (became_active_at, for Weekly Leaders)
-  const row = await (task === "story"
-    ? env.DB.prepare(
-        `UPDATE users SET ${paid}, story_at = ?2
-         WHERE telegram_id = ?3 AND ${CAN_PLAY} AND (story_at IS NULL OR story_at <= ?4) ${back}`
-      ).bind(reward, now, telegramId, now - STORY_EVERY_MS + 2000)
-    : env.DB.prepare(
-        `UPDATE users SET ${paid}, checkin_mask = CASE WHEN checkin_date = ?2 THEN checkin_mask | ?3 ELSE ?3 END, checkin_date = ?2,
-                joined_news_channel_at = COALESCE(joined_news_channel_at, ?5)
-         WHERE telegram_id = ?4 AND ${CAN_PLAY} AND (checkin_date IS NOT ?2 OR checkin_mask & ?3 = 0) ${back}`
-      ).bind(reward, todayUTC(), bit, telegramId, task === "news" ? now : null)
-  ).first();
+  const row = await env.DB.prepare(
+    `UPDATE users SET ${CHECKIN_PAID}, checkin_mask = CASE WHEN checkin_date = ?2 THEN checkin_mask | ?3 ELSE ?3 END, checkin_date = ?2,
+            joined_news_channel_at = COALESCE(joined_news_channel_at, ?5)
+     WHERE telegram_id = ?4 AND ${CAN_PLAY} AND (checkin_date IS NOT ?2 OR checkin_mask & ?3 = 0)
+     RETURNING gold, checkin_date, checkin_mask, story_at, joined_news_channel_at, ads_watched, referred_by`
+  ).bind(reward, todayUTC(), bit, telegramId, task === "news" ? now : null).first();
   if (!row) return refused(env, telegramId, "already_claimed");
   if (task === "news" && row.joined_news_channel_at === now && row.referred_by && row.ads_watched >= FRIEND_ACTIVE_ADS) {
     await env.DB.prepare("UPDATE users SET became_active_at = ?1 WHERE telegram_id = ?2 AND became_active_at IS NULL").bind(now, telegramId).run();
@@ -4813,6 +4847,7 @@ async function authenticateRequest(request, env, preParsedBody) {
   return {
     ok: true,
     telegramId,
+    isPremium: tgUser.is_premium === true,
     username: tgUser.username || null,
     firstName: tgUser.first_name || null,
     lastName: tgUser.last_name || null,
@@ -4881,6 +4916,8 @@ async function handleTelegram(request, env, url) {
 
     if (msg && typeof msg.text === "string" && msg.text.startsWith("/start")) {
       await sendWelcome(env, msg.chat.id, url.origin);
+    } else if (msg && msg.story && msg.chat && msg.chat.type === "private" && msg.from && msg.story.chat && msg.story.chat.id === msg.from.id) {
+      await handleStory(msg, env, url.origin);
     } else if (msg && msg.write_access_allowed && msg.write_access_allowed.from_request === true &&
                msg.chat && msg.chat.type === "private") {
       // the player tapped Allow in the app's "allow messages" window: they came from a link and never pressed Start,
