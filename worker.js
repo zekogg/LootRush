@@ -3,19 +3,19 @@ const WELCOME_GIFT_GOLD = 500;
 // Mining: the player starts the first cycle of the day; collecting a finished one starts the next. Everything restarts at
 // 00:00 UTC, and a cycle that was not collected by then is lost
 const MINING_CYCLE_MS = 10 * 60 * 1000;
-const MINING_REWARD_GOLD = 50;
+const MINING_REWARD_GOLD = 40;
 const MINING_DAILY_LIMIT = 5;
 // the app's clock may be a little ahead of the server's
 const MINING_EARLY_MS = 2000;
 // Daily Streak: day 1 to day 7, then day 1 again; a missed day starts it over
-const STREAK_REWARDS = [25, 40, 60, 80, 100, 125, 250];
+const STREAK_REWARDS = [20, 30, 40, 50, 60, 80, 250];
 // Games: each once a UTC day, all with this one list of prizes, every prize with the same chance. The app shows the
 // result that belongs to the prize's place in the list, so it must keep 6 prizes, from the lowest to the highest.
 // A game's place in GAMES is its bit in users.games_mask: add new games at the end, never move one
 const GAME_PRIZES = [15, 20, 25, 30, 35, 40];
 const GAMES = ["bowling", "football", "basketball", "darts", "dice", "plinko", "wheel"];
 // Daily Lock: a new 3-digit code every day (chosen by the cron at 00:00 UTC and sent to the admin), one try a day
-const LOCK_REWARD_GOLD = 200;
+const LOCK_REWARD_GOLD = 100;
 const ADMIN_TELEGRAM_ID = 1018495986;
 // Check-in: every task once a UTC day, the story every 72 hours. A daily task's place in CHECKIN_DAILY is its bit in
 // users.checkin_mask: add new ones at the end, never move one. The bot must be an admin of the three channels
@@ -23,6 +23,9 @@ const CHECKIN_DAILY = ["news", "share", "partner", "next", "name", "bio"];
 const CHECKIN_CHANNELS = { news: "@LootRushNews", partner: "@XTreasuryX", next: "@NextCryptoEarn" };
 const CHECKIN_REWARDS = { news: 5, share: 5, partner: 5, next: 5, name: 20, bio: 20, story: 30 };
 const STORY_EVERY_MS = 72 * 60 * 60 * 1000;
+// The story's text names the bot, so Telegram itself tells the bot of it once it is posted ("You mentioned Loot Rush in a story") and it
+// is paid there (handleStory)
+const STORY_JUST_PAID_MS = 60 * 60 * 1000;
 // Friends: what an inviter gets for a friend: Gold when the friend joins, more when the friend is active, and a share of
 // the Gold the friend earns from Check-in, Exclusive and Partner tasks (not from ads)
 const FRIEND_JOIN_GOLD = 50;
@@ -42,7 +45,7 @@ const FRIEND_GOLD = `(${FRIEND_JOIN_GOLD} + ${FRIEND_ACTIVE_GOLD} * ${FRIEND_ACT
 const ADS = {
   adsgram: { reward: 20, limit: 10 },
   gigapub: { reward: 20, limit: 10 },
-  bonus: { reward: 25, limit: 5, every: 10 * 60 * 1000 },
+  bonus: { reward: 20, limit: 5, every: 10 * 60 * 1000 },
   sponsored: { reward: 25, limit: 10 }
 };
 const BONUS_AD_EARLY_MS = 60 * 1000; // the report of an ad may come later than that of the ad before it did
@@ -120,6 +123,7 @@ export default {
         if (url.pathname === "/api/tasks") return await handleTasksList(request, env);
         if (url.pathname === "/api/tasks/claim") return await handleTasksClaim(request, env, ctx);
         if (url.pathname === "/api/friends") return await handleFriends(request, env);
+        if (url.pathname === "/api/invite") return await handleInvite(request, env, url);
         if (url.pathname === "/api/friends/claim") return await handleFriendsClaim(request, env);
         if (url.pathname === "/api/convert") return await handleConvert(request, env);
         if (url.pathname === "/api/deposit/check") return await handleDepositCheck(request, env);
@@ -618,8 +622,42 @@ async function handlePromoRedeem(request, env) {
   return jsonResponse({ gold: row.gold, usdt: row.usdt, reward: promo.reward, currency: usdt ? "usdt" : "gold" });
 }
 
-// /api/checkin/claim {task}: checks the task with Telegram and pays it. Telegram cannot tell whether a link was shared or a
-// story was posted, so those two are paid without a check
+const CHECKIN_PAID = "gold = gold + ?1, gold_earned = gold_earned + ?1, gold_from_tasks = gold_from_tasks + ?1, tasks_done = tasks_done + 1";
+// pays the story, once in STORY_EVERY_MS however many are posted; nothing is written otherwise
+function payStory(env, telegramId) {
+  const now = Date.now();
+  return env.DB.prepare(
+    `UPDATE users SET ${CHECKIN_PAID}, story_at = ?2
+     WHERE telegram_id = ?3 AND ${CAN_PLAY} AND (story_at IS NULL OR story_at <= ?4) RETURNING gold, checkin_date, checkin_mask, story_at`
+  ).bind(CHECKIN_REWARDS.story, now, telegramId, now - STORY_EVERY_MS + 2000).first();
+}
+// Telegram's message about a player's own story that names the bot: paid at once, and answered only when it was paid
+async function handleStory(msg, env, origin) {
+  if (!(await payStory(env, msg.from.id))) return;
+  const days = STORY_EVERY_MS / 86400000;
+  const answer = {
+    chat_id: msg.chat.id,
+    parse_mode: "HTML",
+    reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
+    reply_markup: { inline_keyboard: [[{ text: "🎮 Open App", web_app: { url: origin } }]] }
+  };
+  const text = `✅ <b>Story received!</b>\n+${CHECKIN_REWARDS.story} Gold added to your balance. Come back in ${days} days for the next one.`;
+  const res = await tg(env, "sendPhoto", { ...answer, photo: `${origin}/img/story-posted.jpg`, caption: text });
+  if (!res.ok) await tg(env, "sendMessage", { ...answer, text });
+}
+// the app's Check: was the story paid just now?
+async function claimStory(env, telegramId) {
+  const row = await env.DB.prepare(`SELECT gold, checkin_date, checkin_mask, story_at FROM users WHERE telegram_id = ? AND ${CAN_PLAY}`)
+    .bind(telegramId).first();
+  if (!row) return jsonResponse({ error: "blocked" }, 403);
+  const age = Date.now() - (row.story_at || 0);
+  if (age < STORY_JUST_PAID_MS) return jsonResponse({ gold: row.gold, reward: CHECKIN_REWARDS.story, checkin: checkinView(row) });
+  if (age >= STORY_EVERY_MS - 2000) return jsonResponse({ error: "not_verified" }, 400);
+  return refused(env, telegramId, "already_claimed");
+}
+
+// /api/checkin/claim {task}: checks the task with Telegram and pays it. Telegram does not tell the server whether the
+// invite was sent, so it is paid without a check (the app offers its Claim once it was sent). The story: see claimStory
 async function handleCheckinClaim(request, env) {
   let body;
   try {
@@ -632,7 +670,8 @@ async function handleCheckinClaim(request, env) {
   const { telegramId } = auth;
   const { task } = body;
   const bit = 1 << CHECKIN_DAILY.indexOf(task);
-  if (task !== "story" && !CHECKIN_DAILY.includes(task)) return jsonResponse({ error: "invalid_task" }, 400);
+  if (task === "story") return claimStory(env, telegramId);
+  if (!CHECKIN_DAILY.includes(task)) return jsonResponse({ error: "invalid_task" }, 400);
   if (CHECKIN_CHANNELS[task]) {
     const membership = await getTaskChannelMembership(env, CHECKIN_CHANNELS[task], telegramId);
     if (membership.state === "unverifiable") console.error("the bot is not an admin of " + CHECKIN_CHANNELS[task]);
@@ -650,21 +689,14 @@ async function handleCheckinClaim(request, env) {
   }
   const reward = CHECKIN_REWARDS[task];
   const now = Date.now();
-  const paid = "gold = gold + ?1, gold_earned = gold_earned + ?1, gold_from_tasks = gold_from_tasks + ?1, tasks_done = tasks_done + 1";
-  const back = "RETURNING gold, checkin_date, checkin_mask, story_at, joined_news_channel_at, ads_watched, referred_by";
   // joined_news_channel_at: the first time the news channel task was done (a condition for an active friend); with enough ads
   // watched before it, that is also the moment the player becomes active (became_active_at, for Weekly Leaders)
-  const row = await (task === "story"
-    ? env.DB.prepare(
-        `UPDATE users SET ${paid}, story_at = ?2
-         WHERE telegram_id = ?3 AND ${CAN_PLAY} AND (story_at IS NULL OR story_at <= ?4) ${back}`
-      ).bind(reward, now, telegramId, now - STORY_EVERY_MS + 2000)
-    : env.DB.prepare(
-        `UPDATE users SET ${paid}, checkin_mask = CASE WHEN checkin_date = ?2 THEN checkin_mask | ?3 ELSE ?3 END, checkin_date = ?2,
-                joined_news_channel_at = COALESCE(joined_news_channel_at, ?5)
-         WHERE telegram_id = ?4 AND ${CAN_PLAY} AND (checkin_date IS NOT ?2 OR checkin_mask & ?3 = 0) ${back}`
-      ).bind(reward, todayUTC(), bit, telegramId, task === "news" ? now : null)
-  ).first();
+  const row = await env.DB.prepare(
+    `UPDATE users SET ${CHECKIN_PAID}, checkin_mask = CASE WHEN checkin_date = ?2 THEN checkin_mask | ?3 ELSE ?3 END, checkin_date = ?2,
+            joined_news_channel_at = COALESCE(joined_news_channel_at, ?5)
+     WHERE telegram_id = ?4 AND ${CAN_PLAY} AND (checkin_date IS NOT ?2 OR checkin_mask & ?3 = 0)
+     RETURNING gold, checkin_date, checkin_mask, story_at, joined_news_channel_at, ads_watched, referred_by`
+  ).bind(reward, todayUTC(), bit, telegramId, task === "news" ? now : null).first();
   if (!row) return refused(env, telegramId, "already_claimed");
   if (task === "news" && row.joined_news_channel_at === now && row.referred_by && row.ads_watched >= FRIEND_ACTIVE_ADS) {
     await env.DB.prepare("UPDATE users SET became_active_at = ?1 WHERE telegram_id = ?2 AND became_active_at IS NULL").bind(now, telegramId).run();
@@ -1051,6 +1083,67 @@ async function handleFriends(request, env) {
     if (row) answer.totals = await friendsTotals(env, telegramId, row.gold_from_friends);
   }
   return jsonResponse(answer);
+}
+
+// /api/invite {lang}: the invite as a message of the bot, with a picture and a Play button, that the player then sends to a chat with
+// Telegram's own window (shareMessage, Telegram 8.0). It needs no database. The texts are those of the app, in the player's language
+const INVITE_TEXT = "Join me on Loot Rush! Play free mini games, complete tasks and earn Gold and USDT.";
+const INVITE_BUTTON = "Play Loot Rush";
+const inviteTexts = new Map(); // language → [text, button], kept in memory while this instance lives
+async function inviteTextsOf(env, lang) {
+  if (typeof lang !== "string" || !/^[a-z]{2,3}$/.test(lang) || lang === "en") return [INVITE_TEXT, INVITE_BUTTON];
+  if (!inviteTexts.has(lang)) {
+    const res = await env.ASSETS.fetch(`https://assets/lang/${lang}.json`);
+    if (!res.ok) return [INVITE_TEXT, INVITE_BUTTON];
+    const dict = await res.json();
+    inviteTexts.set(lang, [dict[INVITE_TEXT] || INVITE_TEXT, dict[INVITE_BUTTON] || INVITE_BUTTON]);
+  }
+  return inviteTexts.get(lang);
+}
+async function handleInvite(request, env, url) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "invalid_body" }, 400);
+  }
+  const auth = await authenticateRequest(request, env, body);
+  if (!auth.ok) return auth.response;
+  try {
+    const [text, button] = await inviteTextsOf(env, body.lang);
+    const photo = `${url.origin}/img/invite.jpg`;
+    // the first sentence is bold, the rest is on the next line
+    const [, first, rest] = text.match(/^(.*?[!！])\s*(.*)$/) || [null, text, ""];
+    const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/savePreparedInlineMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: auth.telegramId,
+        result: {
+          type: "photo",
+          id: "invite",
+          photo_url: photo,
+          thumbnail_url: photo,
+          photo_width: 1280,
+          photo_height: 800,
+          caption: `🎁 <b>${escapeHtml(first)}</b>\n${escapeHtml(rest)}`.trim(),
+          parse_mode: "HTML",
+          reply_markup: { inline_keyboard: [[{ text: `🎮 ${button}`, url: `${PLAY_LINK}?startapp=${auth.telegramId}` }]] }
+        },
+        allow_user_chats: true,
+        allow_group_chats: true,
+        allow_channel_chats: true
+      }),
+      signal: AbortSignal.timeout(TASK_VERIFY_TIMEOUT_MS)
+    });
+    const data = await res.json();
+    if (data.ok && data.result?.id) return jsonResponse({ id: data.result.id, until: (data.result.expiration_date || 0) * 1000 });
+    console.error("invite:", data.description);
+  } catch (e) {
+    console.error("invite:", e?.message || e);
+  }
+  // the app opens Telegram's plain share window instead
+  return jsonResponse({ error: "invite_failed" }, 502);
 }
 
 // /api/friends/claim: pays what the friends brought and was not collected yet, from FRIENDS_MIN_CLAIM on. The UPDATE goes through only if
@@ -4819,6 +4912,8 @@ async function handleTelegram(request, env, url) {
 
     if (msg && typeof msg.text === "string" && msg.text.startsWith("/start")) {
       await sendWelcome(env, msg.chat.id, url.origin);
+    } else if (msg && msg.story && msg.chat && msg.chat.type === "private" && msg.from && msg.story.chat && msg.story.chat.id === msg.from.id) {
+      await handleStory(msg, env, url.origin);
     } else if (msg && msg.write_access_allowed && msg.write_access_allowed.from_request === true &&
                msg.chat && msg.chat.type === "private") {
       // the player tapped Allow in the app's "allow messages" window: they came from a link and never pressed Start,
