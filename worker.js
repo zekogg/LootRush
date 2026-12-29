@@ -1608,7 +1608,7 @@ function withdrawAdminNotice(env, row, text) {
   if (row.admin_message_id) payload.reply_parameters = { message_id: row.admin_message_id, allow_sending_without_reply: true };
   return sendMessage(env, ADMIN_TELEGRAM_ID, payload);
 }
-// Lines on the admin's copy, from what the database already holds: when the account registered and its ads; its friends
+// Lines on the admin's copy, from what the database already holds: when the account registered; its ads; its friends
 // (active / invited) and all the ads of the active ones; who invited it (or its ad link) and how many accounts are linked to
 // it. Null when it can't be read (the request is shown without them)
 async function withdrawAdminInfo(env, telegramId) {
@@ -1626,7 +1626,8 @@ async function withdrawAdminInfo(env, telegramId) {
     const { invited, active, ads } = countRes.results[0];
     const source = u.referred_by || (u.tracking_code ? `trk_${u.tracking_code}` : null);
     return (
-      `🕒 Registered: ${formatDateTimeUTC(u.created_at)} · 📺 Ads: ${u.ads_watched}\n` +
+      `🕒 Registered: ${formatDateTimeUTC(u.created_at)} (${daysAgoText(u.created_at)})\n` +
+      `📺 Ads: ${u.ads_watched}\n` +
       (invited ? `👥 Friends: ${active} active / ${invited} · 📺 ${ads}` : "👥 Friends: 0") + "\n" +
       `🔗 Invited by: ${source ? `<code>${source}</code>` : "none"} · 📱 Linked Accounts: ${linkedRes.results[0].n}`
     );
@@ -1634,6 +1635,11 @@ async function withdrawAdminInfo(env, telegramId) {
     console.error("withdraw admin info failed:", e?.message || e);
     return null;
   }
+}
+// "today", "1 day", "15 days": how many UTC dates ago
+function daysAgoText(ms) {
+  const days = Math.floor(Date.now() / 86400000) - Math.floor(ms / 86400000);
+  return days < 1 ? "today" : days === 1 ? "1 day" : `${days} days`;
 }
 function formatDateDDMMYYYY(ms) {
   const d = new Date(ms);
