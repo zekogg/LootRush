@@ -8,7 +8,7 @@ const MINING_DAILY_LIMIT = 5;
 // the app's clock may be a little ahead of the server's
 const MINING_EARLY_MS = 2000;
 // Daily Streak: day 1 to day 7, then day 1 again; a missed day starts it over
-const STREAK_REWARDS = [25, 40, 60, 80, 100, 125, 250];
+const STREAK_REWARDS = [20, 30, 40, 50, 60, 80, 250];
 // Games: each once a UTC day, all with this one list of prizes, every prize with the same chance. The app shows the
 // result that belongs to the prize's place in the list, so it must keep 6 prizes, from the lowest to the highest.
 // A game's place in GAMES is its bit in users.games_mask: add new games at the end, never move one
@@ -42,7 +42,7 @@ const FRIEND_GOLD = `(${FRIEND_JOIN_GOLD} + ${FRIEND_ACTIVE_GOLD} * ${FRIEND_ACT
 const ADS = {
   adsgram: { reward: 20, limit: 10 },
   gigapub: { reward: 20, limit: 10 },
-  bonus: { reward: 25, limit: 5, every: 10 * 60 * 1000 },
+  bonus: { reward: 20, limit: 5, every: 10 * 60 * 1000 },
   sponsored: { reward: 25, limit: 10 }
 };
 const BONUS_AD_EARLY_MS = 60 * 1000; // the report of an ad may come later than that of the ad before it did
