@@ -246,7 +246,8 @@ async function handleGetUser(request, env, url, ctx) {
     }
     const results = await env.DB.batch([...stmts, readUser]);
     user = results[results.length - 1].results[0];
-    if (results[0].meta.changes === 1 && !user.linked_to) {
+    // welcomed: opened with the button of the welcome message, so the player has it already (a link or the bot's profile sends no /start)
+    if (results[0].meta.changes === 1 && !user.linked_to && body.welcomed !== true) {
       ctx.waitUntil(sendWelcome(env, telegramId, url.origin).catch((e) => console.error(e)));
     }
   } else {
@@ -4961,18 +4962,31 @@ async function handleTelegram(request, env, url) {
   return new Response("OK");
 }
 
-function sendWelcome(env, chatId, origin) {
-  return tg(env, "sendMessage", {
+// /start: the picture of the invite and what the app is. Without the picture when Telegram cannot take it
+async function sendWelcome(env, chatId, origin) {
+  const friend = (FRIEND_JOIN_GOLD + FRIEND_ACTIVE_GOLD).toLocaleString("en-US");
+  const text =
+    "👑 <b>Welcome to Loot Rush!</b>\n\n" +
+    `⛏️ Mine Gold in ${MINING_CYCLE_MS / 60000}-minute cycles\n` +
+    "🎮 Play games and win Gold every day\n" +
+    "✅ Complete easy tasks\n" +
+    `👥 Invite friends: up to ${friend} Gold each + ${FRIEND_TASKS_PERCENT}%\n` +
+    `💵 Convert Gold to USDT, withdraw from ${WITHDRAW_MIN_CENTS / 100} USDT\n\n` +
+    "👇 Tap Open App to start";
+  const message = {
     chat_id: chatId,
-    text: "Welcome to Loot Rush! 👑",
+    parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
-        [{ text: "🎮 Open App", web_app: { url: origin } }],
+        [{ text: "🎮 Open App", web_app: { url: `${origin}/?from=welcome` } }], // the app passes it on as "welcomed"
         [{ text: "💰 Payouts", url: PLAY_LINK + "?startapp=payouts" }, { text: "🎧 Support", url: "https://t.me/Player_HelpBot" }],
         [{ text: "📺 Channel", url: "https://t.me/" + CHECKIN_CHANNELS.news.slice(1) }],
       ],
     },
-  });
+  };
+  const res = await tg(env, "sendPhoto", { ...message, photo: `${origin}/img/invite.jpg`, caption: text });
+  // 403: the player never allowed the bot to write, so the text would be refused too
+  if (!res.ok && res.status !== 403) await tg(env, "sendMessage", { ...message, text });
 }
 
 function tg(env, method, body) {
