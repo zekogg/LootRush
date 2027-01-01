@@ -47,7 +47,6 @@ w.innerHTML='<div class="wg-t"><span class="wg-k">WELCOME GIFT</span><h2 class="
  '<div class="wg-a wg-2"><b>+'+LR_GIFT.gold.toLocaleString('en-US')+'</b><span>GOLD FOR YOU</span><button class="wg-c" type="button">Collect and play</button></div></div>';
 ph.appendChild(w);
 const q=s=>w.querySelector(s),buzz=f=>{try{if(v('6.1'))f(tg.HapticFeedback)}catch(_){}};
-if(v('7.7'))tg.disableVerticalSwipes();
 /* while closed: the gift hops now and then */
 let hop=0,ready=0,any=0;
 const start=()=>{if(still)return;q('.wg-g').animate([{transform:'translateY(7%) scale(.6)',opacity:0},{transform:'translateY(7%) scale(1.05)',opacity:1,offset:.7},{transform:'translateY(7%)',opacity:1}],{duration:520,easing:'ease-out'});
@@ -87,5 +86,5 @@ q('.wg-g').addEventListener('click',open);q('.wg-h').addEventListener('click',op
 /* Collect works once it is on the screen; a tap anywhere else does the same, but only 2 s after +500 has appeared, so the reward is always seen first */
 w.addEventListener('click',e=>{if(!ready||performance.now()<(e.target.closest('.wg-c')?ready:any))return;ready=0;
  LR_GIFT.collect();
- buzz(h=>h.impactOccurred('light'));if(v('7.7')&&!document.querySelector('.ws.on'))tg.enableVerticalSwipes();w.classList.add('bye');setTimeout(()=>{w.remove();st.remove()},320)});
+ buzz(h=>h.impactOccurred('light'));w.classList.add('bye');setTimeout(()=>{w.remove();st.remove()},320)});
 })();
