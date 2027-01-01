@@ -246,7 +246,8 @@ async function handleGetUser(request, env, url, ctx) {
     }
     const results = await env.DB.batch([...stmts, readUser]);
     user = results[results.length - 1].results[0];
-    if (results[0].meta.changes === 1 && !user.linked_to) {
+    // welcomed: opened with the button of the welcome message, so the player has it already (a link or the bot's profile sends no /start)
+    if (results[0].meta.changes === 1 && !user.linked_to && body.welcomed !== true) {
       ctx.waitUntil(sendWelcome(env, telegramId, url.origin).catch((e) => console.error(e)));
     }
   } else {
@@ -4977,7 +4978,7 @@ async function sendWelcome(env, chatId, origin) {
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
-        [{ text: "🎮 Open App", web_app: { url: origin } }],
+        [{ text: "🎮 Open App", web_app: { url: `${origin}/?from=welcome` } }], // the app passes it on as "welcomed"
         [{ text: "💰 Payouts", url: PLAY_LINK + "?startapp=payouts" }, { text: "🎧 Support", url: "https://t.me/Player_HelpBot" }],
         [{ text: "📺 Channel", url: "https://t.me/" + CHECKIN_CHANNELS.news.slice(1) }],
       ],

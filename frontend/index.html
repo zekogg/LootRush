@@ -2355,7 +2355,7 @@ let startTo=tg?.initDataUnsafe?.start_param;
 const arrive=()=>{const to=startTo;startTo='';if(to==='payouts'&&cur==='earn'&&!$('.ws.on')){go('wallet');$('#wlPp').click()}};
 /* opening the app: the account, then a blocked screen, or the welcome gift (welcome.js) if it was not collected yet */
 const loadUser=async(n=0)=>{let d;
-  try{d=await srv('user',{device_id:getDeviceId(),platform:tg.platform,friends:frOld('at')})}catch(e){if(e.data?.error==='too_fast')setTimeout(()=>loadUser(n),2e4);else if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else{retryUser=true;loadingStep()}return}
+  try{d=await srv('user',{device_id:getDeviceId(),platform:tg.platform,friends:frOld('at'),welcomed:location.search==='?from=welcome'})}catch(e){if(e.data?.error==='too_fast')setTimeout(()=>loadUser(n),2e4);else if((e.message==='network'||e.message==='server_error')&&n<2)setTimeout(()=>loadUser(n+1),n?8000:3000);else{retryUser=true;loadingStep()}return}
   if(!d.user)loadingStep(); /* a blocked account: its screen covers everything */
   if(d.phone_only)return blockedScreen('phone');
   if(d.banned)return blockedScreen('ban',{date:new Date(d.banned.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})});
