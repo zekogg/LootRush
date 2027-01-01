@@ -1,5 +1,5 @@
 // Config
-const WELCOME_GIFT_GOLD = 500;
+const WELCOME_GIFT_GOLD = 250;
 // Mining: the player starts the first cycle of the day; collecting a finished one starts the next. Everything restarts at
 // 00:00 UTC, and a cycle that was not collected by then is lost
 const MINING_CYCLE_MS = 10 * 60 * 1000;

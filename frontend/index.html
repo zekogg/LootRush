@@ -1520,7 +1520,9 @@ var MAINTENANCE_ADMIN_ID = 1018495986;
 (function(){
 const $=s=>document.querySelector(s);
 document.addEventListener('touchstart',()=>{},{passive:true}); /* lets :active press styles fire on iOS */
-const tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand()}
+const tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand();
+  /* a swipe down scrolls the page and never minimizes the bot (Telegram 7.7+); Telegram's own bar at the top still does */
+  if(tg.isVersionAtLeast&&tg.isVersionAtLeast('7.7'))tg.disableVerticalSwipes()}
 /* our Telegram links: [data-tg="news"] opens one of them, [data-share] opens Telegram's "send to a friend" with the user's invite link */
 const LINKS={news:'https://t.me/LootRushNews',support:'https://t.me/Player_HelpBot',partner:'https://t.me/XTreasuryX',next:'https://t.me/NextCryptoEarn'};
 /* a phone can throw the app's drawings out of graphics memory while another page or app is in front; the canvas comes back empty then,
@@ -2301,8 +2303,7 @@ tkRefresh();
    sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',()=>{if(drag){drag=null;release(false)}})});
  const v=x=>!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast(x));
  const sync=()=>{const open=sheets.some(w=>w.classList.contains('on'));Motion.cover(open);
-   if(v('6.1'))open?tg.BackButton.show():tg.BackButton.hide();
-   if(v('7.7'))open?tg.disableVerticalSwipes():tg.enableVerticalSwipes()};
+   if(v('6.1'))open?tg.BackButton.show():tg.BackButton.hide()};
  const mo=new MutationObserver(sync);sheets.forEach(w=>mo.observe(w,{attributes:true,attributeFilter:['class']}));
  if(v('6.1'))tg.BackButton.onClick(()=>{const w=sheets.filter(x=>x.classList.contains('on')).pop();if(w)closeOrBack(w)})}
 
@@ -3013,10 +3014,9 @@ const ChestOpen=(()=>{
    /* the open chest no longer changes: one picture from then on */
    const openS=make(64*u,58*u,D,q=>{const g0=g,t0=t;g=q;t=99;q.scale(u,u);chest(0);g=g0;t=t0});
    const loop=now=>{if(dead)return;const dt=last?Math.min(.25,(now-last)/1000):0;last=now;t+=dt;events();draw(dt);raf=requestAnimationFrame(loop)};
-   const v77=!!(tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('7.7'));if(v77)tg.disableVerticalSwipes();
    let tap=0;root.addEventListener('click',e=>{if(e.target===bt)return;if(t<S.win){if(t>S.shake)t=S.win;return}
      if(bt.disabled)return;const n=performance.now();if(n-tap<450)bt.click();else tap=n});
-   bt.addEventListener('click',()=>{if(dead)return;dead=true;cancelAnimationFrame(raf);clearTimeout(away);ph.classList.remove('cx-on');wakeIcons(cur);if(v77)tg.enableVerticalSwipes();root.classList.remove('on');done&&done();
+   bt.addEventListener('click',()=>{if(dead)return;dead=true;cancelAnimationFrame(raf);clearTimeout(away);ph.classList.remove('cx-on');wakeIcons(cur);root.classList.remove('on');done&&done();
      setTimeout(()=>{root.remove();[cv,bodyS,lidS,openS,coinS,mini,rayS,beamS,haloS,ptrS,dots.spark,dots.gold,...Object.values(cards)].forEach(c=>c.width=c.height=0)},260)});
    if(matchMedia('(prefers-reduced-motion: reduce)').matches)t=S.win;
    root.offsetHeight;root.classList.add('on');const away=setTimeout(()=>ph.classList.add('cx-on'),280);raf=requestAnimationFrame(loop)}
