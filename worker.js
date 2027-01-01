@@ -103,7 +103,7 @@ const VIP_ALL_TASKS = (1 << VIP_TASKS.length) - 1;
 const VIP_CHEST = [600, 700, 800, 900, 1000, 1200]; // equal chances
 const VIP_STREAK = [{ day: 7, reward: 6000 }, { day: 14, reward: 10000 }, { day: 30, reward: 18000 }];
 // Earn Free VIP, each once for ever; the place is the bit in users.vip_free_mask
-const VIP_FREE = [{ ads: 1000, days: 3 }, { ads: 2000, days: 5 }, { friends: 15, days: 3 }, { friends: 50, days: 7 }];
+const VIP_FREE = [{ ads: 1500, days: 3 }, { ads: 3000, days: 5 }, { friends: 15, days: 3 }, { friends: 50, days: 7 }];
 
 export default {
   async fetch(request, env, ctx) {
