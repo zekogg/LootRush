@@ -3233,9 +3233,11 @@ const GAMES=[
   const player=async()=>{const p=await (await lib()).mount(cv,file(1),{loop:true,speed:G.idleSpeed||1});
     if(!hooked){hooked=true;p.addEventListener('complete',()=>{if(busy&&performance.now()-t0>800)finish()});
       p.addEventListener('loadError',()=>toStill(new Error('animation failed to load')))}return p};
-  /* fetch the results once the card nears the screen, so the first throw starts at once */
-  new IntersectionObserver((es,o)=>{if(!es.some(e=>e.isIntersecting))return;o.disconnect();if(still)return;
-    lib(Motion.on?8e3:2e4).then(L=>{player().catch(toStill);if(!playedToday(G.id))keys.forEach(n=>L.load(file(n)).catch(()=>{}))},toStill)},{rootMargin:'300px'}).observe(cv);
+  /* the game is made ready 600px before it is on the screen, so its place is not empty on a fast scroll, and its results with it, so the first
+     throw starts at once. The distance is measured from the box that scrolls. Not before the first scroll: who never goes down downloads nothing */
+  const sc=$('#scroll'),near=new IntersectionObserver((es,o)=>{if(!es.some(e=>e.isIntersecting))return;o.disconnect();if(still)return;
+    lib(Motion.on?8e3:2e4).then(L=>{player().catch(toStill);if(!playedToday(G.id))keys.forEach(n=>L.load(file(n)).catch(()=>{}))},toStill)},{root:sc,rootMargin:'600px'});
+  sc.addEventListener('scroll',()=>near.observe(cv),{once:true,passive:true});
   /* back to the looping ready pose once the card has been off screen */
   const idle=async()=>{out.textContent=idleText(me);out.className='gm-out';if(still)return;
     try{const L=await lib(),p=await player();await p.load({data:await L.load(file(1)),loop:true,autoplay:true,speed:G.idleSpeed||1})}catch(e){toStill(e)}};
